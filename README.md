@@ -16,3 +16,7 @@ bun run tauri dev
 The programmer check requires a supported USB programmer and appropriate system permissions.
 
 `minipro-core` is licensed under GPL-3.0-or-later; consider its license requirements when distributing BurnKit.
+
+## Code quality
+
+Install the Rust `rustfmt` and `clippy` components with `rustup component add rustfmt clippy`. Use `bun run format` to format the code, or `bun run check` to check formatting, lint the frontend and Rust code, and build the frontend. Individual checks are available via `bun run format:check` and `bun run lint`.

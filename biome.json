@@ -1,0 +1,27 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+    "files": {
+        "includes": [
+            "src/**",
+            "*.json",
+            "vite.config.ts",
+            ".vscode/*.json",
+            "src-tauri/*.json",
+            "src-tauri/capabilities/*.json"
+        ]
+    },
+    "formatter": {
+        "indentStyle": "space",
+        "indentWidth": 4
+    },
+    "linter": {
+        "enabled": true,
+        "rules": { "preset": "recommended" }
+    },
+    "javascript": {
+        "formatter": { "quoteStyle": "double" }
+    },
+    "json": {
+        "parser": { "allowComments": true }
+    }
+}
