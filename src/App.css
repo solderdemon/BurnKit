@@ -20,7 +20,8 @@ body {
     min-width: 650px;
 }
 button,
-input {
+input,
+select {
     font: inherit;
 }
 button {
@@ -28,6 +29,7 @@ button {
 }
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 summary:focus-visible,
 .hex-scroll:focus-visible {
     outline: 2px solid #7296ed;
@@ -195,17 +197,12 @@ hr {
 .buffer-meta code {
     font-family: var(--mono);
 }
-.buffer-demo,
 .buffer-message,
 .buffer-warning {
     margin: 0;
     padding: 7px 12px;
     font-size: 12px;
     border-bottom: 1px solid var(--line);
-}
-.buffer-demo {
-    padding-block: 3px;
-    background: var(--panel);
 }
 .buffer-warning {
     color: var(--warning-text);
@@ -523,7 +520,8 @@ dd {
     color: #526b9b;
     font-size: 12px;
 }
-.demo-controls button {
+.demo-controls button,
+.demo-controls select {
     border: 1px solid #b9c9e9;
     border-radius: 5px;
     background: transparent;
@@ -534,5 +532,115 @@ dd {
     .demo-controls {
         background: #26354c;
         color: #c1d4fa;
+    }
+}
+
+.zif-figure {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+    margin: 16px 0 0;
+}
+.zif-figure figcaption {
+    line-height: 1.5;
+}
+.zif-figure figcaption p {
+    margin: 8px 0 0;
+    color: var(--muted-text);
+}
+.zif-drawing {
+    --zif-pin: #48648f;
+    --zif-pin-one: #275bba;
+    --zif-missing: #b33a36;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 12px 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+}
+.zif-end {
+    font: 11px var(--mono);
+    color: var(--muted-text);
+}
+.zif-socket {
+    display: grid;
+    grid-template-columns: 12px 46px 12px;
+    grid-auto-rows: 7px;
+    column-gap: 3px;
+    align-items: center;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--surface);
+    position: relative;
+}
+.zif-chip {
+    grid-column: 2;
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    margin-block: 1px;
+    border: 1px solid var(--zif-pin);
+    border-radius: 3px;
+    background: var(--active-fill);
+    color: var(--zif-pin);
+    font: 10px var(--mono);
+    position: relative;
+}
+.zif-chip::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: calc(50% - 5px);
+    width: 10px;
+    height: 5px;
+    border: 1px solid var(--zif-pin);
+    border-top: 1px solid var(--surface);
+    border-radius: 0 0 8px 8px;
+    background: var(--surface);
+}
+.zif-pin {
+    height: 3px;
+    border-radius: 1px;
+    background: var(--line);
+    position: relative;
+}
+.zif-pin[data-state="seated"] {
+    background: var(--zif-pin);
+}
+.zif-pin[data-pin-one]::before {
+    content: "1";
+    position: absolute;
+    left: -19px;
+    top: -5px;
+    font: 700 11px var(--mono);
+    color: var(--zif-pin-one);
+}
+.zif-pin[data-pin-one] {
+    height: 5px;
+    background: var(--zif-pin-one);
+}
+.zif-pin[data-state="missing"] {
+    height: 5px;
+    background: var(--zif-missing);
+}
+.zif-lever::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 3px;
+    margin-right: 5px;
+    vertical-align: middle;
+    background: currentColor;
+    border-radius: 2px;
+}
+@media (prefers-color-scheme: dark) {
+    .zif-drawing {
+        --zif-pin: #98b3de;
+        --zif-pin-one: #93b6ff;
+        --zif-missing: #ff837b;
     }
 }

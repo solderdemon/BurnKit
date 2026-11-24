@@ -60,11 +60,11 @@ Add MCU Flash and EEPROM regions before editable config, fuses, user IDs, or loc
 
 - [x] **3. Buffer and file lifecycle** (depends on the contracts from task 1)
 
-    Rust owns the BIN image and chip dump buffers. The desktop app opened and saved the 512 KiB SST39SF040 dump byte for byte. The demo exercised switching buffers and preserving the last dump after a simulated disconnect. Rust tests cover separate buffer revisions and rejection of an image that does not fit the selected chip. Task 4 connects completed hardware reads to the dump buffer.
+    Rust owns the BIN image and chip dump buffers. The desktop app opened and saved the 512 KiB SST39SF040 dump byte for byte. The demo exercised switching buffers and preserving the last dump after a simulated disconnect. Rust tests cover separate buffer revisions and rejection of an image that does not fit the selected chip. Task 4 added completed hardware reads to the dump buffer.
 
-- [ ] **4. Read, ID, and Blank Check** (depends on tasks 1–3)
+- [x] **4. Read, ID, and Blank Check** (depends on tasks 1–3)
 
-    Wire each command from the workspace through Rust to the T48. A known chip produces a correct dump, supported ID checks report matches and mismatches, and blank and used chips yield distinct results.
+    Read, Read ID, and Blank Check are wired for the SST39SF040 DIP-32 on the T48. The macOS app reproduced the earlier 512 KiB dump byte for byte, matched ID `0xBFB7`, and distinguished a programmed chip from the same chip after erase. A full readback confirmed the original ODD firmware was restored. The demo verified wrong-ID and missing-contact placement guidance and preservation of the last dump after a simulated disconnect. See the [hardware record](docs/t48-integration.md).
 
 - [ ] **5. Program, Erase, and Verify** (depends on task 4)
 

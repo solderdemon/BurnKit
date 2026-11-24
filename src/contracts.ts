@@ -11,6 +11,10 @@ export type JobOperation =
     | "verify"
     | "program"
     | "erase";
+export type ReadOperation = Extract<
+    JobOperation,
+    "read" | "readId" | "blankCheck"
+>;
 export type ConnectionMethod = "zif" | "icsp";
 export type JobPhase =
     | "preflight"
@@ -35,6 +39,14 @@ export interface JobProgress {
 }
 
 export type JobResult =
+    | { kind: "readComplete"; buffer: BufferMetadata }
+    | { kind: "chipId"; expected: number; observed: number; matches: boolean }
+    | {
+          kind: "blankCheck";
+          blankValue: number;
+          firstNonBlankAddress: number | null;
+      }
+    | { kind: "pinContact"; badPins: number[] }
     | { kind: "success"; message: string }
     | {
           kind: "verificationMismatch";
@@ -46,6 +58,8 @@ export type JobResult =
           kind: "operationError";
           message: string;
           targetMayHaveChanged: boolean;
+          requiresReconnect: boolean;
+          checkPlacement: boolean;
       };
 
 export type JobStatus =
@@ -67,13 +81,21 @@ export interface ActionAvailability {
     reason: string;
 }
 
+export interface ZifPlacement {
+    socketPins: number;
+    chipPinToSocket: number[];
+}
+
 export interface ChipDetail extends CatalogEntry {
     codeMemoryBytes: number;
     pinCount: number;
     adapterCode: number;
     expectedId: number | null;
+    placement: ZifPlacement | null;
     capabilities: {
         read: ActionAvailability;
+        readId: ActionAvailability;
+        blankCheck: ActionAvailability;
         program: ActionAvailability;
         erase: ActionAvailability;
         verify: ActionAvailability;

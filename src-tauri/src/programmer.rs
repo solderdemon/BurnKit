@@ -1,18 +1,84 @@
+use crate::jobs::JobRejection;
 use minipro_core::{
     MiniproHandle,
-    database::{DatabasePaths, find_device, list_devices_for_model},
-    device::ProgrammerModel,
+    database::{DatabasePaths, DbSource, find_device, list_devices_for_model},
+    device::{Device, ProgrammerModel},
+    zif::{device_to_zif, zif_spec},
 };
 use serde::Serialize;
 use std::sync::{
-    Arc, Mutex,
+    Arc,
     atomic::{AtomicBool, Ordering},
 };
 
-#[derive(Default)]
+pub const QUALIFIED_CHIP: &str = "SST39SF040";
+
+#[derive(Clone, Default)]
 pub struct HardwareLock {
-    pub lock: Arc<Mutex<()>>,
+    claimed: Arc<AtomicBool>,
     pub invalid: Arc<AtomicBool>,
+}
+
+pub struct HardwareReservation(Arc<AtomicBool>);
+
+impl Drop for HardwareReservation {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+impl HardwareLock {
+    pub fn reserve(&self) -> Result<HardwareReservation, JobRejection> {
+        self.claimed
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .map_err(|_| JobRejection::Busy)?;
+        let reservation = HardwareReservation(self.claimed.clone());
+        if self.invalid.load(Ordering::Acquire) {
+            return Err(JobRejection::Unavailable {
+                message: "The programmer session is invalid. Disconnect the programmer and restart BurnKit before retrying.".into(),
+            });
+        }
+        Ok(reservation)
+    }
+}
+
+pub fn qualified_database() -> DatabasePaths {
+    DatabasePaths {
+        infoic: DbSource::Embedded(include_bytes!(
+            "../vendor/minipro-core/embedded/infoic.xml.gz"
+        )),
+        logicic: DbSource::Embedded(include_bytes!(
+            "../vendor/minipro-core/embedded/logicic.xml.gz"
+        )),
+        algorithms: None,
+    }
+}
+
+pub fn placement(chip: &Device) -> Option<ZifPlacement> {
+    if chip.name != QUALIFIED_CHIP
+        || chip.package_details.pin_count != 32
+        || chip.package_details.adapter != 0
+        || !chip.flags.has_chip_id
+        || chip.chip_id != 0xBFB7
+        || chip.code_memory_bytes() != 524_288
+    {
+        return None;
+    }
+    let spec = zif_spec(ProgrammerModel::T48);
+    let pin_count = usize::from(chip.package_details.pin_count);
+    Some(ZifPlacement {
+        socket_pins: spec.pins,
+        chip_pin_to_socket: (1..=pin_count)
+            .filter_map(|pin| device_to_zif(&spec, pin, pin_count))
+            .collect(),
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ZifPlacement {
+    socket_pins: usize,
+    chip_pin_to_socket: Vec<usize>,
 }
 
 #[derive(Serialize)]
@@ -39,6 +105,7 @@ pub struct ChipDetail {
     pin_count: u8,
     adapter_code: u8,
     expected_id: Option<u32>,
+    placement: Option<ZifPlacement>,
     capabilities: ChipCapabilities,
 }
 
@@ -46,6 +113,8 @@ pub struct ChipDetail {
 #[serde(rename_all = "camelCase")]
 pub struct ChipCapabilities {
     read: ActionAvailability,
+    read_id: ActionAvailability,
+    blank_check: ActionAvailability,
     program: ActionAvailability,
     erase: ActionAvailability,
     verify: ActionAvailability,
@@ -69,15 +138,9 @@ fn unvalidated() -> ActionAvailability {
 pub async fn check_programmer(
     lock: tauri::State<'_, HardwareLock>,
 ) -> Result<ProgrammerStatus, String> {
-    let invalid = lock.invalid.clone();
-    let lock = lock.lock.clone();
+    let reservation = lock.reserve().map_err(|reason| reason.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = lock
-            .try_lock()
-            .map_err(|_| "Programmer is busy or unavailable".to_string())?;
-        if invalid.load(Ordering::SeqCst) {
-            return Err("The programmer session is invalid. Disconnect the programmer and restart BurnKit before retrying.".into());
-        }
+        let _reservation = reservation;
         let handle = MiniproHandle::open().map_err(|error| error.to_string())?;
         Ok(ProgrammerStatus {
             model: handle.info.model.to_string(),
@@ -123,9 +186,43 @@ fn catalog_matches(paths: &DatabasePaths, query: &str) -> Result<Vec<CatalogEntr
 #[tauri::command]
 pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let paths = DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
+        let paths = if name == QUALIFIED_CHIP {
+            qualified_database()
+        } else {
+            DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?
+        };
         let chip =
             find_device(&paths, &name, ProgrammerModel::T48).map_err(|error| error.to_string())?;
+        let placement = if name == QUALIFIED_CHIP {
+            placement(&chip)
+        } else {
+            None
+        };
+        let read_action = || {
+            if placement.is_some() {
+                ActionAvailability {
+                    available: true,
+                    reason: "",
+                }
+            } else {
+                unvalidated()
+            }
+        };
+        let capabilities = ChipCapabilities {
+            read: read_action(),
+            read_id: if chip.flags.has_chip_id {
+                read_action()
+            } else {
+                ActionAvailability {
+                    available: false,
+                    reason: "This chip has no electronic ID.",
+                }
+            },
+            blank_check: read_action(),
+            program: unvalidated(),
+            erase: unvalidated(),
+            verify: unvalidated(),
+        };
         Ok(ChipDetail {
             code_memory_bytes: chip.code_memory_bytes(),
             pin_count: chip.package_details.pin_count,
@@ -133,12 +230,8 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
             expected_id: (chip.chip_id_bytes_count > 0).then_some(chip.chip_id),
             name: chip.name,
             manufacturer: chip.manufacturer,
-            capabilities: ChipCapabilities {
-                read: unvalidated(),
-                program: unvalidated(),
-                erase: unvalidated(),
-                verify: unvalidated(),
-            },
+            placement,
+            capabilities,
         })
     })
     .await
@@ -148,19 +241,56 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use minipro_core::database::DbSource;
+
+    #[test]
+    fn hardware_reservation_serializes_consumers_and_rejects_invalid_sessions() {
+        let hardware = HardwareLock::default();
+        let worker = hardware.clone();
+        let reservation = hardware.reserve().unwrap();
+        assert!(matches!(worker.reserve(), Err(JobRejection::Busy)));
+        drop(reservation);
+        let reservation = worker.reserve().unwrap();
+        worker.invalid.store(true, Ordering::Release);
+        drop(reservation);
+        assert!(matches!(
+            hardware.reserve(),
+            Err(JobRejection::Unavailable { .. })
+        ));
+        assert!(matches!(
+            worker.reserve(),
+            Err(JobRejection::Unavailable { .. })
+        ));
+    }
+
+    #[test]
+    fn supported_profile_maps_the_dip_to_the_usb_end() {
+        let paths = qualified_database();
+        let chip = find_device(&paths, QUALIFIED_CHIP, ProgrammerModel::T48).unwrap();
+        let placement = placement(&chip).unwrap();
+        assert_eq!(placement.socket_pins, 40);
+        assert_eq!(
+            &placement.chip_pin_to_socket[..16],
+            &(1..=16).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            &placement.chip_pin_to_socket[16..],
+            &(25..=40).collect::<Vec<_>>()
+        );
+
+        let map = minipro_core::database::get_pin_map(&paths.infoic, chip.pin_map & 0xFF)
+            .unwrap()
+            .unwrap();
+        assert!(!map.mask.is_empty());
+        assert!(
+            map.mask
+                .iter()
+                .all(|pin| placement.chip_pin_to_socket.contains(&usize::from(*pin)))
+        );
+    }
 
     #[test]
     fn catalog_search_accepts_part_numbers_and_manufacturers() {
-        let paths = DatabasePaths {
-            infoic: DbSource::Embedded(include_bytes!(
-                "../vendor/minipro-core/embedded/infoic.xml.gz"
-            )),
-            logicic: DbSource::Embedded(include_bytes!(
-                "../vendor/minipro-core/embedded/logicic.xml.gz"
-            )),
-            algorithms: None,
-        };
+        let paths = qualified_database();
         let entries = catalog_matches(&paths, " sst39sf040 ").unwrap();
         let entry = entries
             .iter()

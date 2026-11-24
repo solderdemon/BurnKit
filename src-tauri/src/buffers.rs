@@ -1,6 +1,6 @@
 use crate::jobs::BufferReference;
 use minipro_core::device::Device;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
     io::{Read, Write},
@@ -28,7 +28,7 @@ impl BufferKind {
     }
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BufferMetadata {
     #[serde(flatten)]
@@ -37,7 +37,7 @@ pub struct BufferMetadata {
     size: usize,
     crc32: String,
     chip_name: Option<String>,
-    region: &'static str,
+    region: String,
 }
 
 struct Buffer {
@@ -95,7 +95,7 @@ impl BufferStore {
             size,
             crc32,
             chip_name,
-            region: REGION,
+            region: REGION.into(),
         };
         let slot = match kind {
             BufferKind::Image => &mut buffers.image,

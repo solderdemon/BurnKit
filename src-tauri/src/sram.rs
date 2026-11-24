@@ -53,13 +53,10 @@ pub async fn test_sram(
     if !confirmed {
         return Err("Confirm that the SRAM test overwrites its contents.".into());
     }
+    let reservation = lock.reserve().map_err(|reason| reason.to_string())?;
     let invalid = lock.invalid.clone();
-    let lock = lock.lock.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = lock.try_lock().map_err(|_| "Programmer is busy or unavailable".to_string())?;
-        if invalid.load(Ordering::SeqCst) {
-            return Err("The programmer session is invalid. Disconnect the programmer and restart BurnKit before retrying.".into());
-        }
+        let _reservation = reservation;
         let paths = DatabasePaths::resolve(None, None, None).map_err(|e| e.to_string())?;
         let chip = find_device(&paths, "628512", ProgrammerModel::T48).map_err(|e| e.to_string())?;
         if !chip.is_volatile_sram() || chip.code_memory_bytes() != 524_288 {

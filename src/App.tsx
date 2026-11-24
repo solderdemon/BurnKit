@@ -8,45 +8,69 @@ import {
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type {
+    ActionAvailability,
+    BufferMetadata,
     CatalogEntry,
     ChipDetail,
+    JobProgress,
+    JobResult,
     ProgrammerStatus,
+    ReadOperation,
     SramReport,
 } from "./contracts";
 import BufferWorkspace from "./BufferWorkspace";
+import SocketDiagram from "./SocketDiagram";
+import {
+    chipJobError,
+    type DemoResponse,
+    readOperationLabels,
+    runChipJob,
+    simulateChipJob,
+} from "./chipJobs";
 import "./App.css";
 
 const demo = new URLSearchParams(window.location.search).get("demo") === "1";
 const demoEntries: CatalogEntry[] = [
-    { name: "SST39SF040 (DIP32)", manufacturer: "Microchip" },
+    { name: "SST39SF040", manufacturer: "Microchip" },
     { name: "W25Q64FV (DIP8)", manufacturer: "Winbond" },
     { name: "AT28C256 (DIP28)", manufacturer: "Microchip" },
 ];
 const unavailable = {
     available: false,
-    reason: "Chip operations are not implemented yet.",
+    reason: "This chip and operation have not been validated on a T48.",
 };
-const demoChip = (entry: CatalogEntry): ChipDetail => ({
-    ...entry,
-    codeMemoryBytes: entry.name.startsWith("W25")
-        ? 8388608
-        : entry.name.startsWith("AT")
-          ? 32768
-          : 524288,
-    pinCount: entry.name.startsWith("W25")
-        ? 8
-        : entry.name.startsWith("AT")
-          ? 28
-          : 32,
-    adapterCode: 0,
-    expectedId: entry.name.startsWith("SST") ? 0xbfb7 : null,
-    capabilities: {
-        read: unavailable,
-        program: unavailable,
-        erase: unavailable,
-        verify: unavailable,
-    },
-});
+function demoChip(entry: CatalogEntry): ChipDetail {
+    const supported = entry.name === "SST39SF040";
+    const read = supported ? { available: true, reason: "" } : unavailable;
+    return {
+        ...entry,
+        codeMemoryBytes: supported
+            ? 524288
+            : entry.name.startsWith("W25")
+              ? 8388608
+              : 32768,
+        pinCount: supported ? 32 : entry.name.startsWith("W25") ? 8 : 28,
+        adapterCode: 0,
+        expectedId: supported ? 0xbfb7 : null,
+        placement: supported
+            ? {
+                  socketPins: 40,
+                  chipPinToSocket: Array.from(
+                      { length: 32 },
+                      (_, index) => index + (index < 16 ? 1 : 9),
+                  ),
+              }
+            : null,
+        capabilities: {
+            read,
+            readId: read,
+            blankCheck: read,
+            program: unavailable,
+            erase: unavailable,
+            verify: unavailable,
+        },
+    };
+}
 const hex = (value: number, width: number) =>
     `0x${value.toString(16).toUpperCase().padStart(width, "0")}`;
 const size = (bytes: number) =>
@@ -127,6 +151,21 @@ function App() {
     const selection = useRef(0);
     const [loadingChip, setLoadingChip] = useState(false);
     const [copyMessage, setCopyMessage] = useState("");
+    const [completedDump, setCompletedDump] = useState<BufferMetadata | null>(
+        null,
+    );
+    const [observedId, setObservedId] = useState<Extract<
+        JobResult,
+        { kind: "chipId" }
+    > | null>(null);
+    const [placementOpen, setPlacementOpen] = useState(false);
+    const [placementIssue, setPlacementIssue] = useState<{
+        message: string;
+        badPins: number[];
+    }>();
+    const [scenario, setScenario] = useState<DemoResponse>("normal");
+    const [chipJobActive, setChipJobActive] = useState(false);
+    const operationMenu = useRef<HTMLDetailsElement>(null);
 
     useEffect(() => {
         if (!pickerOpen) return;
@@ -168,12 +207,13 @@ function App() {
                 event.key.toLowerCase() === "f"
             ) {
                 event.preventDefault();
-                if (!diagnostics) setPickerOpen(true);
+                if (!diagnostics && !placementOpen && !busy)
+                    setPickerOpen(true);
             }
         }
         window.addEventListener("keydown", shortcuts);
         return () => window.removeEventListener("keydown", shortcuts);
-    }, [diagnostics]);
+    }, [diagnostics, placementOpen, busy]);
 
     function closePicker() {
         selection.current += 1;
@@ -190,6 +230,8 @@ function App() {
                 : await invoke<ChipDetail>("chip_detail", { name: entry.name });
             if (request !== selection.current) return;
             setChip(detail);
+            setObservedId(null);
+            setPlacementIssue(undefined);
             setInspectorOpen(true);
             closePicker();
             setCatalogMessage("");
@@ -227,6 +269,7 @@ function App() {
         } catch (reason) {
             setProgrammer(null);
             setConnectionMessage("Disconnected");
+            setObservedId(null);
             record("Connection check failed", String(reason), "error");
             setDrawerOpen(true);
         } finally {
@@ -290,11 +333,131 @@ function App() {
           : !programmer?.supported
             ? "Connect a supported T48 first."
             : null;
-    const operations = [
-        ["Read", chip?.capabilities.read.reason],
-        ["Verify", chip?.capabilities.verify.reason],
-        ["Program", chip?.capabilities.program.reason],
-    ];
+    async function runReadOperation(operation: ReadOperation) {
+        if (!chip || blockedReason || !chip.capabilities[operation].available)
+            return;
+        if (operationMenu.current?.open) {
+            operationMenu.current.open = false;
+            operationMenu.current.querySelector("summary")?.focus();
+        }
+        setBusy(true);
+        setChipJobActive(true);
+        setProgress(null);
+        setPlacementIssue(undefined);
+        setDrawerOpen(true);
+        const title = readOperationLabels[operation];
+        const started = performance.now();
+        record(title, "Checking programmer and chip…", "running");
+
+        function progressChanged(update: JobProgress) {
+            const { phase, bytesDone, bytesTotal } = update;
+            setProgress(
+                bytesDone !== null && bytesTotal
+                    ? Math.floor((bytesDone * 100) / bytesTotal)
+                    : null,
+            );
+            const detail =
+                phase === "transfer"
+                    ? operation === "blankCheck"
+                        ? "Checking for programmed bytes…"
+                        : "Reading code memory…"
+                    : phase === "cleanup"
+                      ? "Ending programmer transaction…"
+                      : "Checking programmer and chip…";
+            setActivity((current) => current && { ...current, detail });
+        }
+
+        const finish = (detail: string, state: Activity["state"]) => {
+            const seconds = ((performance.now() - started) / 1000).toFixed(1);
+            record(title, `${detail} · ${seconds} s`, state);
+        };
+
+        function showPlacement(message: string, badPins: number[] = []) {
+            setPlacementIssue({ message, badPins });
+            setPlacementOpen(true);
+        }
+
+        try {
+            const result = demo
+                ? await simulateChipJob(operation, scenario, progressChanged)
+                : await runChipJob(operation, chip.name, progressChanged);
+            switch (result.kind) {
+                case "readComplete":
+                    setCompletedDump(result.buffer);
+                    finish(
+                        `Read ${result.buffer.size.toLocaleString()} bytes from ${chip.name}.`,
+                        "success",
+                    );
+                    break;
+                case "chipId": {
+                    setObservedId(result);
+                    const detail = `${result.matches ? "ID matches." : "ID mismatch."} Expected ${hex(result.expected, 4)}, observed ${hex(result.observed, 4)}.`;
+                    finish(detail, result.matches ? "success" : "error");
+                    if (!result.matches) showPlacement(detail);
+                    break;
+                }
+                case "blankCheck":
+                    finish(
+                        result.firstNonBlankAddress === null
+                            ? `Code memory is blank (${hex(result.blankValue, 2)}).`
+                            : `Code memory is non-blank. First non-blank byte at ${hex(result.firstNonBlankAddress, 8)}.`,
+                        "success",
+                    );
+                    break;
+                case "pinContact": {
+                    setObservedId(null);
+                    const detail = `Missing contact on chip pin${result.badPins.length === 1 ? "" : "s"} ${result.badPins.join(", ")}.`;
+                    finish(detail, "error");
+                    showPlacement(detail, result.badPins);
+                    break;
+                }
+                case "operationError":
+                    if (result.requiresReconnect) {
+                        setProgrammer(null);
+                        setObservedId(null);
+                        setConnectionMessage("Check connection");
+                    }
+                    if (result.checkPlacement) showPlacement(result.message);
+                    finish(result.message, "error");
+                    break;
+                default:
+                    finish("The job returned an unexpected result.", "error");
+            }
+        } catch (reason) {
+            finish(chipJobError(reason), "error");
+        } finally {
+            setBusy(false);
+            setChipJobActive(false);
+        }
+    }
+
+    function operationButton(
+        label: string,
+        capability: ActionAvailability | undefined,
+        operation?: ReadOperation,
+    ) {
+        const reason =
+            blockedReason ??
+            (capability?.available
+                ? null
+                : (capability?.reason ?? unavailable.reason));
+        return (
+            <span title={reason ?? undefined}>
+                <button
+                    type="button"
+                    disabled={reason !== null}
+                    aria-label={reason ? `${label}: ${reason}` : label}
+                    onClick={
+                        operation
+                            ? () => void runReadOperation(operation)
+                            : undefined
+                    }
+                >
+                    {label}
+                </button>
+            </span>
+        );
+    }
     const passed =
         report?.patterns.filter((pattern) => !pattern.mismatch).length ?? 0;
     return (
@@ -308,6 +471,7 @@ function App() {
                     <button
                         className="chip-button"
                         type="button"
+                        disabled={busy}
                         onClick={() => setPickerOpen(true)}
                         aria-haspopup="dialog"
                     >
@@ -315,52 +479,37 @@ function App() {
                         <CaretDown aria-hidden="true" />
                     </button>
                     <div className="toolbar-group">
-                        {operations.map(([action, capabilityReason]) => {
-                            const reason =
-                                blockedReason ??
-                                capabilityReason ??
-                                unavailable.reason;
-                            return (
-                                <span key={action} title={reason}>
-                                    <button
-                                        type="button"
-                                        disabled
-                                        aria-label={`${action}: ${reason}`}
-                                    >
-                                        {action}
-                                    </button>
-                                </span>
-                            );
-                        })}
+                        {operationButton(
+                            "Read",
+                            chip?.capabilities.read,
+                            "read",
+                        )}
+                        {operationButton("Verify", chip?.capabilities.verify)}
+                        {operationButton("Program", chip?.capabilities.program)}
                     </div>
-                    <details className="menu">
+                    <details className="menu" ref={operationMenu}>
                         <summary aria-label="More operations">•••</summary>
                         <div className="menu-popover">
-                            {["Read ID", "Blank Check", "Erase"].map(
-                                (action) => {
-                                    const reason =
-                                        blockedReason ??
-                                        (action === "Erase"
-                                            ? chip?.capabilities.erase.reason
-                                            : null) ??
-                                        unavailable.reason;
-                                    return (
-                                        <span key={action} title={reason}>
-                                            <button
-                                                type="button"
-                                                disabled
-                                                aria-label={`${action}: ${reason}`}
-                                            >
-                                                {action}
-                                            </button>
-                                        </span>
-                                    );
-                                },
+                            {operationButton(
+                                "Read ID",
+                                chip?.capabilities.readId,
+                                "readId",
                             )}
+                            {operationButton(
+                                "Blank Check",
+                                chip?.capabilities.blankCheck,
+                                "blankCheck",
+                            )}
+                            {operationButton("Erase", chip?.capabilities.erase)}
                             <hr />
                             <button
                                 type="button"
-                                onClick={() => setDiagnostics(true)}
+                                disabled={busy}
+                                onClick={() => {
+                                    if (operationMenu.current)
+                                        operationMenu.current.open = false;
+                                    setDiagnostics(true);
+                                }}
                             >
                                 Diagnostics · SRAM test
                             </button>
@@ -373,8 +522,10 @@ function App() {
                     <span>Demo</span>
                     <button
                         type="button"
+                        disabled={chipJobActive}
                         onClick={() => {
                             setProgrammer(null);
+                            setObservedId(null);
                             setConnectionMessage("Disconnected");
                             setBusy(false);
                             record(
@@ -389,6 +540,7 @@ function App() {
                     </button>
                     <button
                         type="button"
+                        disabled={chipJobActive}
                         onClick={() => {
                             setProgrammer({
                                 model: "T48",
@@ -408,6 +560,7 @@ function App() {
                     </button>
                     <button
                         type="button"
+                        disabled={chipJobActive}
                         onClick={() => {
                             setBusy(true);
                             setProgrammer({
@@ -429,9 +582,11 @@ function App() {
                     </button>
                     <button
                         type="button"
+                        disabled={chipJobActive}
                         onClick={() => {
                             setBusy(false);
                             setProgrammer(null);
+                            setObservedId(null);
                             setConnectionMessage("Disconnected");
                             record(
                                 "Simulated read failed",
@@ -443,13 +598,28 @@ function App() {
                     >
                         Failed
                     </button>
+                    <select
+                        aria-label="Demo chip response"
+                        value={scenario}
+                        disabled={chipJobActive}
+                        onChange={(event) =>
+                            setScenario(event.target.value as DemoResponse)
+                        }
+                    >
+                        <option value="normal">Used chip</option>
+                        <option value="blank">Blank chip</option>
+                        <option value="wrongId">ID mismatch</option>
+                        <option value="badContact">Missing contact</option>
+                        <option value="disconnect">USB disconnect</option>
+                    </select>
                 </div>
             )}
             <div className="workspace">
                 <BufferWorkspace
                     chip={chip}
                     demo={demo}
-                    modalOpen={pickerOpen || diagnostics}
+                    modalOpen={pickerOpen || diagnostics || placementOpen}
+                    completedDump={completedDump}
                 />
                 {inspectorOpen && (
                     <aside
@@ -495,20 +665,41 @@ function App() {
                                                 : hex(chip.expectedId, 4)}
                                         </dd>
                                     </div>
+                                    {observedId && (
+                                        <div>
+                                            <dt>Observed ID</dt>
+                                            <dd>
+                                                {hex(observedId.observed, 4)} ·{" "}
+                                                {observedId.matches
+                                                    ? "Match"
+                                                    : "Mismatch"}
+                                            </dd>
+                                        </div>
+                                    )}
                                     <div>
-                                        <dt>Adapter code</dt>
+                                        <dt>Adapter</dt>
                                         <dd>
-                                            {chip.adapterCode ||
-                                                "Not specified"}
+                                            {chip.placement
+                                                ? "None"
+                                                : chip.adapterCode ||
+                                                  "Not specified"}
                                         </dd>
                                     </div>
                                 </dl>
-                                <p className="notice">
-                                    Socket placement and adapter requirements
-                                    have not been verified. Confirm the exact
-                                    package and placement before hardware
-                                    operations.
-                                </p>
+                                {chip.placement ? (
+                                    <button
+                                        type="button"
+                                        className="secondary"
+                                        onClick={() => setPlacementOpen(true)}
+                                    >
+                                        Socket placement…
+                                    </button>
+                                ) : (
+                                    <p className="notice">
+                                        Socket placement is unverified for this
+                                        package.
+                                    </p>
+                                )}
                             </>
                         ) : (
                             <p className="muted inspector-empty">
@@ -621,6 +812,36 @@ function App() {
                         <p className="muted">No activity yet.</p>
                     )}
                 </section>
+            )}
+            {placementOpen && chip?.placement && (
+                <WorkspaceDialog
+                    titleId="placement-title"
+                    onClose={() => setPlacementOpen(false)}
+                >
+                    <div className="dialog-heading">
+                        <h2 id="placement-title">T48 socket placement</h2>
+                        <button
+                            type="button"
+                            className="icon-button"
+                            onClick={() => setPlacementOpen(false)}
+                            aria-label="Close socket placement"
+                        >
+                            <X size={22} aria-hidden="true" />
+                        </button>
+                    </div>
+                    <p>
+                        {chip.name} · DIP-{chip.pinCount}
+                    </p>
+                    {placementIssue && (
+                        <p role="alert" className="notice">
+                            {placementIssue.message}
+                        </p>
+                    )}
+                    <SocketDiagram
+                        placement={chip.placement}
+                        badPins={placementIssue?.badPins ?? []}
+                    />
+                </WorkspaceDialog>
             )}
             {pickerOpen && (
                 <WorkspaceDialog titleId="picker-title" onClose={closePicker}>

@@ -1,6 +1,8 @@
-//! Wire contracts for future chip jobs. No chip operations are enabled by these types.
+//! Wire contracts for chip jobs.
 
 use serde::{Deserialize, Serialize};
+
+use crate::buffers::BufferMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -9,7 +11,7 @@ pub enum ConnectionMethod {
     Icsp,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum JobOperation {
     ReadId,
@@ -64,6 +66,21 @@ pub struct JobProgress {
     rename_all_fields = "camelCase"
 )]
 pub enum JobResult {
+    ReadComplete {
+        buffer: BufferMetadata,
+    },
+    ChipId {
+        expected: u32,
+        observed: u32,
+        matches: bool,
+    },
+    BlankCheck {
+        blank_value: u8,
+        first_non_blank_address: Option<u32>,
+    },
+    PinContact {
+        bad_pins: Vec<u16>,
+    },
     Success {
         message: String,
     },
@@ -75,6 +92,8 @@ pub enum JobResult {
     OperationError {
         message: String,
         target_may_have_changed: bool,
+        requires_reconnect: bool,
+        check_placement: bool,
     },
 }
 
@@ -91,6 +110,17 @@ pub enum JobRejection {
     Busy,
     InvalidRequest { message: String },
     Unavailable { message: String },
+}
+
+impl std::fmt::Display for JobRejection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Busy => f.write_str("The programmer is busy."),
+            Self::InvalidRequest { message } | Self::Unavailable { message } => {
+                f.write_str(message)
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -120,6 +150,8 @@ mod tests {
         let result = JobResult::OperationError {
             message: "USB disconnected".into(),
             target_may_have_changed: true,
+            requires_reconnect: true,
+            check_placement: false,
         };
         let json = serde_json::to_value(&result).unwrap();
         assert_eq!(json["kind"], "operationError");

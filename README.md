@@ -8,6 +8,10 @@ BurnKit uses [minipro-core](https://github.com/Arcturus808/minipro-rs) for progr
 
 Use **File → Open BIN…** (⌘O) to inspect a raw image up to 128 MiB. The hex view shows the address, bytes, ASCII, and CRC-32. **File → Save BIN As…** (⌘S) exports the selected buffer byte for byte. Selecting a chip shows whether the buffer matches the code memory size.
 
+## Reading a chip
+
+On a T48, select the base **SST39SF040** entry for the DIP-32 chip installed directly in the ZIF socket. **Read** puts the code region in **Chip dump**. **Read ID** and **Blank Check** are in the operations menu. Use **Socket placement…** in the inspector to review the orientation. BurnKit also shows the diagram when the T48 reports missing contacts or the chip ID differs from the catalog.
+
 ## Development
 
 Install Rust, Bun and the platform prerequisites for Tauri 2, then run:
@@ -19,7 +23,7 @@ bun run tauri dev
 
 The programmer check requires a supported USB programmer and appropriate system permissions.
 
-The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). Demo scenarios simulate connection and job states. Use **Open BIN…** and **Simulate completed read** to switch between a sample image and a separate dump. The normal application uses the T48 catalog and programmer connection commands. Chip read, verify, program, and erase remain disabled until their hardware workflows are implemented and validated.
+The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). In the demo, choose **Ready** and select **SST39SF040** to exercise the read-only controls. The demo chip response can simulate a blank chip, ID mismatch, missing contact, or USB disconnect. Verify, Program, and Erase remain unavailable.
 
 `minipro-core` is licensed under GPL-3.0-or-later. BurnKit vendors version 0.14.1 with a USB timer fix; review its license and the provenance of bundled data before distribution.
 

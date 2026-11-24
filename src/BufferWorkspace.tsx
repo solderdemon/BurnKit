@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
+import { demoBlankCrc32 } from "./chipJobs";
 import type { BufferList, BufferMetadata, ChipDetail } from "./contracts";
 
 const bytesPerRow = 16;
@@ -18,15 +19,6 @@ const demoImage: BufferMetadata = {
     size: 8 * 1024 * 1024,
     crc32: "B1C3DC4A",
     chipName: null,
-    region: "code",
-};
-const demoDump: BufferMetadata = {
-    id: "dump",
-    revision: 2,
-    source: "SST39SF040 dump",
-    size: 512 * 1024,
-    crc32: "F26E5571",
-    chipName: "SST39SF040 (DIP32)",
     region: "code",
 };
 
@@ -79,7 +71,7 @@ function HexPage({
         return () => observer.disconnect();
     }, []);
 
-    const { id, revision } = buffer;
+    const { id, revision, crc32 } = buffer;
     useEffect(() => {
         let current = true;
         setError("");
@@ -89,7 +81,9 @@ function HexPage({
                     ? Uint8Array.from({ length }, (_, index) =>
                           id === "image"
                               ? (offset + index) & 255
-                              : 255 - ((offset + index) & 255),
+                              : crc32 === demoBlankCrc32
+                                ? 255
+                                : 255 - ((offset + index) & 255),
                       )
                     : new Uint8Array(
                           await invoke<ArrayBuffer>("buffer_range", {
@@ -107,7 +101,7 @@ function HexPage({
         return () => {
             current = false;
         };
-    }, [demo, id, revision, offset, length]);
+    }, [demo, id, revision, crc32, offset, length]);
 
     return (
         <>
@@ -253,10 +247,12 @@ export default function BufferWorkspace({
     chip,
     demo,
     modalOpen,
+    completedDump,
 }: {
     chip: ChipDetail | null;
     demo: boolean;
     modalOpen: boolean;
+    completedDump: BufferMetadata | null;
 }) {
     const [buffers, setBuffers] = useState<BufferList>({
         image: null,
@@ -276,7 +272,11 @@ export default function BufferWorkspace({
         let current = true;
         invoke<BufferList>("list_buffers")
             .then((list) => {
-                if (current) setBuffers(list);
+                if (current)
+                    setBuffers((existing) => ({
+                        ...list,
+                        dump: existing.dump ?? list.dump,
+                    }));
             })
             .catch((reason) => {
                 if (current)
@@ -301,6 +301,12 @@ export default function BufferWorkspace({
             );
         };
     }, [demo]);
+
+    useEffect(() => {
+        if (!completedDump) return;
+        setBuffers((current) => ({ ...current, dump: completedDump }));
+        setActive("dump");
+    }, [completedDump]);
 
     async function runFileAction(action: () => Promise<void>) {
         if (fileAction.current) return;
@@ -398,23 +404,6 @@ export default function BufferWorkspace({
                     </button>
                 </div>
             </div>
-            {demo && (
-                <div className="buffer-demo">
-                    <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => {
-                            setBuffers((current) => ({
-                                ...current,
-                                dump: demoDump,
-                            }));
-                            setActive("dump");
-                        }}
-                    >
-                        Simulate completed read
-                    </button>
-                </div>
-            )}
             {status && (
                 <p
                     className={
