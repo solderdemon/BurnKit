@@ -1,3 +1,11 @@
+import {
+    CaretDown,
+    CaretLeft,
+    CaretRight,
+    CaretUp,
+    GridFour,
+    X,
+} from "@phosphor-icons/react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type {
@@ -310,7 +318,7 @@ function App() {
                     >
                         <span className="muted">CHIP</span>{" "}
                         {chip?.name ?? "Select a chip…"}{" "}
-                        <span aria-hidden="true">⌄</span>
+                        <CaretDown aria-hidden="true" />
                     </button>
                     <div className="toolbar-group">
                         {operations.map(([action, capabilityReason]) => {
@@ -466,7 +474,7 @@ function App() {
                     </div>
                     <div className="empty-state">
                         <div className="empty-icon" aria-hidden="true">
-                            ▦
+                            <GridFour size={26} />
                         </div>
                         <h2>Your buffer will appear here</h2>
                         <p>
@@ -498,7 +506,7 @@ function App() {
                                 onClick={() => setInspectorOpen(false)}
                                 aria-label="Collapse inspector"
                             >
-                                ›
+                                <CaretRight size={22} aria-hidden="true" />
                             </button>
                         </div>
                         {chip ? (
@@ -558,7 +566,7 @@ function App() {
                         type="button"
                         onClick={() => setInspectorOpen(true)}
                     >
-                        ‹ Inspector
+                        <CaretLeft aria-hidden="true" /> Inspector
                     </button>
                 )}
             </div>
@@ -591,7 +599,11 @@ function App() {
                     onClick={() => setDrawerOpen(!drawerOpen)}
                 >
                     Activity {activity?.state === "running" ? "· Running" : ""}{" "}
-                    {drawerOpen ? "⌄" : "⌃"}
+                    {drawerOpen ? (
+                        <CaretDown aria-hidden="true" />
+                    ) : (
+                        <CaretUp aria-hidden="true" />
+                    )}
                 </button>
             </footer>
             {drawerOpen && (
@@ -665,7 +677,7 @@ function App() {
                             onClick={closePicker}
                             aria-label="Close chip picker"
                         >
-                            ×
+                            <X size={22} aria-hidden="true" />
                         </button>
                     </div>
                     <label htmlFor="chip-search">
@@ -728,7 +740,7 @@ function App() {
                             onClick={() => setDiagnostics(false)}
                             aria-label="Close diagnostics"
                         >
-                            ×
+                            <X size={22} aria-hidden="true" />
                         </button>
                     </div>
                     <p>Standard SRAM 628512 · 512 KiB · T48 · ZIF socket</p>
