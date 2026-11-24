@@ -3,6 +3,9 @@ import {
     CaretLeft,
     CaretRight,
     CaretUp,
+    Check,
+    Cpu,
+    MagnifyingGlass,
     X,
 } from "@phosphor-icons/react";
 import { Channel, invoke } from "@tauri-apps/api/core";
@@ -84,6 +87,45 @@ const size = (bytes: number) =>
           ? `${bytes / 1024} KiB`
           : `${bytes} bytes`;
 
+function chipNameParts(fullName: string) {
+    const packageStart = fullName.indexOf("@");
+    const packageName =
+        packageStart < 0 ? "" : fullName.slice(packageStart + 1).trim();
+    const name = (
+        packageStart < 0 ? fullName : fullName.slice(0, packageStart)
+    ).trim();
+    const prefix = name.match(/^(?:\([^()]+\)\s*)+/)?.[0] ?? "";
+    const suffix =
+        name.slice(prefix.length).match(/(?:\s*\([^()]+\))+$/)?.[0] ?? "";
+    const partNumber = name
+        .slice(prefix.length, name.length - suffix.length)
+        .trim();
+    if (!partNumber)
+        return { partNumber: fullName, packageName: "", variants: [] };
+    const variants = [...`${suffix}${prefix}`.matchAll(/\(([^()]+)\)/g)].map(
+        ([, variant]) => variant.trim(),
+    );
+    return { partNumber, packageName, variants };
+}
+
+function ChipResultLabel({ entry }: { entry: CatalogEntry }) {
+    const { partNumber, packageName, variants } = chipNameParts(entry.name);
+    const metadata = [
+        entry.manufacturer || "Manufacturer unknown",
+        packageName,
+        ...variants,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+
+    return (
+        <span className="chip-result-label">
+            <strong>{partNumber}</strong>
+            <span>{metadata}</span>
+        </span>
+    );
+}
+
 type DestructiveOperation = Extract<JobOperation, "program" | "erase">;
 
 type Activity = {
@@ -97,10 +139,12 @@ function WorkspaceDialog({
     titleId,
     onClose,
     children,
+    className = "dialog",
 }: {
     titleId: string;
     onClose: () => void;
     children: ReactNode;
+    className?: string;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
@@ -119,7 +163,7 @@ function WorkspaceDialog({
     return (
         <dialog
             ref={ref}
-            className="dialog"
+            className={className}
             aria-labelledby={titleId}
             onKeyDown={(event) => {
                 if (event.key === "Escape") {
@@ -143,8 +187,20 @@ function App() {
     const [busy, setBusy] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [query, setQuery] = useState("");
-    const [entries, setEntries] = useState<CatalogEntry[]>([]);
-    const [catalogMessage, setCatalogMessage] = useState("");
+    const searchTerm = query.trim().toLowerCase();
+    const [catalogAttempt, setCatalogAttempt] = useState(0);
+    const [catalog, setCatalog] = useState<{
+        query: string;
+        attempt: number;
+        entries: CatalogEntry[];
+        error?: string;
+    } | null>(null);
+    const catalogPending =
+        catalog?.query !== searchTerm || catalog?.attempt !== catalogAttempt;
+    const entries = catalog?.entries ?? [];
+    const resultsRef = useRef<HTMLDivElement>(null);
+    const searchRef = useRef<HTMLInputElement>(null);
+    const [selectionError, setSelectionError] = useState("");
     const [chip, setChip] = useState<ChipDetail | null>(null);
     const [inspectorOpen, setInspectorOpen] = useState(true);
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -182,37 +238,46 @@ function App() {
     const operationMenu = useRef<HTMLDetailsElement>(null);
 
     useEffect(() => {
-        if (!pickerOpen) return;
-        setEntries([]);
         let active = true;
-        setCatalogMessage("Searching catalog…");
-        const timer = window.setTimeout(async () => {
-            try {
-                const result = demo
-                    ? demoEntries.filter((entry) =>
-                          `${entry.name} ${entry.manufacturer}`
-                              .toLowerCase()
-                              .includes(query.trim().toLowerCase()),
-                      )
-                    : await invoke<CatalogEntry[]>("search_catalog", { query });
-                if (active) {
-                    setEntries(result);
-                    setCatalogMessage(
-                        result.length ? "" : "No matching chips found.",
-                    );
+        const request = { query: searchTerm, attempt: catalogAttempt };
+        const timer = window.setTimeout(
+            async () => {
+                try {
+                    const entries = demo
+                        ? demoEntries.filter(({ name, manufacturer }) =>
+                              searchTerm
+                                  .split(/\s+/)
+                                  .every(
+                                      (term) =>
+                                          name.toLowerCase().includes(term) ||
+                                          manufacturer
+                                              .toLowerCase()
+                                              .includes(term),
+                                  ),
+                          )
+                        : await invoke<CatalogEntry[]>("search_catalog", {
+                              query: searchTerm,
+                          });
+                    if (active) {
+                        setCatalog({ ...request, entries });
+                    }
+                } catch (reason) {
+                    if (active) {
+                        setCatalog({
+                            ...request,
+                            entries: [],
+                            error: String(reason),
+                        });
+                    }
                 }
-            } catch (reason) {
-                if (active) {
-                    setEntries([]);
-                    setCatalogMessage(`Catalog unavailable: ${String(reason)}`);
-                }
-            }
-        }, 150);
+            },
+            searchTerm ? 120 : 0,
+        );
         return () => {
             active = false;
             window.clearTimeout(timer);
         };
-    }, [pickerOpen, query]);
+    }, [searchTerm, catalogAttempt]);
 
     useEffect(() => {
         function shortcuts(event: KeyboardEvent) {
@@ -232,11 +297,19 @@ function App() {
     function closePicker() {
         selection.current += 1;
         setLoadingChip(false);
+        setSelectionError("");
         setPickerOpen(false);
+    }
+
+    function changeChipQuery(value: string) {
+        setQuery(value);
+        setSelectionError("");
+        if (resultsRef.current) resultsRef.current.scrollTop = 0;
     }
 
     async function selectChip(entry: CatalogEntry) {
         const request = ++selection.current;
+        setSelectionError("");
         setLoadingChip(true);
         try {
             const detail = demo
@@ -248,11 +321,13 @@ function App() {
             setPlacementIssue(undefined);
             setInspectorOpen(true);
             closePicker();
-            setCatalogMessage("");
         } catch (reason) {
             if (request !== selection.current) return;
             setLoadingChip(false);
-            setCatalogMessage(`Could not load chip: ${String(reason)}`);
+            setSelectionError(
+                `Could not load ${entry.name}. ${String(reason)}`,
+            );
+            if (resultsRef.current) resultsRef.current.scrollTop = 0;
         }
     }
     function record(title: string, detail: string, state: Activity["state"]) {
@@ -552,6 +627,7 @@ function App() {
     }
     const passed =
         report?.patterns.filter((pattern) => !pattern.mismatch).length ?? 0;
+    const selectedChipName = chip && chipNameParts(chip.name);
     return (
         <main className="app">
             <header className="topbar">
@@ -573,8 +649,16 @@ function App() {
                         disabled={busy}
                         onClick={() => setPickerOpen(true)}
                         aria-haspopup="dialog"
+                        title={chip?.name}
                     >
-                        {chip?.name ?? "Select a chip…"}{" "}
+                        {selectedChipName
+                            ? [
+                                  selectedChipName.partNumber,
+                                  selectedChipName.packageName,
+                              ]
+                                  .filter(Boolean)
+                                  .join(" · ")
+                            : "Select a chip…"}
                         <CaretDown aria-hidden="true" />
                     </button>
                     <div className="toolbar-group">
@@ -940,57 +1024,180 @@ function App() {
                 </WorkspaceDialog>
             )}
             {pickerOpen && (
-                <WorkspaceDialog titleId="picker-title" onClose={closePicker}>
-                    <div className="dialog-heading">
-                        <h2 id="picker-title">Select a chip</h2>
-                        <button
-                            type="button"
-                            className="icon-button"
-                            onClick={closePicker}
-                            aria-label="Close chip picker"
-                        >
-                            <X size={22} aria-hidden="true" />
-                        </button>
+                <WorkspaceDialog
+                    titleId="picker-title"
+                    onClose={closePicker}
+                    className="dialog chip-picker"
+                >
+                    <div className="chip-picker-header">
+                        <div className="chip-picker-heading">
+                            <span className="chip-picker-symbol">
+                                <Cpu size={22} aria-hidden="true" />
+                            </span>
+                            <h2 id="picker-title">Select a chip</h2>
+                            <button
+                                type="button"
+                                className="chip-picker-icon-button"
+                                onClick={closePicker}
+                                aria-label="Close chip picker"
+                            >
+                                <X size={18} aria-hidden="true" />
+                            </button>
+                        </div>
+                        <div className="chip-search-field">
+                            <MagnifyingGlass size={19} aria-hidden="true" />
+                            <input
+                                ref={searchRef}
+                                id="chip-search"
+                                type="search"
+                                aria-label="Search by part number or manufacturer"
+                                placeholder="Search by part number or manufacturer"
+                                value={query}
+                                readOnly={loadingChip}
+                                onChange={(event) =>
+                                    changeChipQuery(event.target.value)
+                                }
+                                onKeyDown={(event) => {
+                                    if (
+                                        event.key === "ArrowDown" &&
+                                        !catalogPending &&
+                                        !loadingChip
+                                    ) {
+                                        const first =
+                                            resultsRef.current?.querySelector<HTMLButtonElement>(
+                                                ".chip-result",
+                                            );
+                                        if (!first) return;
+                                        event.preventDefault();
+                                        first.focus();
+                                    }
+                                }}
+                            />
+                            {query && !loadingChip && (
+                                <button
+                                    type="button"
+                                    className="chip-picker-icon-button"
+                                    aria-label="Clear search"
+                                    onClick={() => {
+                                        changeChipQuery("");
+                                        searchRef.current?.focus();
+                                    }}
+                                >
+                                    <X size={15} aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
                     </div>
-                    <label htmlFor="chip-search">
-                        Search by part number or manufacturer
-                    </label>
-                    <input
-                        id="chip-search"
-                        type="search"
-                        value={query}
-                        disabled={loadingChip}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder="e.g. SST39SF040"
-                    />
-                    <p className="muted catalog-hint">
-                        Select the exact part and package. Showing up to 100
-                        matches.
-                    </p>
-                    <div className="results" aria-live="polite">
-                        {loadingChip && (
-                            <p className="muted">Loading chip details…</p>
+                    <div
+                        className="chip-results"
+                        ref={resultsRef}
+                        aria-busy={catalogPending}
+                    >
+                        {selectionError && (
+                            <p className="chip-picker-error" role="alert">
+                                {selectionError}
+                            </p>
                         )}
-                        {catalogMessage && (
-                            <p className="muted">{catalogMessage}</p>
+                        {!entries.length && (
+                            <div className="chip-picker-state">
+                                <div>
+                                    <strong>
+                                        {catalogPending
+                                            ? "Loading catalog…"
+                                            : catalog?.error
+                                              ? "Catalog unavailable"
+                                              : "No matching chips"}
+                                    </strong>
+                                    {!catalogPending &&
+                                        (catalog?.error ? (
+                                            <>
+                                                <p>{catalog.error}</p>
+                                                <button
+                                                    type="button"
+                                                    className="secondary"
+                                                    onClick={() => {
+                                                        searchRef.current?.focus();
+                                                        setCatalogAttempt(
+                                                            (attempt) =>
+                                                                attempt + 1,
+                                                        );
+                                                    }}
+                                                >
+                                                    Retry
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <p>
+                                                Try a shorter part number or a
+                                                manufacturer name.
+                                            </p>
+                                        ))}
+                                </div>
+                            </div>
                         )}
                         {entries.map((entry) => (
                             <button
                                 type="button"
-                                key={`${entry.name}-${entry.manufacturer}`}
-                                aria-disabled={loadingChip}
+                                className="chip-result"
+                                key={entry.name}
+                                aria-current={
+                                    entry.name === chip?.name || undefined
+                                }
+                                aria-disabled={catalogPending || loadingChip}
+                                tabIndex={catalogPending ? -1 : undefined}
                                 onClick={() => {
-                                    if (!loadingChip) void selectChip(entry);
+                                    if (!catalogPending && !loadingChip)
+                                        void selectChip(entry);
+                                }}
+                                onKeyDown={(event) => {
+                                    if (catalogPending || loadingChip) return;
+                                    if (event.key === "ArrowDown") {
+                                        event.preventDefault();
+                                        const next =
+                                            event.currentTarget
+                                                .nextElementSibling;
+                                        if (next instanceof HTMLButtonElement)
+                                            next.focus();
+                                    } else if (event.key === "ArrowUp") {
+                                        event.preventDefault();
+                                        const previous =
+                                            event.currentTarget
+                                                .previousElementSibling;
+                                        if (
+                                            previous instanceof
+                                            HTMLButtonElement
+                                        )
+                                            previous.focus();
+                                        else searchRef.current?.focus();
+                                    }
                                 }}
                             >
-                                <strong>{entry.name}</strong>
-                                <span>
-                                    {entry.manufacturer ||
-                                        "Manufacturer unknown"}
-                                </span>
+                                <ChipResultLabel entry={entry} />
+                                {entry.name === chip?.name ? (
+                                    <Check
+                                        size={16}
+                                        weight="bold"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <CaretRight size={15} aria-hidden="true" />
+                                )}
                             </button>
                         ))}
                     </div>
+                    <footer className="chip-picker-footer">
+                        <span role="status">
+                            {loadingChip
+                                ? "Loading chip details…"
+                                : catalogPending
+                                  ? "Searching catalog…"
+                                  : !catalog?.error &&
+                                    `${entries.length} ${entries.length === 1 ? "match" : "matches"}${entries.length === 100 ? " shown" : ""}`}
+                        </span>
+                        <span>
+                            <kbd>Esc</kbd> to close
+                        </span>
+                    </footer>
                 </WorkspaceDialog>
             )}
             {confirmation && chip && (

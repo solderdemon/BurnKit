@@ -8,7 +8,7 @@ use minipro_core::{
 };
 use serde::Serialize;
 use std::sync::{
-    Arc,
+    Arc, OnceLock,
     atomic::{AtomicBool, Ordering},
 };
 
@@ -113,12 +113,21 @@ pub struct ProgrammerStatus {
     supported: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogEntry {
     name: String,
     manufacturer: String,
 }
+
+struct IndexedChip {
+    entry: CatalogEntry,
+    name: String,
+    manufacturer: String,
+}
+
+const CATALOG_LIMIT: usize = 100;
+static BUNDLED_CATALOG: OnceLock<Result<Vec<IndexedChip>, String>> = OnceLock::new();
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -186,31 +195,78 @@ pub async fn check_programmer(
 pub async fn search_catalog(query: String) -> Result<Vec<CatalogEntry>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let paths = DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
-        catalog_matches(&paths, &query)
+        if matches!(paths.infoic, DbSource::Embedded(_))
+            && matches!(paths.logicic, DbSource::Embedded(_))
+        {
+            let index = BUNDLED_CATALOG.get_or_init(|| load_catalog(&paths));
+            return Ok(catalog_matches(
+                index.as_ref().map_err(Clone::clone)?,
+                &query,
+            ));
+        }
+        Ok(catalog_matches(&load_catalog(&paths)?, &query))
     })
     .await
     .map_err(|error| error.to_string())?
 }
 
-fn catalog_matches(paths: &DatabasePaths, query: &str) -> Result<Vec<CatalogEntry>, String> {
-    let query = query.trim().to_ascii_lowercase();
+fn load_catalog(paths: &DatabasePaths) -> Result<Vec<IndexedChip>, String> {
     let mut entries = list_devices_for_model(paths, None, ProgrammerModel::T48)
         .map_err(|error| error.to_string())?;
-    if !query.is_empty() {
-        entries.retain(|entry| {
-            entry.name.to_ascii_lowercase().contains(&query)
-                || entry.manufacturer.to_ascii_lowercase().contains(&query)
-        });
-    }
     entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     Ok(entries
         .into_iter()
-        .take(100)
-        .map(|entry| CatalogEntry {
-            name: entry.name,
-            manufacturer: entry.manufacturer,
+        .map(|entry| IndexedChip {
+            name: entry.name.to_ascii_lowercase(),
+            manufacturer: entry.manufacturer.to_ascii_lowercase(),
+            entry: CatalogEntry {
+                name: entry.name,
+                manufacturer: entry.manufacturer,
+            },
         })
         .collect())
+}
+
+fn catalog_matches(index: &[IndexedChip], query: &str) -> Vec<CatalogEntry> {
+    let query = query.trim().to_ascii_lowercase();
+    if query.is_empty() {
+        return index
+            .iter()
+            .take(CATALOG_LIMIT)
+            .map(|chip| chip.entry.clone())
+            .collect();
+    }
+
+    let mut groups: [Vec<&IndexedChip>; 4] = Default::default();
+    for chip in index {
+        if !query
+            .split_whitespace()
+            .all(|term| chip.name.contains(term) || chip.manufacturer.contains(term))
+        {
+            continue;
+        }
+        let rank = if chip.name == query {
+            0
+        } else if chip.name.starts_with(&query) {
+            1
+        } else if query
+            .split_whitespace()
+            .any(|term| chip.name.contains(term))
+        {
+            2
+        } else {
+            3
+        };
+        if groups[rank].len() < CATALOG_LIMIT {
+            groups[rank].push(chip);
+        }
+    }
+    groups
+        .into_iter()
+        .flatten()
+        .take(CATALOG_LIMIT)
+        .map(|chip| chip.entry.clone())
+        .collect()
 }
 
 #[tauri::command]
@@ -341,15 +397,14 @@ mod tests {
     #[test]
     fn catalog_search_accepts_part_numbers_and_manufacturers() {
         let paths = qualified_database();
-        let entries = catalog_matches(&paths, " sst39sf040 ").unwrap();
-        let entry = entries
-            .iter()
-            .find(|entry| entry.name == "SST39SF040")
-            .unwrap();
+        let index = load_catalog(&paths).unwrap();
+        let entries = catalog_matches(&index, " sst39sf040 ");
+        let entry = &entries[0];
+        assert_eq!(entry.name, "SST39SF040");
         let chip = find_device(&paths, &entry.name, ProgrammerModel::T48).unwrap();
         assert_eq!(chip.code_memory_bytes(), 524_288);
 
-        let entries = catalog_matches(&paths, " winbond ").unwrap();
+        let entries = catalog_matches(&index, " winbond ");
         assert!(!entries.is_empty());
         assert!(
             entries
@@ -362,5 +417,13 @@ mod tests {
                 .all(|entry| entry.manufacturer.eq_ignore_ascii_case("winbond")
                     || entry.name.to_ascii_lowercase().contains("winbond"))
         );
+
+        let entry = entries
+            .iter()
+            .find(|entry| entry.manufacturer.eq_ignore_ascii_case("winbond"))
+            .unwrap();
+        let mixed = catalog_matches(&index, &format!("{}  WINBOND", entry.name));
+        assert!(mixed.iter().any(|chip| chip.name == entry.name));
+        assert_eq!(catalog_matches(&index, "").len(), CATALOG_LIMIT);
     }
 }
