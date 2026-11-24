@@ -142,6 +142,8 @@ impl BufferStore {
 
     /// Resolves the submitted revision against the exact device from the backend catalog.
     /// The returned bytes are immutable and can be held by a job if the UI opens another file.
+    /// A dump must match the code region exactly. A loaded image may be shorter and is
+    /// padded with `0xFF`, the erased state of the qualified parts, like XGPro does.
     pub fn capture_for_job(
         &self,
         reference: &BufferReference,
@@ -152,11 +154,20 @@ impl BufferStore {
         if metadata.region != region {
             return Err("The buffer belongs to a different memory region.".into());
         }
-        if metadata.chip_name.is_some_and(|name| name != chip.name) {
+        let is_dump = metadata.chip_name.is_some();
+        if metadata
+            .chip_name
+            .as_ref()
+            .is_some_and(|name| name != &chip.name)
+        {
             return Err("The dump belongs to a different chip.".into());
         }
-        validate_size(bytes.len(), chip.code_memory_bytes())?;
-        Ok(bytes)
+        let expected = chip.code_memory_bytes();
+        if is_dump {
+            validate_size(bytes.len(), expected)?;
+            return Ok(bytes);
+        }
+        Ok(Arc::from(pad_image(&bytes, expected)?))
     }
 
     fn snapshot(&self, reference: &BufferReference) -> Result<(BufferMetadata, Arc<[u8]>), String> {
@@ -200,6 +211,24 @@ fn validate_size(actual: usize, expected: usize) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Pads a loaded image to the code region with `0xFF`, the erased state of the
+/// qualified parts. Empty images and images larger than the region are rejected
+/// before any hardware write.
+fn pad_image(bytes: &[u8], expected: usize) -> Result<Vec<u8>, String> {
+    if bytes.is_empty() {
+        return Err("The image is empty.".into());
+    }
+    if bytes.len() > expected {
+        return Err(format!(
+            "The image has {} bytes. The selected chip holds {expected} bytes for this region.",
+            bytes.len()
+        ));
+    }
+    let mut padded = vec![0xFF; expected];
+    padded[..bytes.len()].copy_from_slice(bytes);
+    Ok(padded)
 }
 
 fn file_name(path: &Path) -> String {
@@ -359,13 +388,25 @@ mod tests {
         let path = dir.path().join("test.bin");
         std::fs::write(&path, [0xAA]).unwrap();
         let short_image = store.load_bin(&path).unwrap();
+        let size = chip.code_memory_bytes();
+        let padded = store
+            .capture_for_job(&short_image.reference, &chip, REGION)
+            .unwrap();
+        assert_eq!(padded.len(), size);
+        assert_eq!(padded[0], 0xAA);
+        assert!(padded[1..].iter().all(|byte| *byte == 0xFF));
+
+        std::fs::write(&path, vec![0xAB; size + 1]).unwrap();
+        let oversized = store.load_bin(&path).unwrap();
         assert!(
             store
-                .capture_for_job(&short_image.reference, &chip, REGION)
+                .capture_for_job(&oversized.reference, &chip, REGION)
                 .is_err()
         );
 
-        let size = chip.code_memory_bytes();
+        std::fs::write(&path, vec![0xAA; size]).unwrap();
+        let short_image = store.load_bin(&path).unwrap();
+
         let dump = store.publish_dump(&chip, vec![0xBB; size]).unwrap();
         assert!(store.publish_dump(&chip, vec![0xCC; size - 1]).is_err());
         assert_eq!(store.range(&dump.reference, 0, 1).unwrap(), [0xBB]);

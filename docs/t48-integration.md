@@ -4,15 +4,17 @@
 
 The Tauri commands `check_programmer`, `search_catalog`, and `chip_detail` return JSON using camelCase fields. `check_programmer` opens the first programmer and reports its actual model and firmware; `supported` is true only for a T48. An error means the device could not be opened or interrogated, not necessarily that no device is connected.
 
-`search_catalog` searches the model-filtered T48 catalog and returns at most 100 entries sorted by exact catalog name. `chip_detail` resolves that name for the T48 and returns its manufacturer, code memory size in bytes, pin count, raw adapter code, expected electronic ID when specified, and action availability. Catalog entries and expected IDs describe the database. The base SST39SF040 profile includes a verified direct ZIF placement and enables Read, Read ID, and Blank Check. The app uses the bundled profile for those operations.
+`search_catalog` searches the model-filtered T48 catalog and returns at most 100 entries sorted by exact catalog name. `chip_detail` resolves that name for the T48 and returns its manufacturer, code memory size in bytes, pin count, raw adapter code, expected electronic ID when specified, and action availability. Catalog entries and expected IDs describe the database. The base SST39SF040 profile includes a verified direct ZIF placement and enables Read, Read ID, and Blank Check. The app uses the bundled profile for these operations and for Verify, Program, and Erase.
 
 ## Job contract
 
-The desktop app starts read-only jobs with `start_job` and queries their result with `job_status`. A job owns the programmer from submission until its result is published. Connection checks and SRAM diagnostics use the same reservation. Read-only results report a completed dump, expected and observed IDs, blank status and the first non-blank address, failed chip contacts, or an operation error.
+The desktop app starts chip jobs with `start_job` and queries their result with `job_status`. A job owns the programmer from submission until its result is published. Connection checks and SRAM diagnostics use the same reservation. Read-only results report a completed dump, expected and observed IDs, blank status and the first non-blank address, failed chip contacts, or an operation error.
 
 Submission captures the exact profile and code region for a ZIF operation and returns a job ID or a typed rejection. The worker rechecks the programmer model, checks contacts and electronic ID, and emits preflight, transfer, and cleanup progress. The dump is published after both the full read and transaction cleanup succeed.
 
-`MiniproHandle::begin_transaction` can fail after its protocol has begun the transaction, before setting its `device` field. Cleanup therefore must be attempted even when begin fails; a cleanup failure invalidates the handle. `read_chip_buffer` requires an active transaction and returns the complete buffer in memory. Hardware reads must not be enabled until exact package, adapter, placement and a known reference chip have been confirmed. Device names may include package suffixes; retain the exact catalog name throughout.
+Verify and Program capture an immutable revision of the selected buffer before opening the programmer. A dump must match the 524,288-byte code region exactly. A loaded image may be shorter and is padded with `0xFF` to the full region before the job starts; an image larger than the region is rejected. Program and Erase require confirmation and a passing contact and ID check. Program erases, checks blank, writes, and verifies the full code region, including the padding. Erase checks blank after erasing. Success requires transaction cleanup. A USB error after erase begins leaves the target contents uncertain and requires another connection check before a new request.
+
+`MiniproHandle::begin_transaction` can fail after its protocol has begun the transaction, before setting its `device` field. Cleanup therefore must be attempted even when begin fails; a cleanup failure invalidates the session until a connection check succeeds on a reconnected programmer. `read_chip_buffer` requires an active transaction and returns the complete buffer in memory. Hardware reads must not be enabled until exact package, adapter, placement and a known reference chip have been confirmed. Device names may include package suffixes; retain the exact catalog name throughout.
 
 ## Hardware validation pending
 
@@ -30,7 +32,7 @@ A second SRAM, described by the user as known-good, was tested on 2026-11-24 wit
 
 ## SRAM diagnostics implementation
 
-BurnKit vendors `minipro-core` 0.14.1 under `src-tauri/vendor/minipro-core` to fix the per-transfer timer thread accumulation. Timer workers are cancelled and joined as soon as a transfer completes. The SRAM diagnostic supports only the 628512 profile, requires operator confirmation, serializes programmer access, and attempts transaction cleanup even after a panic or partially failed begin. A cleanup error blocks further hardware access until BurnKit is restarted and the programmer is disconnected and reconnected. The known-good second chip’s exact marking remains unconfirmed, so part-specific qualification remains open.
+BurnKit vendors `minipro-core` 0.14.1 under `src-tauri/vendor/minipro-core` to fix the per-transfer timer thread accumulation. Timer workers are cancelled and joined as soon as a transfer completes. The SRAM diagnostic supports only the 628512 profile, requires operator confirmation, serializes programmer access, and attempts transaction cleanup even after a panic or partially failed begin. A cleanup error blocks further jobs until the programmer is disconnected, reconnected, and a connection check succeeds; that check opens a fresh handle and revalidates the session. The known-good second chip’s exact marking remains unconfirmed, so part-specific qualification remains open.
 
 On 2026-11-24, the user identified the installed SRAM as AS6C4008-55PCN and confirmed proceeding with the destructive test. A separate validation runner using BurnKit's vendored `minipro-core` tested the `628512` profile on a T48 with firmware 00.1.39. All five patterns passed across 524,288 bytes and transaction cleanup succeeded. The adapter and precise socket placement were not recorded. This records the SRAM test result, not the separate read spike or other chip operations.
 
@@ -53,4 +55,15 @@ On 2026-11-24, the macOS desktop build connected to the T48 running firmware 00.
 
 BurnKit maps the ZIF placement with the vendored MiniPro geometry. Pin 1 occupies ZIF 1 at the USB end and four rows remain open at the lever end. The demo verified that missing contacts highlight the corresponding chip pins and open the diagram. It also verified ID mismatch and preservation of the previous dump after a simulated disconnect. [MiniPro placement rules](https://gitlab.com/arcturus8081/minipro-rs/-/blob/main/ROADMAP.md)
 
-The Desktop `rosco_m68k_odd.rom` matched the first 21,892 bytes of the verified backup. The remaining 502,396 bytes were `0xFF`. With the user's authorization, a separate qualification runner using the vendored library checked the chip ID, contact map, and full backup before erasing. BurnKit then reported the whole code region blank at `0xFF`. The runner restored the original image and verified the entire region. A fresh BurnKit read and export matched the pre-erase backup byte for byte. Erase and restore were performed by the qualification runner. BurnKit's Program, Erase, and Verify controls are covered by task 5.
+The Desktop `rosco_m68k_odd.rom` matched the first 21,892 bytes of the verified backup. The remaining 502,396 bytes were `0xFF`. With the user's authorization, a separate qualification runner using the vendored library checked the chip ID, contact map, and full backup before erasing. BurnKit then reported the whole code region blank at `0xFF`. The runner restored the original image and verified the entire region. A fresh BurnKit read and export matched the pre-erase backup byte for byte. Erase and restore were performed by the qualification runner. The desktop controls were later tested as described below.
+
+
+## Program, Erase, and Verify desktop validation
+
+On 2026-11-24, the Apple Silicon macOS debug build connected to a T48 on firmware `00.1.39`. The user confirmed the installed SST39SF040 marking. BurnKit used the base DIP-32 profile directly in the ZIF socket. A fresh 524,288-byte backup matched the earlier full dump before any erase.
+
+- **Verify** compared the chip with a copy of its original image whose last byte was changed. The activity drawer reported `0x0007FFFF`, expected `0xFE`, and observed `0xFF`.
+- **Erase** completed and checked the whole code region blank.
+- **Program** erased, checked blank, wrote the 524,288-byte test image (`CRC-32 E79AC9FF`), and verified all bytes in 30.6 seconds. A second Program job restored and verified the original image. A fresh Read and export matched the pre-test backup byte for byte (`CRC-32 54783345`).
+
+The desktop demo reported a simulated disconnect as a failed program, preserved the buffers, and did not retry after reconnection. A physical USB interruption during the write phase remains unverified.

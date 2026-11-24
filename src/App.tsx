@@ -8,22 +8,25 @@ import {
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type {
-    ActionAvailability,
+    BufferList,
     BufferMetadata,
     CatalogEntry,
     ChipDetail,
+    JobOperation,
     JobProgress,
+    JobRequest,
     JobResult,
     ProgrammerStatus,
-    ReadOperation,
     SramReport,
 } from "./contracts";
 import BufferWorkspace from "./BufferWorkspace";
 import SocketDiagram from "./SocketDiagram";
 import {
+    bufferCompatibility,
+    bufferPadding,
     chipJobError,
     type DemoResponse,
-    readOperationLabels,
+    operationLabels,
     runChipJob,
     simulateChipJob,
 } from "./chipJobs";
@@ -65,9 +68,9 @@ function demoChip(entry: CatalogEntry): ChipDetail {
             read,
             readId: read,
             blankCheck: read,
-            program: unavailable,
-            erase: unavailable,
-            verify: unavailable,
+            program: read,
+            erase: read,
+            verify: read,
         },
     };
 }
@@ -79,6 +82,8 @@ const size = (bytes: number) =>
         : bytes >= 1024
           ? `${bytes / 1024} KiB`
           : `${bytes} bytes`;
+
+type DestructiveOperation = Extract<JobOperation, "program" | "erase">;
 
 type Activity = {
     title: string;
@@ -151,9 +156,17 @@ function App() {
     const selection = useRef(0);
     const [loadingChip, setLoadingChip] = useState(false);
     const [copyMessage, setCopyMessage] = useState("");
-    const [completedDump, setCompletedDump] = useState<BufferMetadata | null>(
-        null,
-    );
+    const [buffers, setBuffers] = useState<BufferList>({
+        image: null,
+        dump: null,
+    });
+    const [activeBuffer, setActiveBuffer] = useState<keyof BufferList>("image");
+    const buffer = buffers[activeBuffer] ?? buffers.image ?? buffers.dump;
+    const [confirmation, setConfirmation] = useState<{
+        operation: DestructiveOperation;
+        image: BufferMetadata | null;
+    } | null>(null);
+    const [destructiveConfirmed, setDestructiveConfirmed] = useState(false);
     const [observedId, setObservedId] = useState<Extract<
         JobResult,
         { kind: "chipId" }
@@ -207,13 +220,13 @@ function App() {
                 event.key.toLowerCase() === "f"
             ) {
                 event.preventDefault();
-                if (!diagnostics && !placementOpen && !busy)
+                if (!diagnostics && !placementOpen && !confirmation && !busy)
                     setPickerOpen(true);
             }
         }
         window.addEventListener("keydown", shortcuts);
         return () => window.removeEventListener("keydown", shortcuts);
-    }, [diagnostics, placementOpen, busy]);
+    }, [diagnostics, placementOpen, confirmation, busy]);
 
     function closePicker() {
         selection.current += 1;
@@ -333,19 +346,50 @@ function App() {
           : !programmer?.supported
             ? "Connect a supported T48 first."
             : null;
-    async function runReadOperation(operation: ReadOperation) {
-        if (!chip || blockedReason || !chip.capabilities[operation].available)
-            return;
+    function operationBlock(
+        operation: JobOperation,
+        image: BufferMetadata | null,
+    ) {
+        const capability = chip?.capabilities[operation];
+        if (blockedReason) return blockedReason;
+        if (!chip || !capability?.available)
+            return capability?.reason ?? unavailable.reason;
+        if (operation === "program" || operation === "verify") {
+            return image
+                ? bufferCompatibility(image, chip)
+                : "Open a BIN image or select a chip dump first.";
+        }
+        return null;
+    }
+
+    function closeOperationMenu() {
         if (operationMenu.current?.open) {
             operationMenu.current.open = false;
             operationMenu.current.querySelector("summary")?.focus();
         }
+    }
+
+    async function runOperation(
+        operation: JobOperation,
+        image: BufferMetadata | null,
+        confirmed = false,
+    ) {
+        if (!chip || operationBlock(operation, image)) return;
+        const request: JobRequest = {
+            operation,
+            chipName: chip.name,
+            connection: "zif",
+            region: "code",
+            image: image && { id: image.id, revision: image.revision },
+            confirmed,
+        };
+        const destructive = operation === "program" || operation === "erase";
         setBusy(true);
         setChipJobActive(true);
         setProgress(null);
         setPlacementIssue(undefined);
         setDrawerOpen(true);
-        const title = readOperationLabels[operation];
+        const title = operationLabels[operation];
         const started = performance.now();
         record(title, "Checking programmer and chip…", "running");
 
@@ -356,15 +400,23 @@ function App() {
                     ? Math.floor((bytesDone * 100) / bytesTotal)
                     : null,
             );
-            const detail =
-                phase === "transfer"
-                    ? operation === "blankCheck"
-                        ? "Checking for programmed bytes…"
-                        : "Reading code memory…"
-                    : phase === "cleanup"
-                      ? "Ending programmer transaction…"
-                      : "Checking programmer and chip…";
-            setActivity((current) => current && { ...current, detail });
+            const detail = {
+                preflight: "Checking programmer and chip…",
+                erase: "Erasing code memory…",
+                transfer:
+                    operation === "program"
+                        ? "Writing code memory…"
+                        : operation === "blankCheck"
+                          ? "Checking for programmed bytes…"
+                          : "Reading code memory…",
+                verification: bytesTotal
+                    ? "Verifying code memory against the buffer…"
+                    : "Checking erased code memory…",
+                cleanup: "Ending programmer transaction…",
+            }[phase];
+            setActivity((current) =>
+                current?.state === "running" ? { ...current, detail } : current,
+            );
         }
 
         const finish = (detail: string, state: Activity["state"]) => {
@@ -379,11 +431,15 @@ function App() {
 
         try {
             const result = demo
-                ? await simulateChipJob(operation, scenario, progressChanged)
-                : await runChipJob(operation, chip.name, progressChanged);
+                ? await simulateChipJob(request, scenario, progressChanged)
+                : await runChipJob(request, progressChanged);
             switch (result.kind) {
                 case "readComplete":
-                    setCompletedDump(result.buffer);
+                    setBuffers((current) => ({
+                        ...current,
+                        dump: result.buffer,
+                    }));
+                    setActiveBuffer("dump");
                     finish(
                         `Read ${result.buffer.size.toLocaleString()} bytes from ${chip.name}.`,
                         "success",
@@ -411,47 +467,82 @@ function App() {
                     showPlacement(detail, result.badPins);
                     break;
                 }
-                case "operationError":
-                    if (result.requiresReconnect) {
-                        setProgrammer(null);
-                        setObservedId(null);
-                        setConnectionMessage("Check connection");
-                    }
-                    if (result.checkPlacement) showPlacement(result.message);
-                    finish(result.message, "error");
+                case "success":
+                    finish(result.message, "success");
                     break;
-                default:
-                    finish("The job returned an unexpected result.", "error");
+                case "verificationMismatch": {
+                    const address =
+                        result.address === null
+                            ? ""
+                            : ` at ${hex(result.address, 8)}`;
+                    const bytes =
+                        result.expected === null || result.actual === null
+                            ? ""
+                            : ` Expected ${hex(result.expected, 2)}, read ${hex(result.actual, 2)}.`;
+                    finish(
+                        `Verification mismatch${address}.${bytes}${destructive ? " Chip contents may have changed." : ""}`,
+                        "error",
+                    );
+                    break;
+                }
+                case "operationError":
+                    if (result.requiresReconnect) resetConnection();
+                    if (result.checkPlacement) showPlacement(result.message);
+                    finish(
+                        `${result.targetMayHaveChanged ? "Chip contents may have changed. " : ""}${result.message}`,
+                        "error",
+                    );
+                    break;
             }
         } catch (reason) {
-            finish(chipJobError(reason), "error");
+            const unknownOutcome =
+                destructive &&
+                !(
+                    typeof reason === "object" &&
+                    reason !== null &&
+                    "reason" in reason
+                );
+            if (unknownOutcome) resetConnection();
+            finish(
+                `${chipJobError(reason)}${unknownOutcome ? " The job outcome is unknown. Chip contents may have changed." : ""}`,
+                "error",
+            );
         } finally {
             setBusy(false);
             setChipJobActive(false);
         }
     }
 
-    function operationButton(
-        label: string,
-        capability: ActionAvailability | undefined,
-        operation?: ReadOperation,
-    ) {
-        const reason =
-            blockedReason ??
-            (capability?.available
-                ? null
-                : (capability?.reason ?? unavailable.reason));
+    function resetConnection() {
+        setProgrammer(null);
+        setObservedId(null);
+        setConnectionMessage("Connection lost");
+    }
+
+    function operationButton(operation: JobOperation) {
+        const label = operationLabels[operation];
+        const reason = operationBlock(operation, buffer);
         return (
             <span title={reason ?? undefined}>
                 <button
                     type="button"
                     disabled={reason !== null}
                     aria-label={reason ? `${label}: ${reason}` : label}
-                    onClick={
-                        operation
-                            ? () => void runReadOperation(operation)
-                            : undefined
-                    }
+                    onClick={() => {
+                        closeOperationMenu();
+                        if (operation === "program" || operation === "erase") {
+                            setDestructiveConfirmed(false);
+                            setConfirmation({
+                                operation,
+                                image: operation === "program" ? buffer : null,
+                            });
+                        } else {
+                            void runOperation(
+                                operation,
+                                operation === "verify" ? buffer : null,
+                            );
+                        }
+                    }}
                 >
                     {label}
                 </button>
@@ -479,28 +570,16 @@ function App() {
                         <CaretDown aria-hidden="true" />
                     </button>
                     <div className="toolbar-group">
-                        {operationButton(
-                            "Read",
-                            chip?.capabilities.read,
-                            "read",
-                        )}
-                        {operationButton("Verify", chip?.capabilities.verify)}
-                        {operationButton("Program", chip?.capabilities.program)}
+                        {operationButton("read")}
+                        {operationButton("verify")}
+                        {operationButton("program")}
                     </div>
                     <details className="menu" ref={operationMenu}>
                         <summary aria-label="More operations">•••</summary>
                         <div className="menu-popover">
-                            {operationButton(
-                                "Read ID",
-                                chip?.capabilities.readId,
-                                "readId",
-                            )}
-                            {operationButton(
-                                "Blank Check",
-                                chip?.capabilities.blankCheck,
-                                "blankCheck",
-                            )}
-                            {operationButton("Erase", chip?.capabilities.erase)}
+                            {operationButton("readId")}
+                            {operationButton("blankCheck")}
+                            {operationButton("erase")}
                             <hr />
                             <button
                                 type="button"
@@ -610,6 +689,7 @@ function App() {
                         <option value="blank">Blank chip</option>
                         <option value="wrongId">ID mismatch</option>
                         <option value="badContact">Missing contact</option>
+                        <option value="mismatch">Verification mismatch</option>
                         <option value="disconnect">USB disconnect</option>
                     </select>
                 </div>
@@ -618,8 +698,16 @@ function App() {
                 <BufferWorkspace
                     chip={chip}
                     demo={demo}
-                    modalOpen={pickerOpen || diagnostics || placementOpen}
-                    completedDump={completedDump}
+                    modalOpen={
+                        pickerOpen ||
+                        diagnostics ||
+                        placementOpen ||
+                        confirmation !== null
+                    }
+                    buffers={buffers}
+                    setBuffers={setBuffers}
+                    buffer={buffer}
+                    setActive={setActiveBuffer}
                 />
                 {inspectorOpen && (
                     <aside
@@ -895,6 +983,81 @@ function App() {
                             </button>
                         ))}
                     </div>
+                </WorkspaceDialog>
+            )}
+            {confirmation && chip && (
+                <WorkspaceDialog
+                    titleId="operation-title"
+                    onClose={() => setConfirmation(null)}
+                >
+                    <div className="dialog-heading">
+                        <h2 id="operation-title">
+                            {operationLabels[confirmation.operation]}{" "}
+                            {chip.name}
+                        </h2>
+                        <button
+                            type="button"
+                            className="icon-button"
+                            onClick={() => setConfirmation(null)}
+                            aria-label="Cancel operation"
+                        >
+                            <X size={22} aria-hidden="true" />
+                        </button>
+                    </div>
+                    <p>
+                        {chip.pinCount}-pin DIP · T48 ZIF · Code memory ·{" "}
+                        {size(chip.codeMemoryBytes)}
+                    </p>
+                    {confirmation.image && (
+                        <p>
+                            <strong>{confirmation.image.source}</strong> ·{" "}
+                            {size(confirmation.image.size)} · CRC-32{" "}
+                            {confirmation.image.crc32}
+                        </p>
+                    )}
+                    {confirmation.image &&
+                        bufferPadding(confirmation.image, chip) && (
+                            <p className="notice">
+                                {bufferPadding(confirmation.image, chip)}
+                            </p>
+                        )}
+                    <p className="notice">
+                        {confirmation.operation === "program"
+                            ? "BurnKit erases the entire chip, programs it from this buffer, and verifies every byte."
+                            : "BurnKit erases the entire chip and checks that code memory is blank."}
+                    </p>
+                    <label className="confirmation">
+                        <input
+                            type="checkbox"
+                            checked={destructiveConfirmed}
+                            onChange={(event) =>
+                                setDestructiveConfirmed(event.target.checked)
+                            }
+                        />{" "}
+                        I confirm the chip and its placement and understand that
+                        its current contents will be erased.
+                    </label>
+                    <button
+                        type="button"
+                        className="primary"
+                        disabled={
+                            !destructiveConfirmed ||
+                            operationBlock(
+                                confirmation.operation,
+                                confirmation.image,
+                            ) !== null
+                        }
+                        onClick={() => {
+                            setConfirmation(null);
+                            void runOperation(
+                                confirmation.operation,
+                                confirmation.image,
+                                destructiveConfirmed,
+                            );
+                        }}
+                    >
+                        {operationLabels[confirmation.operation]} chip
+                    </button>
                 </WorkspaceDialog>
             )}
             {diagnostics && (

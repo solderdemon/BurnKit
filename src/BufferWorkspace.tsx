@@ -1,7 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useRef, useState } from "react";
-import { demoBlankCrc32 } from "./chipJobs";
+import {
+    type Dispatch,
+    type SetStateAction,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
+import { bufferCompatibility, bufferPadding, demoBlankCrc32 } from "./chipJobs";
 import type { BufferList, BufferMetadata, ChipDetail } from "./contracts";
 
 const bytesPerRow = 16;
@@ -247,25 +253,25 @@ export default function BufferWorkspace({
     chip,
     demo,
     modalOpen,
-    completedDump,
+    buffers,
+    setBuffers,
+    buffer,
+    setActive,
 }: {
     chip: ChipDetail | null;
     demo: boolean;
     modalOpen: boolean;
-    completedDump: BufferMetadata | null;
+    buffers: BufferList;
+    setBuffers: Dispatch<SetStateAction<BufferList>>;
+    buffer: BufferMetadata | null;
+    setActive: (active: keyof BufferList) => void;
 }) {
-    const [buffers, setBuffers] = useState<BufferList>({
-        image: null,
-        dump: null,
-    });
-    const [active, setActive] = useState<keyof BufferList>("image");
     const [ready, setReady] = useState(demo);
     const [pending, setPending] = useState(false);
     const [status, setStatus] = useState<{ error: boolean; message: string }>();
     const fileAction = useRef(false);
     const openButton = useRef<HTMLButtonElement>(null);
     const saveButton = useRef<HTMLButtonElement>(null);
-    const buffer = buffers[active] ?? buffers.image ?? buffers.dump;
 
     useEffect(() => {
         if (demo) return;
@@ -300,13 +306,7 @@ export default function BufferWorkspace({
                 () => {},
             );
         };
-    }, [demo]);
-
-    useEffect(() => {
-        if (!completedDump) return;
-        setBuffers((current) => ({ ...current, dump: completedDump }));
-        setActive("dump");
-    }, [completedDump]);
+    }, [demo, setBuffers]);
 
     async function runFileAction(action: () => Promise<void>) {
         if (fileAction.current) return;
@@ -326,7 +326,9 @@ export default function BufferWorkspace({
     function openImage() {
         void runFileAction(async () => {
             const image = demo
-                ? demoImage
+                ? chip?.name === "SST39SF040"
+                    ? { ...demoImage, size: 524288, crc32: "D743A794" }
+                    : demoImage
                 : await invoke<BufferMetadata | null>("open_bin");
             if (!image) return;
             setBuffers((current) => ({ ...current, image }));
@@ -346,14 +348,9 @@ export default function BufferWorkspace({
     }
 
     const blocked = !ready || pending || modalOpen;
-    let compatibility = "";
-    if (buffer && chip) {
-        if (buffer.size !== chip.codeMemoryBytes) {
-            compatibility = `Size mismatch. ${chip.name} requires ${chip.codeMemoryBytes.toLocaleString()} bytes.`;
-        } else if (buffer.chipName && buffer.chipName !== chip.name) {
-            compatibility = `This dump belongs to ${buffer.chipName}.`;
-        }
-    }
+    const compatibility =
+        buffer && chip ? bufferCompatibility(buffer, chip) : null;
+    const padding = buffer && chip ? bufferPadding(buffer, chip) : null;
 
     return (
         <section className="buffer" aria-label="Memory buffer">
@@ -429,6 +426,11 @@ export default function BufferWorkspace({
                     {compatibility && (
                         <p className="buffer-warning" role="status">
                             {compatibility}
+                        </p>
+                    )}
+                    {!compatibility && padding && (
+                        <p className="buffer-message" role="status">
+                            {padding}
                         </p>
                     )}
                     <HexView

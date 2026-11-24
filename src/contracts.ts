@@ -11,10 +11,6 @@ export type JobOperation =
     | "verify"
     | "program"
     | "erase";
-export type ReadOperation = Extract<
-    JobOperation,
-    "read" | "readId" | "blankCheck"
->;
 export type ConnectionMethod = "zif" | "icsp";
 export type JobPhase =
     | "preflight"
@@ -29,6 +25,7 @@ export interface JobRequest {
     connection: ConnectionMethod;
     region: string;
     image: BufferReference | null;
+    confirmed: boolean;
 }
 
 export interface JobProgress {

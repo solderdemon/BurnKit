@@ -81,11 +81,11 @@ pub async fn test_sram(
         let report = result.map_err(|error| match error {
             TransactionError::Cleanup(error) => {
                 invalid.store(true, Ordering::SeqCst);
-                format!("Could not finish the programmer transaction: {error}. Disconnect the programmer and restart BurnKit before retrying.")
+                format!("Could not finish the programmer transaction: {error}. Disconnect and reconnect the programmer, then check the connection before retrying.")
             }
             TransactionError::CleanupPanicked => {
                 invalid.store(true, Ordering::SeqCst);
-                "Programmer transaction cleanup stopped unexpectedly. Disconnect the programmer and restart BurnKit before retrying.".into()
+                "Programmer transaction cleanup stopped unexpectedly. Disconnect and reconnect the programmer, then check the connection before retrying.".into()
             }
             TransactionError::Operation(error) => format!("SRAM test failed: {error}"),
             TransactionError::OperationPanicked => "The SRAM test stopped unexpectedly; the transaction was ended.".into(),

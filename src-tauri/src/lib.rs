@@ -1,7 +1,7 @@
 pub mod buffers;
+mod chip_jobs;
 pub mod jobs;
 mod programmer;
-mod read_jobs;
 mod sram;
 mod transaction;
 
@@ -43,7 +43,7 @@ pub fn run() {
         })
         .manage(Arc::new(buffers::BufferStore::default()))
         .manage(programmer::HardwareLock::default())
-        .manage(Arc::new(read_jobs::ReadJobs::default()))
+        .manage(Arc::new(chip_jobs::ChipJobs::default()))
         .invoke_handler(tauri::generate_handler![
             programmer::check_programmer,
             programmer::search_catalog,
@@ -52,8 +52,8 @@ pub fn run() {
             buffers::buffer_range,
             buffers::open_bin,
             buffers::save_bin,
-            read_jobs::start_job,
-            read_jobs::job_status,
+            chip_jobs::start_job,
+            chip_jobs::job_status,
             sram::test_sram
         ])
         .run(tauri::generate_context!())

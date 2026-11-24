@@ -1,8 +1,9 @@
-use crate::jobs::JobRejection;
+use crate::jobs::{JobOperation, JobRejection};
 use minipro_core::{
     MiniproHandle,
     database::{DatabasePaths, DbSource, find_device, list_devices_for_model},
     device::{Device, ProgrammerModel},
+    operations,
     zif::{device_to_zif, zif_spec},
 };
 use serde::Serialize;
@@ -29,16 +30,31 @@ impl Drop for HardwareReservation {
 
 impl HardwareLock {
     pub fn reserve(&self) -> Result<HardwareReservation, JobRejection> {
+        self.claim(true)
+    }
+
+    /// Connection checks must still run after a cleanup failure so that a
+    /// reconnected programmer can revalidate the session.
+    pub fn reserve_for_check(&self) -> Result<HardwareReservation, JobRejection> {
+        self.claim(false)
+    }
+
+    fn claim(&self, require_valid: bool) -> Result<HardwareReservation, JobRejection> {
         self.claimed
             .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .map_err(|_| JobRejection::Busy)?;
         let reservation = HardwareReservation(self.claimed.clone());
-        if self.invalid.load(Ordering::Acquire) {
+        if require_valid && self.invalid.load(Ordering::Acquire) {
             return Err(JobRejection::Unavailable {
-                message: "The programmer session is invalid. Disconnect the programmer and restart BurnKit before retrying.".into(),
+                message: "The programmer session is invalid. Disconnect and reconnect the programmer, then check the connection before retrying.".into(),
             });
         }
         Ok(reservation)
+    }
+
+    /// Call only after a fresh handle has been opened and interrogated.
+    pub fn revalidate(&self) {
+        self.invalid.store(false, Ordering::Release);
     }
 }
 
@@ -72,6 +88,14 @@ pub fn placement(chip: &Device) -> Option<ZifPlacement> {
             .filter_map(|pin| device_to_zif(&spec, pin, pin_count))
             .collect(),
     })
+}
+
+pub fn supports_operation(chip: &Device, operation: JobOperation) -> bool {
+    placement(chip).is_some()
+        && (!operation.is_destructive()
+            || (chip.flags.can_erase
+                && chip.blank_value == 0xff
+                && operations::pin_check_gate_applies(ProgrammerModel::T48, false, chip)))
 }
 
 #[derive(Serialize)]
@@ -134,14 +158,20 @@ fn unvalidated() -> ActionAvailability {
 }
 
 /// Opens the first supported programmer and reports its actual model and firmware.
+/// A successful interrogation of a freshly opened handle revalidates a session
+/// that a failed cleanup had invalidated.
 #[tauri::command]
 pub async fn check_programmer(
     lock: tauri::State<'_, HardwareLock>,
 ) -> Result<ProgrammerStatus, String> {
-    let reservation = lock.reserve().map_err(|reason| reason.to_string())?;
+    let reservation = lock
+        .reserve_for_check()
+        .map_err(|reason| reason.to_string())?;
+    let hardware = lock.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _reservation = reservation;
         let handle = MiniproHandle::open().map_err(|error| error.to_string())?;
+        hardware.revalidate();
         Ok(ProgrammerStatus {
             model: handle.info.model.to_string(),
             firmware: handle.info.firmware_str.clone(),
@@ -198,8 +228,8 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
         } else {
             None
         };
-        let read_action = || {
-            if placement.is_some() {
+        let action = |operation| {
+            if supports_operation(&chip, operation) {
                 ActionAvailability {
                     available: true,
                     reason: "",
@@ -209,19 +239,19 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
             }
         };
         let capabilities = ChipCapabilities {
-            read: read_action(),
+            read: action(JobOperation::Read),
             read_id: if chip.flags.has_chip_id {
-                read_action()
+                action(JobOperation::ReadId)
             } else {
                 ActionAvailability {
                     available: false,
                     reason: "This chip has no electronic ID.",
                 }
             },
-            blank_check: read_action(),
-            program: unvalidated(),
-            erase: unvalidated(),
-            verify: unvalidated(),
+            blank_check: action(JobOperation::BlankCheck),
+            program: action(JobOperation::Program),
+            erase: action(JobOperation::Erase),
+            verify: action(JobOperation::Verify),
         };
         Ok(ChipDetail {
             code_memory_bytes: chip.code_memory_bytes(),
@@ -263,9 +293,29 @@ mod tests {
     }
 
     #[test]
+    fn connection_check_revalidates_an_invalid_session() {
+        let hardware = HardwareLock::default();
+        hardware.invalid.store(true, Ordering::Release);
+        assert!(matches!(
+            hardware.reserve(),
+            Err(JobRejection::Unavailable { .. })
+        ));
+
+        let reservation = hardware.reserve_for_check().unwrap();
+        assert!(matches!(hardware.reserve(), Err(JobRejection::Busy)));
+        hardware.revalidate();
+        assert!(matches!(hardware.reserve(), Err(JobRejection::Busy)));
+        drop(reservation);
+        assert!(hardware.reserve().is_ok());
+    }
+
+    #[test]
     fn supported_profile_maps_the_dip_to_the_usb_end() {
         let paths = qualified_database();
         let chip = find_device(&paths, QUALIFIED_CHIP, ProgrammerModel::T48).unwrap();
+        assert!(supports_operation(&chip, JobOperation::Program));
+        assert!(supports_operation(&chip, JobOperation::Erase));
+        assert!(supports_operation(&chip, JobOperation::Verify));
         let placement = placement(&chip).unwrap();
         assert_eq!(placement.socket_pins, 40);
         assert_eq!(

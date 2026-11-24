@@ -22,6 +22,16 @@ pub enum JobOperation {
     Erase,
 }
 
+impl JobOperation {
+    pub fn uses_image(self) -> bool {
+        matches!(self, Self::Program | Self::Verify)
+    }
+
+    pub fn is_destructive(self) -> bool {
+        matches!(self, Self::Program | Self::Erase)
+    }
+}
+
 /// The target and buffer revision are captured at submission and never follow UI selection.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +41,8 @@ pub struct JobRequest {
     pub connection: ConnectionMethod,
     pub region: String,
     pub image: Option<BufferReference>,
+    #[serde(default)]
+    pub confirmed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,6 +150,7 @@ mod tests {
                 id: "image-1".into(),
                 revision: 42,
             }),
+            confirmed: true,
         };
         let json = serde_json::to_value(&request).unwrap();
         assert_eq!(json["chipName"], "example (DIP8)");

@@ -1,19 +1,24 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
+    BufferMetadata,
+    ChipDetail,
+    JobOperation,
     JobProgress,
     JobRejection,
     JobRequest,
     JobResult,
     JobStatus,
-    ReadOperation,
 } from "./contracts";
 
 export const demoBlankCrc32 = "504BF849";
 
-export const readOperationLabels: Record<ReadOperation, string> = {
+export const operationLabels: Record<JobOperation, string> = {
     read: "Read",
     readId: "Read ID",
     blankCheck: "Blank Check",
+    verify: "Verify",
+    program: "Program",
+    erase: "Erase",
 };
 
 export type DemoResponse =
@@ -21,24 +26,37 @@ export type DemoResponse =
     | "blank"
     | "wrongId"
     | "badContact"
-    | "disconnect";
+    | "disconnect"
+    | "mismatch";
 
 function delay(ms: number) {
     return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 }
 
+export function bufferCompatibility(buffer: BufferMetadata, chip: ChipDetail) {
+    if (buffer.region !== "code")
+        return "This buffer belongs to a different memory region.";
+    if (buffer.size === 0) return "The image is empty.";
+    if (buffer.size > chip.codeMemoryBytes) {
+        return `This image has ${buffer.size.toLocaleString()} bytes. ${chip.name} holds ${chip.codeMemoryBytes.toLocaleString()} bytes.`;
+    }
+    if (buffer.chipName && buffer.chipName !== chip.name) {
+        return `This dump belongs to ${buffer.chipName}.`;
+    }
+    return null;
+}
+
+export function bufferPadding(buffer: BufferMetadata, chip: ChipDetail) {
+    if (buffer.region !== "code" || buffer.size >= chip.codeMemoryBytes) {
+        return null;
+    }
+    return `The remaining ${(chip.codeMemoryBytes - buffer.size).toLocaleString()} bytes will be programmed as 0xFF.`;
+}
+
 export async function runChipJob(
-    operation: ReadOperation,
-    chipName: string,
+    request: JobRequest,
     onProgress: (progress: JobProgress) => void,
 ): Promise<JobResult> {
-    const request: JobRequest = {
-        operation,
-        chipName,
-        connection: "zif",
-        region: "code",
-        image: null,
-    };
     const events = new Channel<JobProgress>();
     events.onmessage = onProgress;
     try {
@@ -67,26 +85,28 @@ export function chipJobError(reason: unknown) {
 }
 
 export async function simulateChipJob(
-    operation: ReadOperation,
+    request: JobRequest,
     scenario: DemoResponse,
     onProgress: (progress: JobProgress) => void,
 ): Promise<JobResult> {
+    const { operation, image } = request;
     const jobId = "demo";
-    const total = operation === "read" ? 524288 : null;
+    const total = 524288;
+    const destructive = operation === "program" || operation === "erase";
+    onProgress({
+        jobId,
+        phase: "preflight",
+        bytesDone: null,
+        bytesTotal: null,
+    });
     await delay(170);
     if (scenario === "badContact") {
         return { kind: "pinContact", badPins: [1, 2, 31, 32] };
     }
-    if (scenario === "disconnect") {
-        return {
-            kind: "operationError",
-            message: "Programmer disconnected during transfer.",
-            targetMayHaveChanged: false,
-            requiresReconnect: true,
-            checkPlacement: false,
-        };
-    }
-    if (operation === "readId" || scenario === "wrongId") {
+    if (
+        (operation === "readId" && scenario !== "disconnect") ||
+        scenario === "wrongId"
+    ) {
         return {
             kind: "chipId",
             expected: 0xbfb7,
@@ -94,15 +114,63 @@ export async function simulateChipJob(
             matches: scenario !== "wrongId",
         };
     }
-    onProgress({
-        jobId,
-        phase: "transfer",
-        bytesDone: total === null ? null : total / 2,
-        bytesTotal: total,
-    });
-    await delay(240);
+    if (destructive) {
+        onProgress({
+            jobId,
+            phase: "erase",
+            bytesDone: null,
+            bytesTotal: null,
+        });
+        await delay(240);
+    }
+    if (operation !== "erase" && operation !== "verify") {
+        onProgress({
+            jobId,
+            phase: "transfer",
+            bytesDone: operation === "blankCheck" ? null : total / 2,
+            bytesTotal: operation === "blankCheck" ? null : total,
+        });
+        await delay(240);
+    }
+    if (scenario === "disconnect") {
+        return {
+            kind: "operationError",
+            message: `Programmer disconnected during ${operation === "erase" ? "erase" : operation === "verify" ? "verification" : "transfer"}.`,
+            targetMayHaveChanged: destructive,
+            requiresReconnect: true,
+            checkPlacement: false,
+        };
+    }
+    if (destructive || operation === "verify") {
+        onProgress({
+            jobId,
+            phase: "verification",
+            bytesDone: operation === "erase" ? null : total / 2,
+            bytesTotal: operation === "erase" ? null : total,
+        });
+        await delay(240);
+    }
     onProgress({ jobId, phase: "cleanup", bytesDone: null, bytesTotal: null });
     await delay(120);
+    if (operation === "erase")
+        return {
+            kind: "success",
+            message: "Code memory erased and checked blank.",
+        };
+    if (operation === "verify" || operation === "program") {
+        if (scenario === "mismatch") {
+            return {
+                kind: "verificationMismatch",
+                address: 0,
+                expected: image?.id === "image" ? 0 : 255,
+                actual: image?.id === "image" ? 255 : 0,
+            };
+        }
+        return {
+            kind: "success",
+            message: `${operation === "program" ? "Programmed and verified" : "Verified"} all ${total} bytes.`,
+        };
+    }
     if (operation === "blankCheck") {
         return {
             kind: "blankCheck",
