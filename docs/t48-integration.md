@@ -66,4 +66,4 @@ On 2026-11-24, the Apple Silicon macOS debug build connected to a T48 on firmwar
 - **Erase** completed and checked the whole code region blank.
 - **Program** erased, checked blank, wrote the 524,288-byte test image (`CRC-32 E79AC9FF`), and verified all bytes in 30.6 seconds. A second Program job restored and verified the original image. A fresh Read and export matched the pre-test backup byte for byte (`CRC-32 54783345`).
 
-The desktop demo reported a simulated disconnect as a failed program, preserved the buffers, and did not retry after reconnection. A physical USB interruption during the write phase remains unverified.
+The desktop demo reported a simulated disconnect as a failed program, preserved the buffers, and did not retry after reconnection. The operator subsequently confirmed that a physical USB interruption during programming passed the interruption and manual-retry checks.

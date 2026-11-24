@@ -66,9 +66,9 @@ Add MCU Flash and EEPROM regions before editable config, fuses, user IDs, or loc
 
     Read, Read ID, and Blank Check are wired for the SST39SF040 DIP-32 on the T48. The macOS app reproduced the earlier 512 KiB dump byte for byte, matched ID `0xBFB7`, and distinguished a programmed chip from the same chip after erase. A full readback confirmed the original ODD firmware was restored. The demo verified wrong-ID and missing-contact placement guidance and preservation of the last dump after a simulated disconnect. See the [hardware record](docs/t48-integration.md).
 
-- [ ] **5. Program, Erase, and Verify** (depends on task 4)
+- [x] **5. Program, Erase, and Verify** (depends on task 4)
 
-    Add the operation sheets and run the approved sequence on spare chips. Verify the entire selected region. Prove that an intentional mismatch appears in the UI and that an interrupted job cannot report success or retry on its own. The macOS desktop app passed Erase, Program, and full-region Verify on the base SST39SF040 DIP-32 profile on the T48. It reported an intentional mismatch at the last byte and restored the original firmware byte for byte. The demo passed the interruption and manual-retry checks. A physical USB interruption during programming remains open. See the [hardware record](docs/t48-integration.md#program-erase-and-verify-desktop-validation).
+    Add the operation sheets and run the approved sequence on spare chips. Verify the entire selected region. Prove that an intentional mismatch appears in the UI and that an interrupted job cannot report success or retry on its own. The macOS desktop app passed Erase, Program, and full-region Verify on the base SST39SF040 DIP-32 profile on the T48. It reported an intentional mismatch at the last byte and restored the original firmware byte for byte. The demo passed the interruption and manual-retry checks. The operator confirmed that the physical USB interruption test passed. See the [hardware record](docs/t48-integration.md#program-erase-and-verify-desktop-validation).
 
 - [ ] **6. macOS release qualification** (depends on task 5)
 
@@ -94,5 +94,5 @@ Once task 1 establishes the interfaces, tasks 2 and 3 can proceed independently.
 - [ ] Confirm that a chip ID mismatch on a part with electronic ID support is rejected before a destructive phase.
 - [ ] Confirm that a second simultaneous job is rejected before a destructive phase.
 - [ ] Disconnect during a read and confirm that the previous complete buffer survives.
-- [ ] Interrupt programming on a spare chip and confirm that reconnecting does not resume the job.
+- [x] Interrupt programming on a spare chip and confirm that reconnecting does not resume the job.
 - [ ] Complete the same workflow from the packaged app on the supported macOS architecture.
