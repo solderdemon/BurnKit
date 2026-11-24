@@ -1,0 +1,5 @@
+:root { font-family: system-ui, sans-serif; color: #20232a; background: #f5f6f8; }
+body { margin: 0; }
+.container { max-width: 640px; margin: 10vh auto; padding: 2rem; text-align: center; }
+button { border: 0; border-radius: 8px; padding: 0.8rem 1.2rem; background: #3559c7; color: white; font: inherit; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: wait; }
