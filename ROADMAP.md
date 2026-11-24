@@ -58,9 +58,9 @@ Add MCU Flash and EEPROM regions before editable config, fuses, user IDs, or loc
 
     Build the toolbar, search, inspector, status, and activity drawer in React. Use fake responses to exercise disconnected, ready, running, and failed states. Verify keyboard flow and light and dark appearance. The desktop workspace uses the T48 catalog. The browser demo verified the four states, keyboard selection and focus restoration, and both appearances at the default window size.
 
-- [ ] **3. Buffer and file lifecycle** (depends on the contracts from task 1)
+- [x] **3. Buffer and file lifecycle** (depends on the contracts from task 1)
 
-    Own Rust image buffers and file I/O plus the React hex view. A known BIN opens and saves byte-for-byte, a chip read creates a separate buffer, and imports of incompatible size cannot become a write job.
+    Rust owns the BIN image and chip dump buffers. The desktop app opened and saved the 512 KiB SST39SF040 dump byte for byte. The demo exercised switching buffers and preserving the last dump after a simulated disconnect. Rust tests cover separate buffer revisions and rejection of an image that does not fit the selected chip. Task 4 connects completed hardware reads to the dump buffer.
 
 - [ ] **4. Read, ID, and Blank Check** (depends on tasks 1–3)
 

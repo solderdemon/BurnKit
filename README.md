@@ -2,7 +2,11 @@
 
 Desktop application for chip programmers, built with Tauri, React and Rust.
 
-BurnKit uses [minipro-core](https://github.com/Arcturus808/minipro-rs) for programmer access. The diagnostics screen can run a destructive five-pattern SRAM test using the Standard SRAM 628512 profile on a T48. Confirm the chip and placement before starting: this profile does not provide an automatic pin-contact check. Other chip operations are not implemented yet.
+BurnKit uses [minipro-core](https://github.com/Arcturus808/minipro-rs) for programmer access. The diagnostics screen can run a destructive five-pattern SRAM test using the Standard SRAM 628512 profile on a T48. Confirm the chip and placement before starting: this profile does not provide an automatic pin-contact check.
+
+## Working with BIN files
+
+Use **File → Open BIN…** (⌘O) to inspect a raw image up to 128 MiB. The hex view shows the address, bytes, ASCII, and CRC-32. **File → Save BIN As…** (⌘S) exports the selected buffer byte for byte. Selecting a chip shows whether the buffer matches the code memory size.
 
 ## Development
 
@@ -15,7 +19,7 @@ bun run tauri dev
 
 The programmer check requires a supported USB programmer and appropriate system permissions.
 
-The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). Demo scenarios simulate disconnected, ready, running, and failed states; they do not operate a programmer. The normal application uses the T48 catalog and programmer connection commands. Chip read, verify, program, and erase remain disabled until their hardware workflows are implemented and validated.
+The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). Demo scenarios simulate connection and job states. Use **Open BIN…** and **Simulate completed read** to switch between a sample image and a separate dump. The normal application uses the T48 catalog and programmer connection commands. Chip read, verify, program, and erase remain disabled until their hardware workflows are implemented and validated.
 
 `minipro-core` is licensed under GPL-3.0-or-later. BurnKit vendors version 0.14.1 with a USB timer fix; review its license and the provenance of bundled data before distribution.
 

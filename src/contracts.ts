@@ -24,7 +24,7 @@ export interface JobRequest {
     chipName: string;
     connection: ConnectionMethod;
     region: string;
-    image: { id: string; revision: number } | null;
+    image: BufferReference | null;
 }
 
 export interface JobProgress {
@@ -87,4 +87,23 @@ export interface SramReport {
         name: string;
         mismatch: { address: number; expected: number; actual: number } | null;
     }>;
+}
+
+export interface BufferReference {
+    id: string;
+    revision: number;
+}
+
+export interface BufferMetadata extends BufferReference {
+    id: "image" | "dump";
+    source: string;
+    size: number;
+    crc32: string;
+    chipName: string | null;
+    region: string;
+}
+
+export interface BufferList {
+    image: BufferMetadata | null;
+    dump: BufferMetadata | null;
 }

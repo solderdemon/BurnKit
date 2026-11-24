@@ -3,7 +3,6 @@ import {
     CaretLeft,
     CaretRight,
     CaretUp,
-    GridFour,
     X,
 } from "@phosphor-icons/react";
 import { Channel, invoke } from "@tauri-apps/api/core";
@@ -14,6 +13,7 @@ import type {
     ProgrammerStatus,
     SramReport,
 } from "./contracts";
+import BufferWorkspace from "./BufferWorkspace";
 import "./App.css";
 
 const demo = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -300,11 +300,6 @@ function App() {
     return (
         <main className="app">
             <header className="topbar">
-                <div className="brand">
-                    <span className="brand-mark">B</span>
-                    <span>BurnKit</span>
-                    {demo && <span className="demo">Demo</span>}
-                </div>
                 <div
                     className="toolbar"
                     role="toolbar"
@@ -316,7 +311,6 @@ function App() {
                         onClick={() => setPickerOpen(true)}
                         aria-haspopup="dialog"
                     >
-                        <span className="muted">CHIP</span>{" "}
                         {chip?.name ?? "Select a chip…"}{" "}
                         <CaretDown aria-hidden="true" />
                     </button>
@@ -342,7 +336,6 @@ function App() {
                     <details className="menu">
                         <summary aria-label="More operations">•••</summary>
                         <div className="menu-popover">
-                            <p className="menu-label">OPERATIONS</p>
                             {["Read ID", "Blank Check", "Erase"].map(
                                 (action) => {
                                     const reason =
@@ -377,7 +370,7 @@ function App() {
             </header>
             {demo && (
                 <div className="demo-controls">
-                    <span>Demo scenarios:</span>
+                    <span>Demo</span>
                     <button
                         type="button"
                         onClick={() => {
@@ -453,53 +446,18 @@ function App() {
                 </div>
             )}
             <div className="workspace">
-                <section className="buffer" aria-labelledby="buffer-title">
-                    <div className="section-bar">
-                        <div>
-                            <span className="eyebrow">BUFFER</span>
-                            <h1 id="buffer-title">Memory workspace</h1>
-                        </div>
-                        <span className="pill">No image loaded</span>
-                    </div>
-                    <div className="buffer-meta">
-                        <span>
-                            Source <strong>—</strong>
-                        </span>
-                        <span>
-                            Size <strong>—</strong>
-                        </span>
-                        <span>
-                            Region <strong>—</strong>
-                        </span>
-                    </div>
-                    <div className="empty-state">
-                        <div className="empty-icon" aria-hidden="true">
-                            <GridFour size={26} />
-                        </div>
-                        <h2>Your buffer will appear here</h2>
-                        <p>
-                            Select a chip to inspect its details. Image files
-                            and chip reads will be available in a future update.
-                        </p>
-                        <button
-                            type="button"
-                            className="secondary"
-                            onClick={() => setPickerOpen(true)}
-                        >
-                            Select a chip
-                        </button>
-                    </div>
-                </section>
+                <BufferWorkspace
+                    chip={chip}
+                    demo={demo}
+                    modalOpen={pickerOpen || diagnostics}
+                />
                 {inspectorOpen && (
                     <aside
                         className="inspector"
                         aria-labelledby="inspector-title"
                     >
                         <div className="section-bar">
-                            <div>
-                                <span className="eyebrow">TARGET</span>
-                                <h2 id="inspector-title">Chip inspector</h2>
-                            </div>
+                            <h2 id="inspector-title">Chip inspector</h2>
                             <button
                                 className="icon-button"
                                 type="button"
@@ -667,10 +625,7 @@ function App() {
             {pickerOpen && (
                 <WorkspaceDialog titleId="picker-title" onClose={closePicker}>
                     <div className="dialog-heading">
-                        <div>
-                            <span className="eyebrow">T48 CATALOG</span>
-                            <h2 id="picker-title">Select a chip</h2>
-                        </div>
+                        <h2 id="picker-title">Select a chip</h2>
                         <button
                             type="button"
                             className="icon-button"
@@ -729,10 +684,7 @@ function App() {
                     }}
                 >
                     <div className="dialog-heading">
-                        <div>
-                            <span className="eyebrow">DIAGNOSTICS</span>
-                            <h2 id="sram-title">SRAM test</h2>
-                        </div>
+                        <h2 id="sram-title">SRAM test</h2>
                         <button
                             type="button"
                             className="icon-button"

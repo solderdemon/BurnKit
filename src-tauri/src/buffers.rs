@@ -1,0 +1,393 @@
+use crate::jobs::BufferReference;
+use minipro_core::device::Device;
+use serde::Serialize;
+use std::{
+    fs::File,
+    io::{Read, Write},
+    path::Path,
+    sync::{Arc, Mutex, MutexGuard},
+};
+use tauri::{State, WebviewWindow, ipc::Response};
+use tauri_plugin_dialog::DialogExt;
+
+const MAX_IMAGE_BYTES: usize = 128 * 1024 * 1024;
+const MAX_RANGE_BYTES: usize = 4096;
+const REGION: &str = "code";
+
+enum BufferKind {
+    Image,
+    Dump,
+}
+
+impl BufferKind {
+    fn id(&self) -> &'static str {
+        match self {
+            Self::Image => "image",
+            Self::Dump => "dump",
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BufferMetadata {
+    #[serde(flatten)]
+    reference: BufferReference,
+    source: String,
+    size: usize,
+    crc32: String,
+    chip_name: Option<String>,
+    region: &'static str,
+}
+
+struct Buffer {
+    metadata: BufferMetadata,
+    bytes: Arc<[u8]>,
+}
+
+#[derive(Default)]
+struct Buffers {
+    image: Option<Buffer>,
+    dump: Option<Buffer>,
+    revision: u64,
+}
+
+#[derive(Serialize)]
+pub struct BufferList {
+    image: Option<BufferMetadata>,
+    dump: Option<BufferMetadata>,
+}
+
+#[derive(Default)]
+pub struct BufferStore {
+    buffers: Mutex<Buffers>,
+    file_dialog: Mutex<()>,
+}
+
+impl BufferStore {
+    fn lock(&self) -> Result<MutexGuard<'_, Buffers>, String> {
+        self.buffers
+            .lock()
+            .map_err(|_| "Buffer store unavailable.".into())
+    }
+
+    fn publish(
+        &self,
+        kind: BufferKind,
+        source: String,
+        chip_name: Option<String>,
+        bytes: Vec<u8>,
+    ) -> Result<BufferMetadata, String> {
+        if bytes.is_empty() {
+            return Err("The image is empty.".into());
+        }
+        let crc32 = format!("{:08X}", crc32fast::hash(&bytes));
+        let size = bytes.len();
+        let bytes = Arc::from(bytes);
+        let mut buffers = self.lock()?;
+        buffers.revision += 1;
+        let metadata = BufferMetadata {
+            reference: BufferReference {
+                id: kind.id().into(),
+                revision: buffers.revision,
+            },
+            source,
+            size,
+            crc32,
+            chip_name,
+            region: REGION,
+        };
+        let slot = match kind {
+            BufferKind::Image => &mut buffers.image,
+            BufferKind::Dump => &mut buffers.dump,
+        };
+        *slot = Some(Buffer {
+            metadata: metadata.clone(),
+            bytes,
+        });
+        Ok(metadata)
+    }
+
+    fn load_bin(&self, path: &Path) -> Result<BufferMetadata, String> {
+        let file = File::open(path).map_err(|error| format!("Could not open BIN. {error}"))?;
+        let file_metadata = file
+            .metadata()
+            .map_err(|error| format!("Could not inspect BIN. {error}"))?;
+        if !file_metadata.is_file() {
+            return Err("Select a regular file.".into());
+        }
+        if file_metadata.len() > MAX_IMAGE_BYTES as u64 {
+            return Err("BIN files larger than 128 MiB are unsupported.".into());
+        }
+        let mut bytes = Vec::with_capacity(file_metadata.len() as usize);
+        file.take(MAX_IMAGE_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| format!("Could not read BIN. {error}"))?;
+        if bytes.len() > MAX_IMAGE_BYTES {
+            return Err("BIN files larger than 128 MiB are unsupported.".into());
+        }
+        self.publish(BufferKind::Image, file_name(path), None, bytes)
+    }
+
+    /// Call after a complete read and successful transaction cleanup.
+    pub fn publish_dump(&self, chip: &Device, bytes: Vec<u8>) -> Result<BufferMetadata, String> {
+        validate_size(bytes.len(), chip.code_memory_bytes())?;
+        self.publish(
+            BufferKind::Dump,
+            format!("{} dump", chip.name),
+            Some(chip.name.clone()),
+            bytes,
+        )
+    }
+
+    /// Resolves the submitted revision against the exact device from the backend catalog.
+    /// The returned bytes are immutable and can be held by a job if the UI opens another file.
+    pub fn capture_for_job(
+        &self,
+        reference: &BufferReference,
+        chip: &Device,
+        region: &str,
+    ) -> Result<Arc<[u8]>, String> {
+        let (metadata, bytes) = self.snapshot(reference)?;
+        if metadata.region != region {
+            return Err("The buffer belongs to a different memory region.".into());
+        }
+        if metadata.chip_name.is_some_and(|name| name != chip.name) {
+            return Err("The dump belongs to a different chip.".into());
+        }
+        validate_size(bytes.len(), chip.code_memory_bytes())?;
+        Ok(bytes)
+    }
+
+    fn snapshot(&self, reference: &BufferReference) -> Result<(BufferMetadata, Arc<[u8]>), String> {
+        let buffers = self.lock()?;
+        let buffer = match reference.id.as_str() {
+            "image" => &buffers.image,
+            "dump" => &buffers.dump,
+            _ => return Err("Unknown buffer.".into()),
+        };
+        let buffer = buffer
+            .as_ref()
+            .filter(|buffer| &buffer.metadata.reference == reference)
+            .ok_or("This buffer is no longer current.")?;
+        Ok((buffer.metadata.clone(), Arc::clone(&buffer.bytes)))
+    }
+
+    fn range(
+        &self,
+        reference: &BufferReference,
+        offset: usize,
+        length: usize,
+    ) -> Result<Vec<u8>, String> {
+        if length == 0 || length > MAX_RANGE_BYTES {
+            return Err("Request between 1 and 4096 bytes.".into());
+        }
+        let (_, bytes) = self.snapshot(reference)?;
+        let end = offset
+            .checked_add(length)
+            .ok_or("Byte range is outside the buffer.")?;
+        Ok(bytes
+            .get(offset..end)
+            .ok_or("Byte range is outside the buffer.")?
+            .to_vec())
+    }
+}
+
+fn validate_size(actual: usize, expected: usize) -> Result<(), String> {
+    if actual == 0 || actual != expected {
+        return Err(format!(
+            "Buffer has {actual} bytes. The selected chip requires {expected} bytes for this region."
+        ));
+    }
+    Ok(())
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string())
+}
+
+fn write_bin(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let write = || -> std::io::Result<()> {
+        let parent = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+        let mut output = tempfile::NamedTempFile::new_in(parent)?;
+        output.write_all(bytes)?;
+        output.as_file().sync_all()?;
+        output.persist(path)?;
+        Ok(())
+    };
+    write().map_err(|error| format!("Could not save BIN. {error}"))
+}
+
+#[tauri::command]
+pub async fn list_buffers(store: State<'_, Arc<BufferStore>>) -> Result<BufferList, String> {
+    let buffers = store.lock()?;
+    Ok(BufferList {
+        image: buffers.image.as_ref().map(|buffer| buffer.metadata.clone()),
+        dump: buffers.dump.as_ref().map(|buffer| buffer.metadata.clone()),
+    })
+}
+
+#[tauri::command]
+pub async fn buffer_range(
+    store: State<'_, Arc<BufferStore>>,
+    reference: BufferReference,
+    offset: usize,
+    length: usize,
+) -> Result<Response, String> {
+    store.range(&reference, offset, length).map(Response::new)
+}
+
+#[tauri::command]
+pub async fn open_bin(
+    window: WebviewWindow,
+    store: State<'_, Arc<BufferStore>>,
+) -> Result<Option<BufferMetadata>, String> {
+    let store = Arc::clone(&store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = store
+            .file_dialog
+            .try_lock()
+            .map_err(|_| "A file dialog is already open.")?;
+        let Some(path) = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title("Open BIN")
+            .blocking_pick_file()
+        else {
+            return Ok(None);
+        };
+        let path = path.into_path().map_err(|error| error.to_string())?;
+        store.load_bin(&path).map(Some)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn save_bin(
+    window: WebviewWindow,
+    store: State<'_, Arc<BufferStore>>,
+    reference: BufferReference,
+) -> Result<Option<String>, String> {
+    let store = Arc::clone(&store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = store
+            .file_dialog
+            .try_lock()
+            .map_err(|_| "A file dialog is already open.")?;
+        let (metadata, bytes) = store.snapshot(&reference)?;
+        let stem = Path::new(&metadata.source)
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy();
+        let Some(path) = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title("Save BIN As")
+            .set_file_name(format!("{stem}.bin"))
+            .add_filter("Raw binary", &["bin"])
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let path = path.into_path().map_err(|error| error.to_string())?;
+        write_bin(&path, &bytes)?;
+        Ok(Some(file_name(&path)))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use minipro_core::{
+        database::{DatabasePaths, DbSource, find_device},
+        device::ProgrammerModel,
+    };
+
+    fn target() -> Device {
+        let paths = DatabasePaths {
+            infoic: DbSource::Embedded(include_bytes!(
+                "../vendor/minipro-core/embedded/infoic.xml.gz"
+            )),
+            logicic: DbSource::Embedded(include_bytes!(
+                "../vendor/minipro-core/embedded/logicic.xml.gz"
+            )),
+            algorithms: None,
+        };
+        find_device(&paths, "SST39SF040", ProgrammerModel::T48).unwrap()
+    }
+
+    #[test]
+    fn raw_bin_round_trips_and_empty_import_preserves_previous_image() {
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("test.bin");
+        let original = b"123456789";
+        std::fs::write(&input, original).unwrap();
+        let store = BufferStore::default();
+        let image = store.load_bin(&input).unwrap();
+        assert_eq!(image.crc32, "CBF43926");
+        assert_eq!(image.size, original.len());
+        assert_eq!(image.source, "test.bin");
+
+        let output = dir.path().join("output.bin");
+        std::fs::write(&output, [0xFF; 16]).unwrap();
+        let (_, bytes) = store.snapshot(&image.reference).unwrap();
+        write_bin(&output, &bytes).unwrap();
+        assert_eq!(std::fs::read(&output).unwrap(), original);
+
+        std::fs::write(&input, []).unwrap();
+        assert!(store.load_bin(&input).is_err());
+        assert_eq!(&*store.snapshot(&image.reference).unwrap().1, original);
+
+        assert_eq!(store.range(&image.reference, 6, 3).unwrap(), b"789");
+        assert!(store.range(&image.reference, 6, 4).is_err());
+        assert!(store.range(&image.reference, usize::MAX, 1).is_err());
+        assert!(store.range(&image.reference, 0, 4097).is_err());
+    }
+
+    #[test]
+    fn dump_and_image_are_independent_and_jobs_capture_only_compatible_revisions() {
+        let chip = target();
+        let store = BufferStore::default();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.bin");
+        std::fs::write(&path, [0xAA]).unwrap();
+        let short_image = store.load_bin(&path).unwrap();
+        assert!(
+            store
+                .capture_for_job(&short_image.reference, &chip, REGION)
+                .is_err()
+        );
+
+        let size = chip.code_memory_bytes();
+        let dump = store.publish_dump(&chip, vec![0xBB; size]).unwrap();
+        assert!(store.publish_dump(&chip, vec![0xCC; size - 1]).is_err());
+        assert_eq!(store.range(&dump.reference, 0, 1).unwrap(), [0xBB]);
+        assert_eq!(store.range(&short_image.reference, 0, 1).unwrap(), [0xAA]);
+
+        std::fs::write(&path, vec![0xDD; size]).unwrap();
+        let image = store.load_bin(&path).unwrap();
+        let captured = store
+            .capture_for_job(&image.reference, &chip, REGION)
+            .unwrap();
+        assert_eq!(captured.len(), size);
+        assert!(
+            store
+                .capture_for_job(&image.reference, &chip, "eeprom")
+                .is_err()
+        );
+        assert!(store.snapshot(&short_image.reference).is_err());
+
+        std::fs::write(&path, vec![0xEE; size]).unwrap();
+        store.load_bin(&path).unwrap();
+        assert!(store.snapshot(&image.reference).is_err());
+        assert_eq!(captured[0], 0xDD);
+        assert_eq!(store.range(&dump.reference, 0, 1).unwrap(), [0xBB]);
+    }
+}
