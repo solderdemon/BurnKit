@@ -6,7 +6,9 @@ The Tauri commands `check_programmer`, `search_catalog`, and `chip_detail` retur
 
 `search_catalog` searches the model-filtered T48 catalog and returns at most 100 entries sorted by exact catalog name. `chip_detail` resolves that name for the T48 and returns its manufacturer, code memory size in bytes, pin count, raw adapter code, expected electronic ID when specified, and action availability. Adapter codes are database values, not verified placement instructions. Catalog entries and expected IDs are not evidence of hardware validation. All operations remain unavailable until a specific part and operation have been validated.
 
-## Job contract to implement
+## Job contract
+
+The Rust and TypeScript wire types now define job requests, phases, progress, terminal results, and submission rejections. These are contracts only: submission, querying, progress delivery, and chip operations are not implemented yet. SRAM diagnostics use their existing separate interface.
 
 A job must capture an immutable exact catalog entry, connection method, region, and (for image operations) buffer revision. Submission returns a job ID or a typed rejection, including a busy rejection. Queries and progress events identify the job and report phase (`preflight`, `erase`, `transfer`, `verification`, or `cleanup`), with optional completed and total bytes. Terminal results distinguish success, verification mismatch (address and bytes when available), and operation error. Do not publish a read buffer until the read and cleanup both succeed. One shared hardware owner must serialize jobs and connection checks. Recheck the detected model and capabilities inside the worker.
 
@@ -16,7 +18,7 @@ A job must capture an immutable exact catalog entry, connection method, region, 
 
 On 2026-11-24, macOS detected a T48 connected through a USB hub, and `MiniproHandle::open()` successfully reported model T48 and firmware 00.1.39. Opening the USB device required running outside the restricted execution sandbox. The handle was dropped after the probe; no chip transaction was started.
 
-A chip read remains pending. Record the exact chip and package, adapter and placement, reference contents, read result, and transaction teardown result here after a physical run. This spike remains incomplete until that run succeeds. No write, erase, or read capability is inferred from database presence.
+The later SST39SF040 read documented below completes the integration spike's hardware read. No write, erase, or read capability is inferred from database presence; validation of other chips and operations remains pending.
 
 On 2026-11-24, an AS6C4008-55PCN was installed for a user-authorized destructive SRAM test with the `628512` Standard SRAM profile. The profile has no pin-contact map. The test process panicked with an OS thread creation error (`WouldBlock`) before producing any pattern results; its exact hardware progress is unknown. A separate connection subsequently sent `end_transaction` successfully. This is not a chip pass or failure, and the SRAM contents are unknown. Investigate the thread failure before another run. The chip was not established as known-good, so it cannot qualify the profile even if a later test passes.
 
@@ -29,3 +31,17 @@ A second SRAM, described by the user as known-good, was tested on 2026-11-24 wit
 ## SRAM diagnostics implementation
 
 BurnKit vendors `minipro-core` 0.14.1 under `src-tauri/vendor/minipro-core` to fix the per-transfer timer thread accumulation. Timer workers are cancelled and joined as soon as a transfer completes. The SRAM diagnostic supports only the 628512 profile, requires operator confirmation, serializes programmer access, and attempts transaction cleanup even after a panic or partially failed begin. A cleanup error blocks further hardware access until BurnKit is restarted and the programmer is disconnected and reconnected. The known-good second chip’s exact marking remains unconfirmed, so part-specific qualification remains open.
+
+On 2026-11-24, the user identified the installed SRAM as AS6C4008-55PCN and confirmed proceeding with the destructive test. A separate validation runner using BurnKit's vendored `minipro-core` tested the `628512` profile on a T48 with firmware 00.1.39. All five patterns passed across 524,288 bytes and transaction cleanup succeeded. The adapter and precise socket placement were not recorded. This records the SRAM test result, not the separate read spike or other chip operations.
+
+On 2026-11-24, a user-identified AS6C62256-55PCN installed directly in the ZIF socket was read using the `62256` Standard SRAM profile on T48 firmware 00.1.39. The read returned 32,768 bytes and transaction cleanup succeeded. Compared with the 21,892-byte `rosco_m68k_odd.rom` reference, 21,665 bytes differed; the first mismatch at address `0x0000` was expected `0x0F`, actual `0xFF`. As SRAM is volatile, this mismatch does not establish a read fault or provide a known-reference validation. Exact socket placement was not recorded.
+
+In a separate user-approved run on the same setup, the reference file padded with `0xFF` to 32,768 bytes was written using `write_chip_bytes` and verified in the same powered transaction. The write call returned successfully, but verification failed at address `0x0000` (expected `0x0F`, actual `0xFF`); cleanup succeeded. This is not a successful programming or reference-read validation. The cause is undetermined and can include placement, contact, chip, or profile issues.
+
+The user observed that the second programmer LED did not light during that write. The software issued transaction and write commands, but the USB calls returning successfully do not establish that the chip was powered or that data reached it. The meaning of that LED during this operation has not been verified.
+
+The user subsequently clarified that the installed chip was an SST39SF040, not the previously identified SRAM. The two preceding `62256`-profile results therefore cannot be attributed reliably to an AS6C62256 or used to assess either chip.
+
+On 2026-11-24, using the base `SST39SF040` T48 catalog entry and a directly inserted chip, a read-only run on firmware 00.1.39 reported electronic ID `0xBFB7`, matching the catalog. It read 524,288 bytes and successfully ended the transaction. The first 21,892 bytes matched `rosco_m68k_odd.rom` byte for byte; the remaining bytes had no supplied reference. This validates that reference range, not the entire dump or any write operation.
+
+The user's subsequent photo shows the marking `39SF040 70-4C-PH` on a 32-pin DIP package, inserted directly into the T48 ZIF socket with no adapter. The notch and pin-1 dot face the USB connector and LEDs, away from the socket lever. The photo documents the observed setup; it does not establish placement instructions for other packages or parts.

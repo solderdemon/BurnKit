@@ -50,9 +50,9 @@ Add MCU Flash and EEPROM regions before editable config, fuses, user IDs, or loc
 
 ## Agent work packages
 
-- [ ] **1. T48 integration spike**
+- [x] **1. T48 integration spike**
 
-    Inspect the locked crate and establish typed connection, catalog, capability, and job contracts. On macOS, detect the actual T48, resolve an exact test part, and read one known chip with clean transaction teardown. Record programmer firmware, chip, package, adapter, and result.
+    Inspect the locked crate and establish typed connection, catalog, capability, and job contracts. On macOS, detect the actual T48, resolve an exact test part, and read one known chip with clean transaction teardown. Record programmer firmware, chip, package, adapter, and result. The [integration record](docs/t48-integration.md) documents an SST39SF040 read and the reference range verified; full-image verification and write qualification remain open.
 
 - [ ] **2. Workspace and chip picker** (depends on the contracts from task 1)
 

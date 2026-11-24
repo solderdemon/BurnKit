@@ -1,7 +1,4 @@
-use std::{
-    panic::{AssertUnwindSafe, catch_unwind},
-    sync::{Arc, atomic::Ordering},
-};
+use std::sync::{Arc, atomic::Ordering};
 
 use minipro_core::{
     MiniproHandle,
@@ -12,7 +9,10 @@ use minipro_core::{
 use serde::Serialize;
 use tauri::{State, ipc::Channel};
 
-use crate::programmer::HardwareLock;
+use crate::{
+    programmer::HardwareLock,
+    transaction::{self, TransactionError},
+};
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,24 +70,29 @@ pub async fn test_sram(
             return Err(format!("Expected a T48; found {}.", handle.info.model));
         }
         let firmware = handle.info.firmware_str.clone();
-        let result = catch_unwind(AssertUnwindSafe(|| {
+        let result = transaction::run(&mut handle, |handle| {
             handle.begin_transaction(Arc::new(chip))?;
             let mut last_percent = 0;
-            operations::sram_test(&mut handle, Some(&mut |done, total| {
+            operations::sram_test(handle, Some(&mut |done, total| {
                 let percent = done.saturating_mul(100) / total.max(1);
                 if percent > last_percent {
                     last_percent = percent;
                     let _ = on_progress.send(Progress { done, total });
                 }
             }))
-        }));
-        let cleanup = handle.end_transaction();
-        if let Err(error) = cleanup {
-            invalid.store(true, Ordering::SeqCst);
-            return Err(format!("Could not finish the programmer transaction: {error}. Disconnect the programmer and restart BurnKit before retrying."));
-        }
-        let report = result.map_err(|_| "The SRAM test stopped unexpectedly; the transaction was ended.".to_string())?
-            .map_err(|error| format!("SRAM test failed: {error}"))?;
+        }, |handle| handle.end_transaction());
+        let report = result.map_err(|error| match error {
+            TransactionError::Cleanup(error) => {
+                invalid.store(true, Ordering::SeqCst);
+                format!("Could not finish the programmer transaction: {error}. Disconnect the programmer and restart BurnKit before retrying.")
+            }
+            TransactionError::CleanupPanicked => {
+                invalid.store(true, Ordering::SeqCst);
+                "Programmer transaction cleanup stopped unexpectedly. Disconnect the programmer and restart BurnKit before retrying.".into()
+            }
+            TransactionError::Operation(error) => format!("SRAM test failed: {error}"),
+            TransactionError::OperationPanicked => "The SRAM test stopped unexpectedly; the transaction was ended.".into(),
+        })?;
         Ok(SramReport {
             firmware,
             bytes: report.bytes,

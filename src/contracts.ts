@@ -4,6 +4,59 @@ export interface ProgrammerStatus {
     supported: boolean;
 }
 
+export type JobOperation =
+    | "readId"
+    | "read"
+    | "blankCheck"
+    | "verify"
+    | "program"
+    | "erase";
+export type ConnectionMethod = "zif" | "icsp";
+export type JobPhase =
+    | "preflight"
+    | "erase"
+    | "transfer"
+    | "verification"
+    | "cleanup";
+
+export interface JobRequest {
+    operation: JobOperation;
+    chipName: string;
+    connection: ConnectionMethod;
+    region: string;
+    image: { id: string; revision: number } | null;
+}
+
+export interface JobProgress {
+    jobId: string;
+    phase: JobPhase;
+    bytesDone: number | null;
+    bytesTotal: number | null;
+}
+
+export type JobResult =
+    | { kind: "success"; message: string }
+    | {
+          kind: "verificationMismatch";
+          address: number | null;
+          expected: number | null;
+          actual: number | null;
+      }
+    | {
+          kind: "operationError";
+          message: string;
+          targetMayHaveChanged: boolean;
+      };
+
+export type JobStatus =
+    | { state: "running"; progress: JobProgress }
+    | { state: "finished"; result: JobResult };
+
+export type JobRejection =
+    | { reason: "busy" }
+    | { reason: "invalidRequest"; message: string }
+    | { reason: "unavailable"; message: string };
+
 export interface CatalogEntry {
     name: string;
     manufacturer: string;
