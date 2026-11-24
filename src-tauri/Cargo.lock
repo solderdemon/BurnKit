@@ -2280,8 +2280,6 @@ checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
 [[package]]
 name = "minipro-core"
 version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ff25a702fb530d372942aee73b0059c2bedbd01cae5eb72b5add5ff66fb2e24"
 dependencies = [
  "base64 0.22.1",
  "crc",
