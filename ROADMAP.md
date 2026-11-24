@@ -54,9 +54,9 @@ Add MCU Flash and EEPROM regions before editable config, fuses, user IDs, or loc
 
     Inspect the locked crate and establish typed connection, catalog, capability, and job contracts. On macOS, detect the actual T48, resolve an exact test part, and read one known chip with clean transaction teardown. Record programmer firmware, chip, package, adapter, and result. The [integration record](docs/t48-integration.md) documents an SST39SF040 read and the reference range verified; full-image verification and write qualification remain open.
 
-- [ ] **2. Workspace and chip picker** (depends on the contracts from task 1)
+- [x] **2. Workspace and chip picker** (depends on the contracts from task 1)
 
-    Build the toolbar, search, inspector, status, and activity drawer in React. Use fake responses to exercise disconnected, ready, running, and failed states. Verify keyboard flow and light and dark appearance.
+    Build the toolbar, search, inspector, status, and activity drawer in React. Use fake responses to exercise disconnected, ready, running, and failed states. Verify keyboard flow and light and dark appearance. The desktop workspace uses the T48 catalog. The browser demo verified the four states, keyboard selection and focus restoration, and both appearances at the default window size.
 
 - [ ] **3. Buffer and file lifecycle** (depends on the contracts from task 1)
 

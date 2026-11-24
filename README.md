@@ -15,6 +15,8 @@ bun run tauri dev
 
 The programmer check requires a supported USB programmer and appropriate system permissions.
 
+The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). Demo scenarios simulate disconnected, ready, running, and failed states; they do not operate a programmer. The normal application uses the T48 catalog and programmer connection commands. Chip read, verify, program, and erase remain disabled until their hardware workflows are implemented and validated.
+
 `minipro-core` is licensed under GPL-3.0-or-later. BurnKit vendors version 0.14.1 with a USB timer fix; review its license and the provenance of bundled data before distribution.
 
 ## Code quality
