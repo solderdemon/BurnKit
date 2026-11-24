@@ -45,15 +45,24 @@ button:disabled {
     flex-direction: column;
 }
 .topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
     padding: 6px 10px;
+}
+.app-logo {
+    flex: none;
 }
 .toolbar,
 .toolbar-group {
     display: flex;
     align-items: center;
     gap: 8px;
+}
+.toolbar {
+    flex: 1;
 }
 .toolbar-group {
     margin-left: auto;

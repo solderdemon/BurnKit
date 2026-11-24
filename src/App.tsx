@@ -7,6 +7,7 @@ import {
 } from "@phosphor-icons/react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import burnKitLogo from "../src-tauri/icons/128x128.png";
 import type {
     BufferList,
     BufferMetadata,
@@ -554,6 +555,13 @@ function App() {
     return (
         <main className="app">
             <header className="topbar">
+                <img
+                    className="app-logo"
+                    src={burnKitLogo}
+                    alt="BurnKit"
+                    width={28}
+                    height={28}
+                />
                 <div
                     className="toolbar"
                     role="toolbar"
