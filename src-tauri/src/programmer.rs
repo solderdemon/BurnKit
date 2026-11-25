@@ -166,6 +166,29 @@ fn unvalidated() -> ActionAvailability {
     }
 }
 
+/// Detect programmer USB devices without opening or claiming their interfaces.
+#[tauri::command]
+pub async fn programmer_present() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        nusb::list_devices()
+            .map(|devices| {
+                devices
+                    .into_iter()
+                    .any(|device| is_programmer_usb_id(device.vendor_id(), device.product_id()))
+            })
+            .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+fn is_programmer_usb_id(vendor: u16, product: u16) -> bool {
+    matches!(
+        (vendor, product),
+        (0x04d8, 0xe11c) | (0xa466, 0x0a53) | (0xa466, 0x1a86)
+    )
+}
+
 /// Opens the first supported programmer and reports its actual model and firmware.
 /// A successful interrogation of a freshly opened handle revalidates a session
 /// that a failed cleanup had invalidated.
@@ -326,6 +349,14 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn detects_known_programmer_usb_ids() {
+        assert!(super::is_programmer_usb_id(0xa466, 0x0a53));
+        assert!(super::is_programmer_usb_id(0xa466, 0x1a86));
+        assert!(super::is_programmer_usb_id(0x04d8, 0xe11c));
+        assert!(!super::is_programmer_usb_id(0xa466, 0xffff));
+    }
+
     use super::*;
 
     #[test]

@@ -78,6 +78,7 @@ function App() {
     const [scenario, setScenario] = useState<DemoResponse>("normal");
     const [chipJobActive, setChipJobActive] = useState(false);
     const operationMenu = useRef<HTMLDetailsElement>(null);
+    const awaitingReconnect = useRef(false);
 
     useEffect(() => {
         function shortcuts(event: KeyboardEvent) {
@@ -94,6 +95,48 @@ function App() {
         return () => window.removeEventListener("keydown", shortcuts);
     }, [diagnostics, placementOpen, confirmation, busy]);
 
+    useEffect(() => {
+        if (demo || busy) return;
+        let active = true;
+        let timer: number;
+        async function poll() {
+            try {
+                const present = await invoke<boolean>("programmer_present");
+                if (!active) return;
+                if (!present) {
+                    awaitingReconnect.current = false;
+                    setProgrammer(null);
+                    setConnectionMessage("Disconnected");
+                    setObservedId(null);
+                } else if (!programmer && !awaitingReconnect.current) {
+                    setBusy(true);
+                    try {
+                        const result =
+                            await invoke<ProgrammerStatus>("check_programmer");
+                        setProgrammer(result);
+                        setConnectionMessage(
+                            result.supported
+                                ? "Connected"
+                                : "Unsupported programmer",
+                        );
+                    } catch {
+                        setConnectionMessage("Disconnected");
+                    } finally {
+                        setBusy(false);
+                    }
+                }
+            } catch {
+                // USB enumeration errors do not imply that a connected device vanished.
+            }
+            if (active) timer = window.setTimeout(poll, 2000);
+        }
+        timer = window.setTimeout(poll, 2000);
+        return () => {
+            active = false;
+            window.clearTimeout(timer);
+        };
+    }, [busy, programmer]);
+
     function record(title: string, detail: string, state: Activity["state"]) {
         setCopyMessage("");
         setActivity({
@@ -102,32 +145,6 @@ function App() {
             state,
             time: new Date().toLocaleTimeString(),
         });
-    }
-    async function checkProgrammer() {
-        setBusy(true);
-        setConnectionMessage("Searching for a programmer…");
-        try {
-            const result = demo
-                ? { model: "T48", firmware: "demo", supported: true }
-                : await invoke<ProgrammerStatus>("check_programmer");
-            setProgrammer(result);
-            setConnectionMessage(
-                result.supported ? "Connected" : "Unsupported programmer",
-            );
-            record(
-                "Connection check",
-                `${result.model} · firmware ${result.firmware}`,
-                "success",
-            );
-        } catch (reason) {
-            setProgrammer(null);
-            setConnectionMessage("Disconnected");
-            setObservedId(null);
-            record("Connection check failed", String(reason), "error");
-            setDrawerOpen(true);
-        } finally {
-            setBusy(false);
-        }
     }
     async function testSram() {
         setBusy(true);
@@ -354,6 +371,7 @@ function App() {
     }
 
     function resetConnection() {
+        awaitingReconnect.current = true;
         setProgrammer(null);
         setObservedId(null);
         setConnectionMessage("Connection lost");
@@ -578,20 +596,8 @@ function App() {
                     />{" "}
                     <strong role="status">{connectionMessage}</strong>
                     {programmer && (
-                        <span className="muted">
-                            {" "}
-                            · {programmer.model} · firmware{" "}
-                            {programmer.firmware}
-                        </span>
-                    )}{" "}
-                    <button
-                        type="button"
-                        className="text-button"
-                        disabled={busy}
-                        onClick={checkProgrammer}
-                    >
-                        Check connection
-                    </button>
+                        <span className="muted"> · {programmer.model}</span>
+                    )}
                 </div>
                 <button
                     type="button"

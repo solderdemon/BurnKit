@@ -46,6 +46,7 @@ pub fn run() {
         .manage(Arc::new(chip_jobs::ChipJobs::default()))
         .invoke_handler(tauri::generate_handler![
             programmer::check_programmer,
+            programmer::programmer_present,
             programmer::search_catalog,
             programmer::chip_detail,
             buffers::list_buffers,
