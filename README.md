@@ -20,7 +20,7 @@ Install Rust, Bun and the platform prerequisites for Tauri 2, then run:
 
 ```sh
 bun install
-bun run tauri dev
+bun run start
 ```
 
 The programmer check requires a supported USB programmer and appropriate system permissions.
