@@ -1,4 +1,4 @@
-import type { ZifPlacement } from "./contracts";
+import type { ZifPlacement } from "../../shared/contracts";
 
 export default function SocketDiagram({
     placement,

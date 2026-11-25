@@ -1,0 +1,40 @@
+import type { CatalogEntry } from "../../shared/contracts";
+
+export function chipNameParts(fullName: string) {
+    const packageStart = fullName.indexOf("@");
+    const packageName =
+        packageStart < 0 ? "" : fullName.slice(packageStart + 1).trim();
+    const name = (
+        packageStart < 0 ? fullName : fullName.slice(0, packageStart)
+    ).trim();
+    const prefix = name.match(/^(?:\([^()]+\)\s*)+/)?.[0] ?? "";
+    const suffix =
+        name.slice(prefix.length).match(/(?:\s*\([^()]+\))+$/)?.[0] ?? "";
+    const partNumber = name
+        .slice(prefix.length, name.length - suffix.length)
+        .trim();
+    if (!partNumber)
+        return { partNumber: fullName, packageName: "", variants: [] };
+    const variants = [...`${suffix}${prefix}`.matchAll(/\(([^()]+)\)/g)].map(
+        ([, variant]) => variant.trim(),
+    );
+    return { partNumber, packageName, variants };
+}
+
+export function ChipResultLabel({ entry }: { entry: CatalogEntry }) {
+    const { partNumber, packageName, variants } = chipNameParts(entry.name);
+    const metadata = [
+        entry.manufacturer || "Manufacturer unknown",
+        packageName,
+        ...variants,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+
+    return (
+        <span className="chip-result-label">
+            <strong>{partNumber}</strong>
+            <span>{metadata}</span>
+        </span>
+    );
+}

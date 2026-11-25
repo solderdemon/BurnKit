@@ -8,7 +8,7 @@ import type {
     JobRequest,
     JobResult,
     JobStatus,
-} from "./contracts";
+} from "../../shared/contracts";
 
 export const demoBlankCrc32 = "504BF849";
 
