@@ -1,8 +1,9 @@
 pub mod buffers;
 mod chip_jobs;
 mod jedec;
-mod pld;
 pub mod jobs;
+mod pld;
+mod program_log;
 mod programmer;
 mod sram;
 mod transaction;
@@ -57,6 +58,7 @@ pub fn run() {
             buffers::save_bin,
             chip_jobs::start_job,
             chip_jobs::job_status,
+            program_log::save_program_log,
             sram::test_sram
         ])
         .run(tauri::generate_context!())

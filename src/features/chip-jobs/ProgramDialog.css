@@ -1,0 +1,120 @@
+.dialog.program-dialog {
+    width: min(510px, calc(100% - 36px));
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--surface);
+}
+.program-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 124px;
+    gap: 20px;
+    padding: 18px;
+}
+.program-main {
+    min-width: 0;
+}
+.program-heading h2,
+.program-heading p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.program-heading p {
+    margin: 4px 0 0;
+}
+.program-status span,
+.program-footer > span,
+.program-counter > span {
+    color: var(--muted-text);
+}
+.program-status {
+    display: grid;
+    gap: 3px;
+    margin-top: 16px;
+}
+.program-status[data-result="error"] {
+    color: var(--warning-text);
+}
+.program-progress {
+    width: 100%;
+    margin-top: 8px;
+    accent-color: #355fc0;
+}
+.program-details {
+    margin-top: 9px;
+}
+.program-details summary {
+    cursor: pointer;
+    color: var(--muted-text);
+}
+.program-log {
+    max-height: 145px;
+    margin: 6px 0 3px;
+    padding: 7px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: 11px / 1.5 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--panel);
+}
+.program-side .zif-figure {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    margin: 0;
+    text-align: center;
+}
+.program-side .zif-drawing {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.program-side .zif-socket {
+    grid-auto-rows: 5px;
+}
+.program-side .zif-figure figcaption p {
+    display: none;
+}
+.program-counter {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px 5px;
+    margin-top: 8px;
+}
+.program-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+}
+.program-footer > span {
+    font-size: 11px;
+}
+.program-beep {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+.program-actions {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+}
+.program-actions .primary,
+.program-actions .secondary {
+    margin: 0;
+    padding: 6px 9px;
+}
+.program-actions kbd {
+    margin-left: 6px;
+    font: 10px var(--mono);
+    opacity: 0.8;
+}

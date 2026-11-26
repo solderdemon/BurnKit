@@ -1,7 +1,23 @@
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
+import burnKitLogo from "../../src-tauri/icons/128x128.png";
+import BufferWorkspace from "../features/buffers/BufferWorkspace";
+import ConfirmationDialog from "../features/chip-jobs/ConfirmationDialog";
+import {
+    bufferCompatibility,
+    chipJobError,
+    type DemoResponse,
+    operationLabels,
+    runChipJob,
+    simulateChipJob,
+} from "../features/chip-jobs/chipJobs";
+import ProgramDialog from "../features/chip-jobs/ProgramDialog";
+import ChipInspector from "../features/chips/ChipInspector";
+import ChipPicker from "../features/chips/ChipPicker";
 import { chipNameParts } from "../features/chips/chipNames";
+import { unavailable } from "../features/chips/demoCatalog";
+import PlacementDialog from "../features/chips/PlacementDialog";
 import SramDialog from "../features/diagnostics/SramDialog";
 import {
     runSramTest,
@@ -9,11 +25,6 @@ import {
     type SramTest,
     SramTestError,
 } from "../features/diagnostics/sramTest";
-import ChipInspector from "../features/chips/ChipInspector";
-import ChipPicker from "../features/chips/ChipPicker";
-import { unavailable } from "../features/chips/demoCatalog";
-import { hex } from "../shared/format";
-import burnKitLogo from "../../src-tauri/icons/128x128.png";
 import type {
     BufferList,
     BufferMetadata,
@@ -24,19 +35,7 @@ import type {
     JobResult,
     ProgrammerStatus,
 } from "../shared/contracts";
-import BufferWorkspace from "../features/buffers/BufferWorkspace";
-import ConfirmationDialog, {
-    type Confirmation,
-} from "../features/chip-jobs/ConfirmationDialog";
-import PlacementDialog from "../features/chips/PlacementDialog";
-import {
-    bufferCompatibility,
-    chipJobError,
-    type DemoResponse,
-    operationLabels,
-    runChipJob,
-    simulateChipJob,
-} from "../features/chip-jobs/chipJobs";
+import { hex } from "../shared/format";
 import "./App.css";
 
 const demo = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -66,7 +65,7 @@ function App() {
     });
     const [activeBuffer, setActiveBuffer] = useState<keyof BufferList>("image");
     const buffer = buffers[activeBuffer] ?? buffers.image ?? buffers.dump;
-    const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+    const [eraseOpen, setEraseOpen] = useState(false);
     const [destructiveConfirmed, setDestructiveConfirmed] = useState(false);
     const [observedId, setObservedId] = useState<Extract<
         JobResult,
@@ -79,6 +78,12 @@ function App() {
     }>();
     const [scenario, setScenario] = useState<DemoResponse>("normal");
     const [chipJobActive, setChipJobActive] = useState(false);
+    const [programDialog, setProgramDialog] = useState<{
+        chip: ChipDetail;
+        image: BufferMetadata;
+    } | null>(null);
+    const [programLog, setProgramLog] = useState<string[]>([]);
+    const [programCount, setProgramCount] = useState(0);
     const operationMenu = useRef<HTMLDetailsElement>(null);
     const awaitingReconnect = useRef(false);
 
@@ -89,13 +94,19 @@ function App() {
                 event.key.toLowerCase() === "f"
             ) {
                 event.preventDefault();
-                if (!diagnostics && !placementOpen && !confirmation && !busy)
+                if (
+                    !diagnostics &&
+                    !placementOpen &&
+                    !eraseOpen &&
+                    !programDialog &&
+                    !busy
+                )
                     setPickerOpen(true);
             }
         }
         window.addEventListener("keydown", shortcuts);
         return () => window.removeEventListener("keydown", shortcuts);
-    }, [diagnostics, placementOpen, confirmation, busy]);
+    }, [diagnostics, placementOpen, eraseOpen, programDialog, busy]);
 
     useEffect(() => {
         if (demo || busy) return;
@@ -242,24 +253,29 @@ function App() {
             confirmed,
         };
         const destructive = operation === "program" || operation === "erase";
+        const programming = operation === "program";
+        const preflight = "Checking programmer and chip…";
+        if (programming) setProgramLog([preflight]);
         setBusy(true);
         setChipJobActive(true);
         setProgress(null);
         setPlacementIssue(undefined);
-        setDrawerOpen(true);
+        if (operation !== "program") setDrawerOpen(true);
         const title = operationLabels[operation];
         const started = performance.now();
-        record(title, "Checking programmer and chip…", "running");
+        record(title, preflight, "running");
 
         function progressChanged(update: JobProgress) {
             const { phase, bytesDone, bytesTotal } = update;
+            const checkingBlank =
+                phase === "verification" && bytesTotal === null;
             setProgress(
                 bytesDone !== null && bytesTotal
                     ? Math.floor((bytesDone * 100) / bytesTotal)
                     : null,
             );
             const detail = {
-                preflight: "Checking programmer and chip…",
+                preflight,
                 erase: "Erasing code memory…",
                 transfer:
                     operation === "program"
@@ -267,11 +283,18 @@ function App() {
                         : operation === "blankCheck"
                           ? "Checking for programmed bytes…"
                           : "Reading code memory…",
-                verification: bytesTotal
+                verification: !checkingBlank
                     ? "Verifying code memory against the buffer…"
                     : "Checking erased code memory…",
                 cleanup: "Ending programmer transaction…",
             }[phase];
+            if (programming) {
+                setProgramLog((current) =>
+                    current[current.length - 1] === detail
+                        ? current
+                        : [...current, detail],
+                );
+            }
             setActivity((current) =>
                 current?.state === "running" ? { ...current, detail } : current,
             );
@@ -279,12 +302,14 @@ function App() {
 
         const finish = (detail: string, state: Activity["state"]) => {
             const seconds = ((performance.now() - started) / 1000).toFixed(1);
-            record(title, `${detail} · ${seconds} s`, state);
+            const summary = `${detail} · ${seconds} s`;
+            if (programming) setProgramLog((current) => [...current, summary]);
+            record(title, summary, state);
         };
 
         function showPlacement(message: string, badPins: number[] = []) {
             setPlacementIssue({ message, badPins });
-            setPlacementOpen(true);
+            if (operation !== "program") setPlacementOpen(true);
         }
 
         try {
@@ -326,6 +351,7 @@ function App() {
                     break;
                 }
                 case "success":
+                    if (programming) setProgramCount((count) => count + 1);
                     finish(result.message, "success");
                     break;
                 case "verificationMismatch": {
@@ -389,12 +415,16 @@ function App() {
                     aria-label={reason ? `${label}: ${reason}` : label}
                     onClick={() => {
                         closeOperationMenu();
-                        if (operation === "program" || operation === "erase") {
-                            setDestructiveConfirmed(false);
-                            setConfirmation({
-                                operation,
-                                image: operation === "program" ? buffer : null,
+                        if (operation === "program" && chip && buffer) {
+                            setProgramLog([]);
+                            setPlacementIssue(undefined);
+                            setProgramDialog({
+                                chip,
+                                image: buffer,
                             });
+                        } else if (operation === "erase") {
+                            setDestructiveConfirmed(false);
+                            setEraseOpen(true);
                         } else {
                             void runOperation(
                                 operation,
@@ -574,7 +604,8 @@ function App() {
                         pickerOpen ||
                         diagnostics ||
                         placementOpen ||
-                        confirmation !== null
+                        eraseOpen ||
+                        programDialog !== null
                     }
                     buffers={buffers}
                     setBuffers={setBuffers}
@@ -684,21 +715,39 @@ function App() {
                 demo={demo}
                 onClose={() => setPickerOpen(false)}
                 onSelect={(detail) => {
+                    if (detail.name !== chip?.name) setProgramCount(0);
                     setChip(detail);
                     setObservedId(null);
                     setPlacementIssue(undefined);
                     setInspectorOpen(true);
                 }}
             />
-            {confirmation && chip && (
+            {eraseOpen && chip && (
                 <ConfirmationDialog
                     chip={chip}
-                    confirmation={confirmation}
                     destructiveConfirmed={destructiveConfirmed}
-                    operationBlock={operationBlock}
-                    onClose={() => setConfirmation(null)}
+                    blocked={operationBlock("erase", null) !== null}
+                    onClose={() => setEraseOpen(false)}
                     onConfirmedChange={setDestructiveConfirmed}
                     onRun={runOperation}
+                />
+            )}
+            {programDialog && (
+                <ProgramDialog
+                    chip={programDialog.chip}
+                    image={programDialog.image}
+                    running={chipJobActive}
+                    log={programLog}
+                    state={programLog.length ? activity?.state : undefined}
+                    demo={demo}
+                    progress={progress}
+                    badPins={placementIssue?.badPins}
+                    count={programCount}
+                    onClose={() => setProgramDialog(null)}
+                    nextBlocked={operationBlock("program", programDialog.image)}
+                    onNext={() =>
+                        void runOperation("program", programDialog.image, true)
+                    }
                 />
             )}
             {diagnostics && (
