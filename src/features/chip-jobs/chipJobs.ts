@@ -34,8 +34,20 @@ function delay(ms: number) {
 }
 
 export function bufferCompatibility(buffer: BufferMetadata, chip: ChipDetail) {
-    if (buffer.region !== "code")
-        return "This buffer belongs to a different memory region.";
+    if (chip.fuseCount !== null) {
+        if (buffer.region !== "fuses")
+            return "Select a JEDEC fuse map for this PLD.";
+        const compatibleSignature =
+            chip.name === "ATF22V10C" &&
+            buffer.id === "image" &&
+            buffer.size === 5892;
+        if (buffer.size !== chip.fuseCount && !compatibleSignature)
+            return `This JEDEC file contains ${buffer.size.toLocaleString()} fuses; ${chip.name} requires ${chip.fuseCount.toLocaleString()}.`;
+        if (buffer.chipName && buffer.chipName !== chip.name)
+            return `This dump belongs to ${buffer.chipName}.`;
+        return null;
+    }
+    if (buffer.region !== "code") return "Select a BIN image for this chip.";
     if (buffer.size === 0) return "The image is empty.";
     if (buffer.size > chip.codeMemoryBytes) {
         return `This image has ${buffer.size.toLocaleString()} bytes. ${chip.name} holds ${chip.codeMemoryBytes.toLocaleString()} bytes.`;
@@ -47,6 +59,14 @@ export function bufferCompatibility(buffer: BufferMetadata, chip: ChipDetail) {
 }
 
 export function bufferPadding(buffer: BufferMetadata, chip: ChipDetail) {
+    if (
+        chip.name === "ATF22V10C" &&
+        buffer.id === "image" &&
+        buffer.region === "fuses" &&
+        buffer.size === 5892
+    ) {
+        return "This profile writes a zero signature; the 64 signature fuses in the file are not preserved or verified. Select ATF22V10C(UES) to include them.";
+    }
     if (buffer.region !== "code" || buffer.size >= chip.codeMemoryBytes) {
         return null;
     }

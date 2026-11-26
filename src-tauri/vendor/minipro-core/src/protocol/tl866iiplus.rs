@@ -995,13 +995,16 @@ impl Protocol for Tl866iiPlusProtocol {
         let mut pkt = [0u8; 8];
         pkt[0] = CMD_READ_JEDEC;
         pkt[1] = device.protocol_id;
-        pkt[2] = (js.data.len() * 8).min(255) as u8;
+        pkt[2] = js.bit_count;
         pkt[4] = js.row;
         pkt[5] = js.flags;
         usb.msg_send(&pkt)?;
         let resp = usb.msg_recv(32)?;
         let byte_len = js.data.len();
-        js.data = resp[..byte_len.min(resp.len())].to_vec();
+        if resp.len() < byte_len {
+            return Err(crate::error::MiniproError::Protocol("Short JEDEC row response".into()));
+        }
+        js.data = resp[..byte_len].to_vec();
         Ok(())
     }
 
@@ -1012,7 +1015,7 @@ impl Protocol for Tl866iiPlusProtocol {
         let mut pkt = [0u8; 64];
         pkt[0] = CMD_WRITE_JEDEC;
         pkt[1] = device.protocol_id;
-        pkt[2] = (js.data.len() * 8).min(255) as u8;
+        pkt[2] = js.bit_count;
         pkt[4] = js.row;
         pkt[5] = js.flags;
         let n = js.data.len().min(56);

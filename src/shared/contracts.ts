@@ -85,6 +85,7 @@ export interface ZifPlacement {
 
 export interface ChipDetail extends CatalogEntry {
     codeMemoryBytes: number;
+    fuseCount: number | null;
     pinCount: number;
     adapterCode: number;
     expectedId: number | null;

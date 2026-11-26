@@ -1,5 +1,7 @@
 pub mod buffers;
 mod chip_jobs;
+mod jedec;
+mod pld;
 pub mod jobs;
 mod programmer;
 mod sram;
@@ -13,7 +15,7 @@ use tauri::{
 
 fn file_menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::default(app)?;
-    let open = MenuItem::with_id(app, "open-bin", "Open BIN…", true, Some("CmdOrCtrl+O"))?;
+    let open = MenuItem::with_id(app, "open-bin", "Open Image…", true, Some("CmdOrCtrl+O"))?;
     let save = MenuItem::with_id(app, "save-bin", "Save BIN As…", true, Some("CmdOrCtrl+S"))?;
     for item in menu.items()? {
         if let MenuItemKind::Submenu(submenu) = item

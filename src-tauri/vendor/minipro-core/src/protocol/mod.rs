@@ -94,6 +94,8 @@ pub struct DataSet {
 pub struct JedecSet {
     /// Fuse row payload bytes.
     pub data: Vec<u8>,
+    /// Exact number of bits in the row.
+    pub bit_count: u8,
     /// Fuse-map row index.
     pub row: u8,
     /// Row flags (user row, electronic signature, etc.).

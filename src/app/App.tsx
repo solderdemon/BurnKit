@@ -215,7 +215,7 @@ function App() {
         if (operation === "program" || operation === "verify") {
             return image
                 ? bufferCompatibility(image, chip)
-                : "Open a BIN image or select a chip dump first.";
+                : "Open a firmware image or select a chip dump first.";
         }
         return null;
     }
@@ -237,7 +237,7 @@ function App() {
             operation,
             chipName: chip.name,
             connection: "zif",
-            region: "code",
+            region: chip.fuseCount !== null ? "fuses" : "code",
             image: image && { id: image.id, revision: image.revision },
             confirmed,
         };

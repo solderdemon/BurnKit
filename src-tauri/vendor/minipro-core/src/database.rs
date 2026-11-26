@@ -1290,7 +1290,7 @@ fn parse_configs(xml: &str) -> Result<HashMap<String, ChipConfig>> {
                         }
                     } else if pending_acw_bit {
                         pending_acw_bit = false;
-                        if let Some(v) = parse_u16_hex(text) {
+                        if let Some(v) = text.strip_prefix("0x").and_then(|value| u16::from_str_radix(value, 16).ok()).or_else(|| text.parse::<u16>().ok()) {
                             if let Some((_, ConfigBuilder::Pld(ref mut gc))) = current_config {
                                 gc.acw_bits.push(v);
                             }

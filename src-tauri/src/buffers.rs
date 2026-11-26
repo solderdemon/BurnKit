@@ -77,6 +77,7 @@ impl BufferStore {
         source: String,
         chip_name: Option<String>,
         bytes: Vec<u8>,
+        region: &str,
     ) -> Result<BufferMetadata, String> {
         if bytes.is_empty() {
             return Err("The image is empty.".into());
@@ -95,7 +96,7 @@ impl BufferStore {
             size,
             crc32,
             chip_name,
-            region: REGION.into(),
+            region: region.into(),
         };
         let slot = match kind {
             BufferKind::Image => &mut buffers.image,
@@ -126,7 +127,15 @@ impl BufferStore {
         if bytes.len() > MAX_IMAGE_BYTES {
             return Err("BIN files larger than 128 MiB are unsupported.".into());
         }
-        self.publish(BufferKind::Image, file_name(path), None, bytes)
+        let jedec = path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("jed"));
+        let (bytes, region) = if jedec {
+            (crate::jedec::parse(&bytes)?, "fuses")
+        } else {
+            (bytes, REGION)
+        };
+        self.publish(BufferKind::Image, file_name(path), None, bytes, region)
     }
 
     /// Call after a complete read and successful transaction cleanup.
@@ -137,6 +146,11 @@ impl BufferStore {
             format!("{} dump", chip.name),
             Some(chip.name.clone()),
             bytes,
+            if crate::pld::supported(chip) {
+                "fuses"
+            } else {
+                REGION
+            },
         )
     }
 
@@ -163,6 +177,16 @@ impl BufferStore {
             return Err("The dump belongs to a different chip.".into());
         }
         let expected = chip.code_memory_bytes();
+        if crate::pld::supported(chip) {
+            if metadata.region != "fuses" {
+                return Err("Select a JEDEC fuse map for this PLD.".into());
+            }
+            if !is_dump && chip.name == "ATF22V10C" && bytes.len() == 5892 {
+                return Ok(Arc::from(&bytes[..expected]));
+            }
+            validate_size(bytes.len(), expected)?;
+            return Ok(bytes);
+        }
         if is_dump {
             validate_size(bytes.len(), expected)?;
             return Ok(bytes);
@@ -283,7 +307,8 @@ pub async fn open_bin(
             .dialog()
             .file()
             .set_parent(&window)
-            .set_title("Open BIN")
+            .set_title("Open Image")
+            .add_filter("Firmware images", &["bin", "jed"])
             .blocking_pick_file()
         else {
             return Ok(None);
@@ -308,6 +333,9 @@ pub async fn save_bin(
             .try_lock()
             .map_err(|_| "A file dialog is already open.")?;
         let (metadata, bytes) = store.snapshot(&reference)?;
+        if metadata.region != REGION {
+            return Err("Saving JEDEC fuse maps is not supported yet.".into());
+        }
         let stem = Path::new(&metadata.source)
             .file_stem()
             .unwrap_or_default()
@@ -350,6 +378,35 @@ mod tests {
             algorithms: None,
         };
         find_device(&paths, "SST39SF040", ProgrammerModel::T48).unwrap()
+    }
+
+    #[test]
+    fn jedec_map_requires_the_matching_pld_profile() {
+        let paths = crate::programmer::qualified_database();
+        let chip = find_device(&paths, "ATF22V10C(UES)", ProgrammerModel::T48).unwrap();
+        let other = find_device(&paths, "ATF22V10C", ProgrammerModel::T48).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("firmware.jed");
+        std::fs::write(&file, b"\x02QF5892*F1*L0 0*\x03").unwrap();
+        let store = BufferStore::default();
+        let image = store.load_bin(&file).unwrap();
+        assert_eq!(image.region, "fuses");
+        let captured = store
+            .capture_for_job(&image.reference, &chip, "fuses")
+            .unwrap();
+        assert_eq!(captured.len(), 5892);
+        assert_eq!(captured[0], 0);
+        assert_eq!(captured[1], 1);
+        let compatible = store
+            .capture_for_job(&image.reference, &other, "fuses")
+            .unwrap();
+        assert_eq!(compatible.len(), 5828);
+        assert_eq!(&*compatible, &captured[..5828]);
+        assert!(
+            store
+                .capture_for_job(&image.reference, &chip, "code")
+                .is_err()
+        );
     }
 
     #[test]

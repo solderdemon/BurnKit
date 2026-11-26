@@ -19,6 +19,7 @@ use crate::{
         ConnectionMethod, JobOperation, JobPhase, JobProgress, JobRejection, JobRequest, JobResult,
         JobStatus,
     },
+    pld,
     programmer::{HardwareLock, QUALIFIED_CHIP, qualified_database, supports_operation},
     transaction::{self, TransactionError},
 };
@@ -97,7 +98,9 @@ impl JobUpdates {
 }
 
 fn validate_request(request: &JobRequest) -> Result<(), JobRejection> {
-    if request.connection != ConnectionMethod::Zif || request.region != "code" {
+    if request.connection != ConnectionMethod::Zif
+        || !matches!(request.region.as_str(), "code" | "fuses")
+    {
         return Err(invalid_request("Chip jobs use ZIF and the code region."));
     }
     if request.operation.uses_image() != request.image.is_some() {
@@ -112,7 +115,7 @@ fn validate_request(request: &JobRequest) -> Result<(), JobRejection> {
             "Confirm the destructive operation before starting.",
         ));
     }
-    if request.chip_name != QUALIFIED_CHIP {
+    if request.chip_name != QUALIFIED_CHIP && !pld::PARTS.contains(&request.chip_name.as_str()) {
         return Err(JobRejection::Unavailable {
             message: "This chip and operation are unavailable on the T48.".into(),
         });
@@ -146,6 +149,17 @@ pub async fn start_job(
         return Err(JobRejection::Unavailable {
             message: "The bundled chip profile does not support this operation.".into(),
         });
+    }
+    if request.region
+        != if pld::supported(&chip) {
+            "fuses"
+        } else {
+            "code"
+        }
+    {
+        return Err(invalid_request(
+            "The selected memory region does not match the chip.",
+        ));
     }
     let image = request
         .image
@@ -254,7 +268,7 @@ fn run(
     }
 
     let size = handle.protocol.effective_code_size(&target.chip);
-    if size != target.chip.code_memory_bytes() as u64 {
+    if !pld::supported(&target.chip) && size != target.chip.code_memory_bytes() as u64 {
         return operation_error(
             "The programmer reported an unexpected code region size.",
             false,
@@ -267,7 +281,7 @@ fn run(
         &mut handle,
         |handle| {
             handle.begin_transaction(Arc::clone(&target.chip))?;
-            transfer(handle, target, updates, target_may_have_changed)
+            transfer(handle, target, updates, hardware, target_may_have_changed)
         },
         |handle| {
             updates.progress(JobPhase::Cleanup, None);
@@ -320,6 +334,7 @@ fn transfer(
     handle: &mut MiniproHandle,
     target: &ChipTarget,
     updates: &JobUpdates,
+    hardware: &HardwareLock,
     target_may_have_changed: &mut bool,
 ) -> minipro_core::error::Result<ChipOutcome> {
     let ChipTarget {
@@ -328,6 +343,9 @@ fn transfer(
         operation,
         image,
     } = target;
+    if pld::supported(chip) {
+        return transfer_pld(handle, target, updates, hardware, target_may_have_changed);
+    }
     if operations::pin_check_gate_applies(handle.info.model, false, chip) {
         let report = operations::pin_contact_check(handle, &paths.infoic)?;
         if operation.is_destructive() && report.expected_pins.is_empty() {
@@ -396,6 +414,78 @@ fn transfer(
         }
         _ => Err(MiniproError::UnsupportedOperation),
     }
+}
+
+fn transfer_pld(
+    handle: &mut MiniproHandle,
+    target: &ChipTarget,
+    updates: &JobUpdates,
+    hardware: &HardwareLock,
+    changed: &mut bool,
+) -> minipro_core::error::Result<ChipOutcome> {
+    let chip = &target.chip;
+    if target.operation == JobOperation::Erase || target.operation == JobOperation::Program {
+        updates.progress(JobPhase::Erase, None);
+        operations::check_ovc(handle)?;
+        *changed = true;
+        operations::erase_chip(handle)?;
+        operations::check_ovc(handle)?;
+        if target.operation == JobOperation::Erase {
+            return Ok(ChipOutcome::Report(JobResult::Success {
+                message: "PLD erased.".into(),
+            }));
+        }
+        let image = target
+            .image
+            .as_deref()
+            .ok_or(MiniproError::UnsupportedOperation)?;
+        let mut progress = updates.byte_progress(JobPhase::Transfer, 46);
+        pld::write(handle, chip, image, &mut progress)?;
+        if let Err(error) = handle.end_transaction() {
+            hardware.invalid.store(true, Ordering::Release);
+            return Err(error);
+        }
+        handle.begin_transaction(Arc::clone(chip))?;
+    }
+    let mut progress = updates.byte_progress(
+        if target.operation == JobOperation::Read {
+            JobPhase::Transfer
+        } else {
+            JobPhase::Verification
+        },
+        46,
+    );
+    let actual = pld::read(handle, chip, &mut progress)?;
+    if target.operation == JobOperation::Read {
+        return Ok(ChipOutcome::Dump(actual));
+    }
+    let image = target
+        .image
+        .as_deref()
+        .ok_or(MiniproError::UnsupportedOperation)?;
+    if let Some((address, (&expected, &observed))) = image
+        .iter()
+        .zip(&actual)
+        .enumerate()
+        .find(|(_, (a, b))| a != b)
+    {
+        return Ok(ChipOutcome::Report(JobResult::VerificationMismatch {
+            address: Some(address as u64),
+            expected: Some(expected),
+            actual: Some(observed),
+        }));
+    }
+    Ok(ChipOutcome::Report(JobResult::Success {
+        message: format!(
+            "{} all {} fuses.",
+            if target.operation == JobOperation::Program {
+                "Programmed and verified"
+            } else {
+                "Verified"
+            },
+            image.len()
+        ),
+    }))
 }
 
 fn verification_result(

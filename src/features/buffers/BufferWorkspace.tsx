@@ -157,13 +157,18 @@ export default function BufferWorkspace({
                         disabled={blocked}
                         onClick={openImage}
                     >
-                        Open BIN…
+                        Open Image…
                     </button>
                     <button
                         type="button"
                         className="secondary"
                         ref={saveButton}
-                        disabled={blocked || demo || !buffer}
+                        disabled={
+                            blocked ||
+                            demo ||
+                            !buffer ||
+                            buffer.region === "fuses"
+                        }
                         title={
                             demo
                                 ? "Save is available in the desktop app."
@@ -191,9 +196,14 @@ export default function BufferWorkspace({
                 <>
                     <div className="buffer-meta">
                         <strong title={buffer.source}>{buffer.source}</strong>
-                        <span>{buffer.size.toLocaleString()} bytes</span>
                         <span>
-                            {buffer.region === "code" ? "Code" : buffer.region}
+                            {buffer.size.toLocaleString()}{" "}
+                            {buffer.region === "fuses" ? "fuses" : "bytes"}
+                        </span>
+                        <span>
+                            {buffer.region === "code"
+                                ? "Code"
+                                : "JEDEC fuse map (one bit per byte)"}
                         </span>
                         <span>
                             CRC-32 <code>{buffer.crc32}</code>
@@ -219,7 +229,7 @@ export default function BufferWorkspace({
                 <div className="empty-state">
                     <p>
                         {ready
-                            ? "Open a BIN to view its contents."
+                            ? "Open a BIN or JEDEC file to view its contents."
                             : "Loading buffers…"}
                     </p>
                 </div>

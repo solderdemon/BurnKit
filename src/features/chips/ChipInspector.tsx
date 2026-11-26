@@ -38,8 +38,16 @@ export default function ChipInspector({
                             </p>
                             <dl>
                                 <div>
-                                    <dt>Memory</dt>
-                                    <dd>{size(chip.codeMemoryBytes)}</dd>
+                                    <dt>
+                                        {chip.fuseCount !== null
+                                            ? "Fuse map"
+                                            : "Memory"}
+                                    </dt>
+                                    <dd>
+                                        {chip.fuseCount !== null
+                                            ? `${chip.fuseCount.toLocaleString()} fuses`
+                                            : size(chip.codeMemoryBytes)}
+                                    </dd>
                                 </div>
                                 <div>
                                     <dt>Package pins</dt>

@@ -19,6 +19,7 @@ export function demoChip(entry: CatalogEntry): ChipDetail {
             : entry.name.startsWith("W25")
               ? 8388608
               : 32768,
+        fuseCount: null,
         pinCount: supported ? 32 : entry.name.startsWith("W25") ? 8 : 28,
         adapterCode: 0,
         expectedId: supported ? 0xbfb7 : null,

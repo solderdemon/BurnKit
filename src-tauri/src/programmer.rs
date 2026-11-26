@@ -71,6 +71,16 @@ pub fn qualified_database() -> DatabasePaths {
 }
 
 pub fn placement(chip: &Device) -> Option<ZifPlacement> {
+    if crate::pld::supported(chip) {
+        let spec = zif_spec(ProgrammerModel::T48);
+        return Some(ZifPlacement {
+            socket_pins: spec.pins,
+            chip_pin_to_socket: (1..=24)
+                .filter_map(|pin| device_to_zif(&spec, pin, 24))
+                .collect(),
+        });
+    }
+
     if chip.name != QUALIFIED_CHIP
         || chip.package_details.pin_count != 32
         || chip.package_details.adapter != 0
@@ -91,6 +101,13 @@ pub fn placement(chip: &Device) -> Option<ZifPlacement> {
 }
 
 pub fn supports_operation(chip: &Device, operation: JobOperation) -> bool {
+    if crate::pld::supported(chip) {
+        return matches!(
+            operation,
+            JobOperation::Read | JobOperation::Program | JobOperation::Verify | JobOperation::Erase
+        );
+    }
+
     placement(chip).is_some()
         && (!operation.is_destructive()
             || (chip.flags.can_erase
@@ -135,6 +152,7 @@ pub struct ChipDetail {
     name: String,
     manufacturer: String,
     code_memory_bytes: usize,
+    fuse_count: Option<usize>,
     pin_count: u8,
     adapter_code: u8,
     expected_id: Option<u32>,
@@ -295,18 +313,14 @@ fn catalog_matches(index: &[IndexedChip], query: &str) -> Vec<CatalogEntry> {
 #[tauri::command]
 pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let paths = if name == QUALIFIED_CHIP {
+        let paths = if name == QUALIFIED_CHIP || crate::pld::PARTS.contains(&name.as_str()) {
             qualified_database()
         } else {
             DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?
         };
         let chip =
             find_device(&paths, &name, ProgrammerModel::T48).map_err(|error| error.to_string())?;
-        let placement = if name == QUALIFIED_CHIP {
-            placement(&chip)
-        } else {
-            None
-        };
+        let placement = placement(&chip);
         let action = |operation| {
             if supports_operation(&chip, operation) {
                 ActionAvailability {
@@ -334,6 +348,7 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
         };
         Ok(ChipDetail {
             code_memory_bytes: chip.code_memory_bytes(),
+            fuse_count: crate::pld::supported(&chip).then_some(chip.code_memory_bytes()),
             pin_count: chip.package_details.pin_count,
             adapter_code: chip.package_details.adapter,
             expected_id: (chip.chip_id_bytes_count > 0).then_some(chip.chip_id),
