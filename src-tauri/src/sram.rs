@@ -1,18 +1,61 @@
+mod bus;
+mod firmware;
+
 use std::sync::{Arc, atomic::Ordering};
 
 use minipro_core::{
     MiniproHandle,
-    database::{DatabasePaths, find_device},
-    device::ProgrammerModel,
+    database::find_device,
+    device::{Device, ProgrammerModel},
+    error::Result as ProgrammerResult,
     operations,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{State, ipc::Channel};
 
 use crate::{
-    programmer::HardwareLock,
+    programmer::{HardwareLock, qualified_database},
     transaction::{self, TransactionError},
 };
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SramProfile {
+    part: String,
+    profile: String,
+    pins: u8,
+    bytes: usize,
+    cell_test_firmware: Option<String>,
+}
+
+fn sram_profiles() -> Result<Vec<SramProfile>, String> {
+    serde_json::from_str(include_str!(
+        "../../src/features/diagnostics/sramProfiles.json"
+    ))
+    .map_err(|error| format!("Could not load the SRAM test profiles: {error}"))
+}
+
+fn resolve_profile(profile: &SramProfile) -> Result<Device, String> {
+    let chip = find_device(
+        &qualified_database(),
+        &profile.profile,
+        ProgrammerModel::T48,
+    )
+    .map_err(|error| error.to_string())?;
+    if !chip.is_volatile_sram()
+        || chip.word_size() != 1
+        || chip.code_memory_bytes() != profile.bytes
+        || chip.package_details.pin_count != profile.pins
+        || chip.package_details.adapter != 0
+        || operations::pin_check_gate_applies(ProgrammerModel::T48, false, &chip)
+    {
+        return Err(format!(
+            "Unexpected settings for the {} SRAM profile.",
+            profile.profile
+        ));
+    }
+    Ok(chip)
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,74 +72,212 @@ pub struct Mismatch {
     actual: u8,
 }
 
+#[derive(Clone, Copy, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SramTest {
+    DataBus,
+    AddressBus,
+    MemoryCells,
+    PatternScan,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum TestFailure {
+    MemoryCell {
+        address: u32,
+    },
+    Mismatch {
+        pattern: Option<String>,
+        mismatch: Mismatch,
+    },
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PatternResult {
-    name: String,
-    mismatch: Option<Mismatch>,
+struct TestResult {
+    test: SramTest,
+    failures: Vec<TestFailure>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SramReport {
     firmware: String,
-    bytes: usize,
-    patterns: Vec<PatternResult>,
+    tests: Vec<TestResult>,
+}
+
+fn run_selected_tests(
+    handle: &mut MiniproHandle,
+    tests: &[SramTest],
+    use_firmware_cell_test: bool,
+    on_progress: &Channel<Progress>,
+) -> ProgrammerResult<Vec<TestResult>> {
+    let mut results = Vec::with_capacity(tests.len());
+    let total = tests.len() * 100;
+    for (index, &test) in tests.iter().enumerate() {
+        let failures = match test {
+            SramTest::DataBus => bus::test_data_bus(handle)?
+                .into_iter()
+                .map(bus_failure)
+                .collect(),
+            SramTest::AddressBus => bus::test_address_bus(handle)?
+                .into_iter()
+                .map(bus_failure)
+                .collect(),
+            SramTest::MemoryCells if use_firmware_cell_test => {
+                let _ = on_progress.send(Progress { done: 0, total: 0 });
+                firmware::test_memory_cells(handle)?
+                    .into_iter()
+                    .map(|address| TestFailure::MemoryCell { address })
+                    .collect()
+            }
+            SramTest::MemoryCells | SramTest::PatternScan => {
+                let mut last_percent = 0;
+                let report = operations::sram_test(
+                    handle,
+                    Some(&mut |done, bytes| {
+                        let percent = done.saturating_mul(100) / bytes.max(1);
+                        if percent > last_percent {
+                            last_percent = percent;
+                            let _ = on_progress.send(Progress {
+                                done: index * 100 + percent,
+                                total,
+                            });
+                        }
+                    }),
+                )?;
+                report
+                    .patterns
+                    .into_iter()
+                    .filter_map(|pattern| {
+                        pattern
+                            .mismatch
+                            .map(|(address, expected, actual)| TestFailure::Mismatch {
+                                pattern: Some(pattern.name),
+                                mismatch: Mismatch {
+                                    address,
+                                    expected,
+                                    actual,
+                                },
+                            })
+                    })
+                    .collect()
+            }
+        };
+        results.push(TestResult { test, failures });
+        let _ = on_progress.send(Progress {
+            done: (index + 1) * 100,
+            total,
+        });
+    }
+    Ok(results)
+}
+
+fn bus_failure(mismatch: Mismatch) -> TestFailure {
+    TestFailure::Mismatch {
+        pattern: None,
+        mismatch,
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SramError {
+    message: String,
+    requires_reconnect: bool,
+}
+
+impl From<String> for SramError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            requires_reconnect: false,
+        }
+    }
 }
 
 #[tauri::command]
 pub async fn test_sram(
-    confirmed: bool,
+    part: String,
+    tests: Vec<SramTest>,
     on_progress: Channel<Progress>,
     lock: State<'_, HardwareLock>,
-) -> Result<SramReport, String> {
-    if !confirmed {
-        return Err("Confirm that the SRAM test overwrites its contents.".into());
+) -> Result<SramReport, SramError> {
+    let tests: Vec<_> = [
+        SramTest::DataBus,
+        SramTest::AddressBus,
+        SramTest::MemoryCells,
+        SramTest::PatternScan,
+    ]
+    .into_iter()
+    .filter(|test| tests.contains(test))
+    .collect();
+    if tests.is_empty() {
+        return Err("Select at least one SRAM test.".to_owned().into());
     }
     let reservation = lock.reserve().map_err(|reason| reason.to_string())?;
     let invalid = lock.invalid.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _reservation = reservation;
-        let paths = DatabasePaths::resolve(None, None, None).map_err(|e| e.to_string())?;
-        let chip = find_device(&paths, "628512", ProgrammerModel::T48).map_err(|e| e.to_string())?;
-        if !chip.is_volatile_sram() || chip.code_memory_bytes() != 524_288 {
-            return Err("Unexpected SRAM profile in the chip database.".into());
-        }
-        let mut handle = MiniproHandle::open().map_err(|e| e.to_string())?;
+        let profiles = sram_profiles()?;
+        let profile = profiles.iter().find(|profile| profile.part == part)
+            .ok_or_else(|| "Select a supported SRAM part and package.".to_owned())?;
+        let chip = resolve_profile(profile)?;
+        let mut handle = MiniproHandle::open().map_err(|error| SramError {
+            message: error.to_string(),
+            requires_reconnect: error.is_usb_communication_error(),
+        })?;
         if handle.info.model != ProgrammerModel::T48 {
-            return Err(format!("Expected a T48; found {}.", handle.info.model));
+            return Err(format!("Expected a T48; found {}.", handle.info.model).into());
         }
         let firmware = handle.info.firmware_str.clone();
+        let use_firmware_cell_test = profile.cell_test_firmware.as_deref() == Some(firmware.as_str());
         let result = transaction::run(&mut handle, |handle| {
             handle.begin_transaction(Arc::new(chip))?;
-            let mut last_percent = 0;
-            operations::sram_test(handle, Some(&mut |done, total| {
-                let percent = done.saturating_mul(100) / total.max(1);
-                if percent > last_percent {
-                    last_percent = percent;
-                    let _ = on_progress.send(Progress { done, total });
-                }
-            }))
+            run_selected_tests(handle, &tests, use_firmware_cell_test, &on_progress)
         }, |handle| handle.end_transaction());
-        let report = result.map_err(|error| match error {
-            TransactionError::Cleanup(error) => {
+        let report = result.map_err(|error| {
+            let cleanup_failed = matches!(error, TransactionError::Cleanup(_) | TransactionError::CleanupPanicked);
+            if cleanup_failed {
                 invalid.store(true, Ordering::SeqCst);
-                format!("Could not finish the programmer transaction: {error}. Disconnect and reconnect the programmer, then check the connection before retrying.")
             }
-            TransactionError::CleanupPanicked => {
-                invalid.store(true, Ordering::SeqCst);
-                "Programmer transaction cleanup stopped unexpectedly. Disconnect and reconnect the programmer, then check the connection before retrying.".into()
-            }
-            TransactionError::Operation(error) => format!("SRAM test failed: {error}"),
-            TransactionError::OperationPanicked => "The SRAM test stopped unexpectedly; the transaction was ended.".into(),
+            let (message, requires_reconnect) = match error {
+                TransactionError::Cleanup(error) => (
+                    format!("Could not finish the programmer transaction: {error}. Reconnect the programmer before retrying."),
+                    true,
+                ),
+                TransactionError::CleanupPanicked => (
+                    "Programmer transaction cleanup stopped unexpectedly. Reconnect the programmer before retrying.".into(),
+                    true,
+                ),
+                TransactionError::Operation(error) => {
+                    let requires_reconnect = error.is_usb_communication_error();
+                    if requires_reconnect {
+                        // After a timeout the firmware may still queue its reply.
+                        invalid.store(true, Ordering::SeqCst);
+                    }
+                    (error.to_string(), requires_reconnect)
+                }
+                TransactionError::OperationPanicked => (
+                    "The SRAM test stopped unexpectedly. The programmer transaction ended.".into(),
+                    false,
+                ),
+            };
+            SramError { message, requires_reconnect }
         })?;
-        Ok(SramReport {
-            firmware,
-            bytes: report.bytes,
-            patterns: report.patterns.into_iter().map(|pattern| PatternResult {
-                name: pattern.name,
-                mismatch: pattern.mismatch.map(|(address, expected, actual)| Mismatch { address, expected, actual }),
-            }).collect(),
-        })
+        Ok(SramReport { firmware, tests: report })
     }).await.map_err(|error| format!("SRAM worker failed: {error}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_chip_options_resolve_to_bundled_direct_zif_sram_profiles() {
+        for profile in sram_profiles().unwrap() {
+            resolve_profile(&profile).unwrap_or_else(|error| panic!("{}: {error}", profile.part));
+        }
+    }
 }

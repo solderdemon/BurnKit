@@ -1,0 +1,21 @@
+[
+    {
+        "part": "AS6C4008-55PCN",
+        "profile": "628512",
+        "pins": 32,
+        "bytes": 524288,
+        "cellTestFirmware": "00.1.39"
+    },
+    {
+        "part": "AS6C62256-55PCN",
+        "profile": "62256",
+        "pins": 28,
+        "bytes": 32768
+    },
+    {
+        "part": "AS6C6264-55PCN",
+        "profile": "6264",
+        "pins": 28,
+        "bytes": 8192
+    }
+]

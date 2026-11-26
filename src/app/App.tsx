@@ -1,8 +1,14 @@
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { chipNameParts } from "../features/chips/chipNames";
 import SramDialog from "../features/diagnostics/SramDialog";
+import {
+    runSramTest,
+    type SramProfile,
+    type SramTest,
+    SramTestError,
+} from "../features/diagnostics/sramTest";
 import ChipInspector from "../features/chips/ChipInspector";
 import ChipPicker from "../features/chips/ChipPicker";
 import { unavailable } from "../features/chips/demoCatalog";
@@ -17,7 +23,6 @@ import type {
     JobRequest,
     JobResult,
     ProgrammerStatus,
-    SramReport,
 } from "../shared/contracts";
 import BufferWorkspace from "../features/buffers/BufferWorkspace";
 import ConfirmationDialog, {
@@ -53,10 +58,7 @@ function App() {
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [activity, setActivity] = useState<Activity | null>(null);
     const [diagnostics, setDiagnostics] = useState(false);
-    const [confirmed, setConfirmed] = useState(false);
     const [progress, setProgress] = useState<number | null>(null);
-    const [report, setReport] = useState<SramReport | null>(null);
-    const [error, setError] = useState<string | null>(null);
     const [copyMessage, setCopyMessage] = useState("");
     const [buffers, setBuffers] = useState<BufferList>({
         image: null,
@@ -146,54 +148,53 @@ function App() {
             time: new Date().toLocaleTimeString(),
         });
     }
-    async function testSram() {
+    async function testSram(
+        profile: SramProfile,
+        tests: SramTest[],
+        onProgress: (percent: number | null) => void,
+    ) {
+        const started = performance.now();
         setBusy(true);
-        setError(null);
-        setReport(null);
         setProgress(0);
         setDrawerOpen(true);
-        record("SRAM test", "Writing and verifying patterns…", "running");
+        record(
+            "SRAM test",
+            `${profile.part} · Running selected tests…`,
+            "running",
+        );
         try {
-            let result: SramReport;
-            if (demo) {
-                await new Promise((resolve) =>
-                    window.setTimeout(resolve, 1500),
-                );
-                result = {
-                    firmware: "demo",
-                    bytes: 524288,
-                    patterns: ["00", "FF", "AA", "55", "Address"].map(
-                        (name) => ({ name, mismatch: null }),
-                    ),
-                };
-                setProgress(100);
-            } else {
-                const onProgress = new Channel<{
-                    done: number;
-                    total: number;
-                }>();
-                onProgress.onmessage = ({ done, total }) =>
-                    setProgress(total ? Math.floor((done / total) * 100) : 0);
-                result = await invoke<SramReport>("test_sram", {
-                    confirmed,
-                    onProgress,
-                });
-            }
-            setReport(result);
-            const passed = result.patterns.filter(
-                (pattern) => !pattern.mismatch,
+            const result = await runSramTest(
+                profile,
+                tests,
+                (percent) => {
+                    setProgress(percent);
+                    onProgress(percent);
+                },
+                demo ? scenario : undefined,
+            );
+            const passed = result.tests.filter(
+                (test) => !test.failures.length,
             ).length;
+            const seconds = ((performance.now() - started) / 1000).toFixed(1);
             record(
                 "SRAM test complete",
-                `${passed} / ${result.patterns.length} patterns passed`,
-                passed === result.patterns.length ? "success" : "error",
+                `${profile.part} · ${passed} / ${result.tests.length} tests passed · ${seconds} s · T48 firmware ${result.firmware}`,
+                passed === result.tests.length ? "success" : "error",
             );
+            return result;
         } catch (reason) {
-            setError(String(reason));
-            record("SRAM test failed", String(reason), "error");
+            if (reason instanceof SramTestError && reason.requiresReconnect) {
+                resetConnection();
+            }
+            record(
+                "SRAM test interrupted",
+                `${profile.part} · ${reason instanceof Error ? reason.message : String(reason)}`,
+                "error",
+            );
+            throw reason;
         } finally {
             setBusy(false);
-            setConfirmed(false);
+            setProgress(null);
         }
     }
     const blockedReason = busy
@@ -445,6 +446,17 @@ function App() {
                         {operationButton("read")}
                         {operationButton("verify")}
                         {operationButton("program")}
+                        <button
+                            type="button"
+                            disabled={busy}
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                                closeOperationMenu();
+                                setDiagnostics(true);
+                            }}
+                        >
+                            Test Chip…
+                        </button>
                     </div>
                     <details className="menu" ref={operationMenu}>
                         <summary aria-label="More operations">•••</summary>
@@ -452,18 +464,6 @@ function App() {
                             {operationButton("readId")}
                             {operationButton("blankCheck")}
                             {operationButton("erase")}
-                            <hr />
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => {
-                                    if (operationMenu.current)
-                                        operationMenu.current.open = false;
-                                    setDiagnostics(true);
-                                }}
-                            >
-                                Diagnostics · SRAM test
-                            </button>
                         </div>
                     </details>
                 </div>
@@ -704,12 +704,13 @@ function App() {
             {diagnostics && (
                 <SramDialog
                     busy={busy}
-                    confirmed={confirmed}
-                    progress={progress}
-                    error={error}
-                    report={report}
+                    firmware={demo ? "demo" : programmer?.firmware}
+                    connectionMessage={
+                        demo || programmer?.supported
+                            ? null
+                            : "Connect a T48 to run this test."
+                    }
                     onClose={() => setDiagnostics(false)}
-                    onConfirmedChange={setConfirmed}
                     onTest={testSram}
                 />
             )}

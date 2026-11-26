@@ -768,31 +768,62 @@ pub fn verify_chip_bytes(
 }
 
 /// One fill pattern exercised by [`sram_test`].
+#[derive(Clone, Copy)]
 enum SramPattern {
     Fill(u8),
-    AddressAsData,
+    AddressByte(u8),
 }
 
 impl SramPattern {
-    const ALL: &[Self] = &[
+    const FILLS: &[Self] = &[
         Self::Fill(0x00),
         Self::Fill(0xFF),
         Self::Fill(0x55),
         Self::Fill(0xAA),
-        Self::AddressAsData,
     ];
 
     fn name(&self) -> String {
         match self {
             Self::Fill(v) => format!("0x{v:02x}"),
-            Self::AddressAsData => "address-as-data".to_string(),
+            Self::AddressByte(index) => format!("Address byte {}", index + 1),
         }
     }
 
     fn buffer(&self, size: usize) -> Vec<u8> {
         match self {
             Self::Fill(v) => vec![*v; size],
-            Self::AddressAsData => (0..size).map(|i| (i & 0xff) as u8).collect(),
+            Self::AddressByte(index) => (0..size).map(|i| (i >> (index * 8)) as u8).collect(),
+        }
+    }
+
+    fn for_size(size: usize) -> Vec<Self> {
+        let address_bits = usize::BITS - size.saturating_sub(1).leading_zeros();
+        let mut patterns = Self::FILLS.to_vec();
+        patterns.extend((0..address_bits.div_ceil(8) as u8).map(Self::AddressByte));
+        patterns
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn sram_address_patterns_distinguish_every_address_line() {
+    for (size, address_lines) in [(8_192, 13), (32_768, 15), (524_288, 19)] {
+        let addresses: Vec<_> = SramPattern::for_size(size)
+            .iter()
+            .filter(|pattern| matches!(pattern, SramPattern::AddressByte(_)))
+            .map(|pattern| pattern.buffer(size))
+            .collect();
+        for bit in 0..address_lines {
+            assert!(addresses.iter().any(|pass| pass[0] != pass[1 << bit]));
+        }
+        for address in 0..size {
+            let signature = addresses
+                .iter()
+                .enumerate()
+                .fold(0, |value, (index, pass)| {
+                    value | (usize::from(pass[address]) << (index * 8))
+                });
+            assert_eq!(signature, address);
         }
     }
 }
@@ -820,9 +851,9 @@ pub struct SramTestReport {
 /// devices — writes each pattern to the whole code memory and verifies it
 /// back **within the caller's transaction**, so the chip stays powered
 /// between write and verify and volatile contents are actually exercised.
-/// Unlike a file-based write+verify, the march-style pattern set
-/// (all-`0x00`, all-`0xFF`, `0x55`/`0xAA` checkerboards, address-as-data)
-/// also catches stuck cells, shorted data lines and address-decode faults.
+/// The fills exercise both states of each data bit. Separate address-byte
+/// passes give every address a unique signature, including the upper
+/// address lines on chips larger than 256 bytes.
 ///
 /// Refuses non-volatile devices — the test overwrites the whole chip, so
 /// it must not run on parts whose contents the user may want to keep.
@@ -838,9 +869,10 @@ pub fn sram_test(
         return Err(MiniproError::UnsupportedOperation);
     }
     let size = handle.protocol.effective_code_size(&device) as usize;
-    let total_steps = 2 * size * SramPattern::ALL.len();
-    let mut patterns = Vec::with_capacity(SramPattern::ALL.len());
-    for (i, pat) in SramPattern::ALL.iter().enumerate() {
+    let tests = SramPattern::for_size(size);
+    let total_steps = 2 * size * tests.len();
+    let mut patterns = Vec::with_capacity(tests.len());
+    for (i, pat) in tests.iter().enumerate() {
         let buf = pat.buffer(size);
         let base = 2 * i * size;
         {

@@ -12,19 +12,37 @@ import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import { ChipResultLabel } from "./chipNames";
 import { demoChip, demoEntries } from "./demoCatalog";
 
-export default function ChipPicker({
-    chip,
-    open,
-    demo,
-    onClose,
-    onSelect,
-}: {
-    chip: ChipDetail | null;
+type ChipPickerProps = {
     open: boolean;
-    demo: boolean;
     onClose: () => void;
-    onSelect: (chip: ChipDetail) => void;
-}) {
+} & (
+    | {
+          chip: ChipDetail | null;
+          demo: boolean;
+          onSelect: (chip: ChipDetail) => void;
+      }
+    | {
+          entries: CatalogEntry[];
+          selectedName?: string;
+          onSelectEntry: (entry: CatalogEntry) => void;
+      }
+);
+
+function matchesSearch({ name, manufacturer }: CatalogEntry, query: string) {
+    return query
+        .split(/\s+/)
+        .every(
+            (term) =>
+                name.toLowerCase().includes(term) ||
+                manufacturer.toLowerCase().includes(term),
+        );
+}
+
+export default function ChipPicker(props: ChipPickerProps) {
+    const localEntries = "entries" in props ? props.entries : null;
+    const selectedName =
+        "entries" in props ? props.selectedName : props.chip?.name;
+    const demo = "demo" in props && props.demo;
     const [query, setQuery] = useState("");
     const searchTerm = query.trim().toLowerCase();
     const [catalogAttempt, setCatalogAttempt] = useState(0);
@@ -35,30 +53,27 @@ export default function ChipPicker({
         error?: string;
     } | null>(null);
     const catalogPending =
-        catalog?.query !== searchTerm || catalog?.attempt !== catalogAttempt;
-    const entries = catalog?.entries ?? [];
+        !localEntries &&
+        (catalog?.query !== searchTerm || catalog?.attempt !== catalogAttempt);
+    const entries =
+        localEntries?.filter((entry) => matchesSearch(entry, searchTerm)) ??
+        catalog?.entries ??
+        [];
     const resultsRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
     const [selectionError, setSelectionError] = useState("");
     const selection = useRef(0);
     const [loadingChip, setLoadingChip] = useState(false);
     useEffect(() => {
+        if (localEntries) return;
         let active = true;
         const request = { query: searchTerm, attempt: catalogAttempt };
         const timer = window.setTimeout(
             async () => {
                 try {
                     const entries = demo
-                        ? demoEntries.filter(({ name, manufacturer }) =>
-                              searchTerm
-                                  .split(/\s+/)
-                                  .every(
-                                      (term) =>
-                                          name.toLowerCase().includes(term) ||
-                                          manufacturer
-                                              .toLowerCase()
-                                              .includes(term),
-                                  ),
+                        ? demoEntries.filter((entry) =>
+                              matchesSearch(entry, searchTerm),
                           )
                         : await invoke<CatalogEntry[]>("search_catalog", {
                               query: searchTerm,
@@ -82,13 +97,13 @@ export default function ChipPicker({
             active = false;
             window.clearTimeout(timer);
         };
-    }, [searchTerm, catalogAttempt, demo]);
+    }, [searchTerm, catalogAttempt, demo, localEntries]);
 
     function closePicker() {
         selection.current += 1;
         setLoadingChip(false);
         setSelectionError("");
-        onClose();
+        props.onClose();
     }
 
     function changeChipQuery(value: string) {
@@ -98,6 +113,10 @@ export default function ChipPicker({
     }
 
     async function selectChip(entry: CatalogEntry) {
+        if ("entries" in props) {
+            props.onSelectEntry(entry);
+            return;
+        }
         const request = ++selection.current;
         setSelectionError("");
         setLoadingChip(true);
@@ -106,7 +125,7 @@ export default function ChipPicker({
                 ? demoChip(entry)
                 : await invoke<ChipDetail>("chip_detail", { name: entry.name });
             if (request !== selection.current) return;
-            onSelect(detail);
+            props.onSelect(detail);
             closePicker();
         } catch (reason) {
             if (request !== selection.current) return;
@@ -117,20 +136,26 @@ export default function ChipPicker({
             if (resultsRef.current) resultsRef.current.scrollTop = 0;
         }
     }
-    if (!open) return null;
+    if (!props.open) return null;
 
     return (
         <WorkspaceDialog
             titleId="picker-title"
             onClose={closePicker}
-            className="dialog chip-picker"
+            className={
+                localEntries
+                    ? "dialog chip-picker chip-picker-compact"
+                    : "dialog chip-picker"
+            }
         >
             <div className="chip-picker-header">
                 <div className="chip-picker-heading">
                     <span className="chip-picker-symbol">
                         <Cpu size={22} aria-hidden="true" />
                     </span>
-                    <h2 id="picker-title">Select a chip</h2>
+                    <h2 id="picker-title">
+                        {localEntries ? "Select SRAM" : "Select a chip"}
+                    </h2>
                     <button
                         type="button"
                         className="chip-picker-icon-button"
@@ -235,7 +260,7 @@ export default function ChipPicker({
                         type="button"
                         className="chip-result"
                         key={entry.name}
-                        aria-current={entry.name === chip?.name || undefined}
+                        aria-current={entry.name === selectedName || undefined}
                         aria-disabled={catalogPending || loadingChip}
                         tabIndex={catalogPending ? -1 : undefined}
                         onClick={() => {
@@ -261,7 +286,7 @@ export default function ChipPicker({
                         }}
                     >
                         <ChipResultLabel entry={entry} />
-                        {entry.name === chip?.name ? (
+                        {entry.name === selectedName ? (
                             <Check size={16} weight="bold" aria-hidden="true" />
                         ) : (
                             <CaretRight size={15} aria-hidden="true" />

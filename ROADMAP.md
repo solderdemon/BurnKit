@@ -78,7 +78,9 @@ Add MCU Flash and EEPROM regions before editable config, fuses, user IDs, or loc
 
     Add and validate logic IC tests, SRAM tests, programmer self-test, image comparison, stable reads, MCU configuration, and batch workflows as separate changes.
 
-    - [ ] Add `Diagnostics → SRAM Test` using `minipro_core::operations::sram_test`. Validate the AS6C4008-55PCN (DIP-32, 512 KiB) on a physical T48 with the `Standard SRAM → 628512` profile. Keep the chip powered in one transaction for all five write and verify passes. Show progress, the first mismatch per failing pattern, and a distinct result for programmer or USB errors. Tell the user before starting that the test overwrites SRAM. Mark this part supported after recording a 5/5 run on a known-good chip. [Alliance Memory part details](https://www.alliancememory.com/as6c4008/) · [MiniPro Rust hardware validation plan](https://gitlab.com/arcturus8081/minipro-rs/-/blob/main/ROADMAP.md)
+    - [x] Add **Test Chip…** with the reusable picker, a compact T48 placement hint, selectable quick bus tests and full memory scan, and per-test results.
+    - [x] Validate both quick tests and the seven-pattern AS6C4008-55PCN full scan on a physical T48. [Hardware validation record](docs/t48-integration.md#sram-diagnostics-implementation)
+    - [ ] Validate the quick tests and six-pattern full scans on physical AS6C62256-55PCN and AS6C6264-55PCN parts.
 
 - [ ] **8. Linux, Windows, and more programmers** (depends on task 6)
 

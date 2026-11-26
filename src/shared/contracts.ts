@@ -99,15 +99,6 @@ export interface ChipDetail extends CatalogEntry {
     };
 }
 
-export interface SramReport {
-    firmware: string;
-    bytes: number;
-    patterns: Array<{
-        name: string;
-        mismatch: { address: number; expected: number; actual: number } | null;
-    }>;
-}
-
 export interface BufferReference {
     id: string;
     revision: number;
