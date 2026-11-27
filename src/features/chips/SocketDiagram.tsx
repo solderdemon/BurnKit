@@ -1,11 +1,14 @@
 import type { ZifPlacement } from "../../shared/contracts";
+import "./chips.css";
 
 export default function SocketDiagram({
     placement,
     badPins,
+    compact = false,
 }: {
     placement: ZifPlacement;
     badPins: number[];
+    compact?: boolean;
 }) {
     const half = placement.socketPins / 2;
     const firstSocketPin = placement.chipPinToSocket[0];
@@ -25,7 +28,7 @@ export default function SocketDiagram({
     );
 
     return (
-        <figure className="zif-figure">
+        <figure className={compact ? "zif-figure zif-compact" : "zif-figure"}>
             <div className="zif-drawing" aria-hidden="true">
                 <span className="zif-end">USB end</span>
                 <div className="zif-socket">

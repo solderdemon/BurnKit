@@ -28,7 +28,7 @@ export default function ConfirmationDialog({
                     onClick={onClose}
                     aria-label="Cancel operation"
                 >
-                    <X size={22} aria-hidden="true" />
+                    <X size={16} aria-hidden="true" />
                 </button>
             </div>
             <p>
@@ -50,17 +50,22 @@ export default function ConfirmationDialog({
                 I confirm the chip and its placement and understand that its
                 current contents will be erased.
             </label>
-            <button
-                type="button"
-                className="primary"
-                disabled={!destructiveConfirmed || blocked}
-                onClick={() => {
-                    onClose();
-                    onRun("erase", null, destructiveConfirmed);
-                }}
-            >
-                Erase chip
-            </button>
+            <div className="dialog-actions">
+                <button type="button" className="secondary" onClick={onClose}>
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    className="primary danger"
+                    disabled={!destructiveConfirmed || blocked}
+                    onClick={() => {
+                        onClose();
+                        onRun("erase", null, destructiveConfirmed);
+                    }}
+                >
+                    Erase chip
+                </button>
+            </div>
         </WorkspaceDialog>
     );
 }

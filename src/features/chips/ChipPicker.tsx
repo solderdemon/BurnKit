@@ -11,22 +11,20 @@ import type { CatalogEntry, ChipDetail } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import { ChipResultLabel } from "./chipNames";
 import { demoChip, demoEntries } from "./demoCatalog";
+import "./chips.css";
+
+// Entries the app handles itself, listed ahead of the programmer catalog.
+export type PinnedEntry = CatalogEntry & { badge: string };
 
 type ChipPickerProps = {
     open: boolean;
+    demo: boolean;
+    selectedName?: string;
+    pinned: PinnedEntry[];
     onClose: () => void;
-} & (
-    | {
-          chip: ChipDetail | null;
-          demo: boolean;
-          onSelect: (chip: ChipDetail) => void;
-      }
-    | {
-          entries: CatalogEntry[];
-          selectedName?: string;
-          onSelectEntry: (entry: CatalogEntry) => void;
-      }
-);
+    onSelect: (chip: ChipDetail) => void;
+    onSelectPinned: (entry: PinnedEntry) => void;
+};
 
 function matchesSearch({ name, manufacturer }: CatalogEntry, query: string) {
     return query
@@ -39,10 +37,7 @@ function matchesSearch({ name, manufacturer }: CatalogEntry, query: string) {
 }
 
 export default function ChipPicker(props: ChipPickerProps) {
-    const localEntries = "entries" in props ? props.entries : null;
-    const selectedName =
-        "entries" in props ? props.selectedName : props.chip?.name;
-    const demo = "demo" in props && props.demo;
+    const { demo, selectedName } = props;
     const [query, setQuery] = useState("");
     const searchTerm = query.trim().toLowerCase();
     const [catalogAttempt, setCatalogAttempt] = useState(0);
@@ -53,19 +48,17 @@ export default function ChipPicker(props: ChipPickerProps) {
         error?: string;
     } | null>(null);
     const catalogPending =
-        !localEntries &&
-        (catalog?.query !== searchTerm || catalog?.attempt !== catalogAttempt);
-    const entries =
-        localEntries?.filter((entry) => matchesSearch(entry, searchTerm)) ??
-        catalog?.entries ??
-        [];
+        catalog?.query !== searchTerm || catalog?.attempt !== catalogAttempt;
+    const entries: (CatalogEntry | PinnedEntry)[] = [
+        ...props.pinned.filter((entry) => matchesSearch(entry, searchTerm)),
+        ...(catalog?.entries ?? []),
+    ];
     const resultsRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
     const [selectionError, setSelectionError] = useState("");
     const selection = useRef(0);
     const [loadingChip, setLoadingChip] = useState(false);
     useEffect(() => {
-        if (localEntries) return;
         let active = true;
         const request = { query: searchTerm, attempt: catalogAttempt };
         const timer = window.setTimeout(
@@ -97,7 +90,7 @@ export default function ChipPicker(props: ChipPickerProps) {
             active = false;
             window.clearTimeout(timer);
         };
-    }, [searchTerm, catalogAttempt, demo, localEntries]);
+    }, [searchTerm, catalogAttempt, demo]);
 
     function closePicker() {
         selection.current += 1;
@@ -112,9 +105,10 @@ export default function ChipPicker(props: ChipPickerProps) {
         if (resultsRef.current) resultsRef.current.scrollTop = 0;
     }
 
-    async function selectChip(entry: CatalogEntry) {
-        if ("entries" in props) {
-            props.onSelectEntry(entry);
+    async function selectChip(entry: CatalogEntry | PinnedEntry) {
+        if ("badge" in entry) {
+            props.onSelectPinned(entry);
+            closePicker();
             return;
         }
         const request = ++selection.current;
@@ -142,31 +136,25 @@ export default function ChipPicker(props: ChipPickerProps) {
         <WorkspaceDialog
             titleId="picker-title"
             onClose={closePicker}
-            className={
-                localEntries
-                    ? "dialog chip-picker chip-picker-compact"
-                    : "dialog chip-picker"
-            }
+            className="dialog chip-picker"
         >
             <div className="chip-picker-header">
                 <div className="chip-picker-heading">
                     <span className="chip-picker-symbol">
-                        <Cpu size={22} aria-hidden="true" />
+                        <Cpu size={18} aria-hidden="true" />
                     </span>
-                    <h2 id="picker-title">
-                        {localEntries ? "Select SRAM" : "Select a chip"}
-                    </h2>
+                    <h2 id="picker-title">Select a chip</h2>
                     <button
                         type="button"
-                        className="chip-picker-icon-button"
+                        className="icon-button"
                         onClick={closePicker}
                         aria-label="Close chip picker"
                     >
-                        <X size={18} aria-hidden="true" />
+                        <X size={16} aria-hidden="true" />
                     </button>
                 </div>
                 <div className="chip-search-field">
-                    <MagnifyingGlass size={19} aria-hidden="true" />
+                    <MagnifyingGlass size={16} aria-hidden="true" />
                     <input
                         ref={searchRef}
                         id="chip-search"
@@ -179,11 +167,11 @@ export default function ChipPicker(props: ChipPickerProps) {
                             changeChipQuery(event.target.value)
                         }
                         onKeyDown={(event) => {
-                            if (
-                                event.key === "ArrowDown" &&
-                                !catalogPending &&
-                                !loadingChip
-                            ) {
+                            if (catalogPending || loadingChip) return;
+                            if (event.key === "Enter" && entries[0]) {
+                                event.preventDefault();
+                                void selectChip(entries[0]);
+                            } else if (event.key === "ArrowDown") {
                                 const first =
                                     resultsRef.current?.querySelector<HTMLButtonElement>(
                                         ".chip-result",
@@ -197,7 +185,7 @@ export default function ChipPicker(props: ChipPickerProps) {
                     {query && !loadingChip && (
                         <button
                             type="button"
-                            className="chip-picker-icon-button"
+                            className="icon-button"
                             aria-label="Clear search"
                             onClick={() => {
                                 changeChipQuery("");
@@ -255,11 +243,18 @@ export default function ChipPicker(props: ChipPickerProps) {
                         </div>
                     </div>
                 )}
-                {entries.map((entry) => (
+                {entries.map((entry, index) => (
                     <button
                         type="button"
                         className="chip-result"
-                        key={entry.name}
+                        key={
+                            "badge" in entry
+                                ? `pinned:${entry.name}`
+                                : entry.name
+                        }
+                        data-default={
+                            (index === 0 && searchTerm !== "") || undefined
+                        }
                         aria-current={entry.name === selectedName || undefined}
                         aria-disabled={catalogPending || loadingChip}
                         tabIndex={catalogPending ? -1 : undefined}
@@ -286,6 +281,11 @@ export default function ChipPicker(props: ChipPickerProps) {
                         }}
                     >
                         <ChipResultLabel entry={entry} />
+                        {"badge" in entry && (
+                            <span className="chip-result-badge">
+                                {entry.badge}
+                            </span>
+                        )}
                         {entry.name === selectedName ? (
                             <Check size={16} weight="bold" aria-hidden="true" />
                         ) : (
@@ -303,8 +303,16 @@ export default function ChipPicker(props: ChipPickerProps) {
                           : !catalog?.error &&
                             `${entries.length} ${entries.length === 1 ? "match" : "matches"}${entries.length === 100 ? " shown" : ""}`}
                 </span>
-                <span>
-                    <kbd>Esc</kbd> to close
+                <span className="chip-picker-keys">
+                    <span>
+                        <kbd>↑↓</kbd>Navigate
+                    </span>
+                    <span>
+                        <kbd>↵</kbd>Select
+                    </span>
+                    <span>
+                        <kbd>Esc</kbd>Close
+                    </span>
                 </span>
             </footer>
         </WorkspaceDialog>

@@ -15,6 +15,14 @@ function hex(value: number, width = 2) {
     return value.toString(16).toUpperCase().padStart(width, "0");
 }
 
+// Two columns of eight bytes, like a conventional hex dump.
+function hexRow(bytes: ArrayLike<number>) {
+    const cells = Array.from(bytes, (byte) => hex(byte));
+    return `${cells.slice(0, 8).join(" ")}  ${cells.slice(8).join(" ")}`;
+}
+
+const columnHeader = hexRow(Array.from({ length: bytesPerRow }, (_, i) => i));
+
 function HexPage({
     buffer,
     demo,
@@ -109,12 +117,12 @@ function HexPage({
                     setScrollTop(event.currentTarget.scrollTop)
                 }
             >
-                <table className="hex-table">
+                <table className="hex-table selectable">
                     <thead>
                         <tr>
                             <th scope="col">Address</th>
                             <th scope="col" aria-label="Bytes">
-                                00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F
+                                {columnHeader}
                             </th>
                             <th scope="col">ASCII</th>
                         </tr>
@@ -154,13 +162,7 @@ function HexPage({
                                         style={{ height: rowHeight }}
                                     >
                                         <th scope="row">{hex(address, 8)}</th>
-                                        <td>
-                                            {bytes
-                                                ? Array.from(bytes, (byte) =>
-                                                      hex(byte),
-                                                  ).join(" ")
-                                                : "…"}
-                                        </td>
+                                        <td>{bytes ? hexRow(bytes) : "…"}</td>
                                         <td>
                                             {bytes &&
                                                 Array.from(bytes, (byte) =>

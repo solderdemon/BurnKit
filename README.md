@@ -6,7 +6,7 @@ BurnKit uses [minipro-core](https://github.com/Arcturus808/minipro-rs) for progr
 
 ## Testing SRAM
 
-Choose **Test Chip…** in the toolbar and use the chip picker to select the exact DIP part. BurnKit shows the T48 socket position, the selected tests, and each result. The picker includes AS6C4008-55PCN (512 KiB), AS6C62256-55PCN (32 KiB), and AS6C6264-55PCN (8 KiB).
+Open the chip picker and select the exact DIP part marked **SRAM test**. BurnKit replaces the buffer view with the test workspace and shows the T48 socket position, the selected tests, and each result. The picker includes AS6C4008-55PCN (512 KiB), AS6C62256-55PCN (32 KiB), and AS6C6264-55PCN (8 KiB).
 
 **Data bus** and **Address bus** are selected by default and use a small number of SRAM writes and reads. For the AS6C4008-55PCN on T48 firmware 00.1.39, **Memory cells** runs the programmer's Unit test. **Pattern scan** runs the seven host-side data and address patterns. With the other profiles or firmware versions, **Memory cells** uses the host-side patterns. Running any of these tests changes SRAM contents. These profiles have no automatic pin-contact check. Both quick tests and all seven host-side patterns passed on a physical T48 with an AS6C4008-55PCN. Physical validation of the two smaller parts is pending.
 

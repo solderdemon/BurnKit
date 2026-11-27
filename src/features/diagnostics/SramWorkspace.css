@@ -1,0 +1,98 @@
+.sram {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 40px;
+    overflow: auto;
+    padding: 32px 24px;
+    background: var(--surface);
+}
+.sram-panel {
+    flex: 1;
+    min-width: 0;
+    max-width: 440px;
+}
+.sram-heading h2 {
+    margin: 0;
+    font: 600 18px var(--mono);
+    overflow-wrap: anywhere;
+}
+.sram-heading p {
+    margin: 4px 0 20px;
+    color: var(--muted-text);
+}
+.sram-socket {
+    flex: none;
+    width: 170px;
+}
+.sram-test small,
+.sram-footer span,
+.sram-progress,
+.sram-mismatch {
+    color: var(--muted-text);
+    font-size: 12px;
+}
+.sram-tests {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.sram-tests legend {
+    margin-bottom: 4px;
+    padding: 0;
+    color: var(--muted-text);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.sram-test {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+}
+.sram-test-row {
+    border-bottom: 1px solid var(--line);
+}
+.sram-test input {
+    margin: 0;
+}
+.sram-footer,
+.sram-progress {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+.sram-footer {
+    margin-top: 16px;
+}
+.sram-progress {
+    margin-top: 12px;
+}
+.sram-progress progress {
+    flex: 1;
+}
+.sram-error {
+    margin: 12px 0 0;
+}
+.sram-mismatch {
+    margin: 0 0 8px 22px;
+    font-family: var(--mono);
+}
+.sram-error,
+.sram-test [data-result="Failed"] {
+    color: var(--danger-text);
+}
+.sram-test [data-result="Passed"] {
+    color: var(--success-text);
+}
+@media (max-width: 720px) {
+    .sram-socket {
+        display: none;
+    }
+}

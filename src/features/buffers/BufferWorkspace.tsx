@@ -1,3 +1,10 @@
+import {
+    FileDashed,
+    FloppyDisk,
+    FolderOpen,
+    Info,
+    Warning,
+} from "@phosphor-icons/react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -14,6 +21,7 @@ import type {
     ChipDetail,
 } from "../../shared/contracts";
 import HexView from "./HexView";
+import "./buffers.css";
 
 const demoImage: BufferMetadata = {
     id: "image",
@@ -155,8 +163,10 @@ export default function BufferWorkspace({
                         className="secondary"
                         ref={openButton}
                         disabled={blocked}
+                        title="Open a BIN or JEDEC file (⌘O)"
                         onClick={openImage}
                     >
+                        <FolderOpen size={15} aria-hidden="true" />
                         Open Image…
                     </button>
                     <button
@@ -174,10 +184,13 @@ export default function BufferWorkspace({
                                 ? "Save is available in the desktop app."
                                 : !buffer
                                   ? "Open an image first."
-                                  : undefined
+                                  : buffer.region === "fuses"
+                                    ? "Fuse maps cannot be saved as BIN files."
+                                    : "Save the buffer as a BIN file (⌘S)"
                         }
                         onClick={saveBuffer}
                     >
+                        <FloppyDisk size={15} aria-hidden="true" />
                         Save As…
                     </button>
                 </div>
@@ -189,12 +202,17 @@ export default function BufferWorkspace({
                     }
                     role={status.error ? "alert" : "status"}
                 >
+                    {status.error ? (
+                        <Warning size={14} aria-hidden="true" />
+                    ) : (
+                        <Info size={14} aria-hidden="true" />
+                    )}
                     {status.message}
                 </p>
             )}
             {buffer ? (
                 <>
-                    <div className="buffer-meta">
+                    <div className="buffer-meta selectable">
                         <strong title={buffer.source}>{buffer.source}</strong>
                         <span>
                             {buffer.size.toLocaleString()}{" "}
@@ -211,11 +229,13 @@ export default function BufferWorkspace({
                     </div>
                     {compatibility && (
                         <p className="buffer-warning" role="status">
+                            <Warning size={14} aria-hidden="true" />
                             {compatibility}
                         </p>
                     )}
                     {!compatibility && padding && (
                         <p className="buffer-message" role="status">
+                            <Info size={14} aria-hidden="true" />
                             {padding}
                         </p>
                     )}
@@ -227,11 +247,30 @@ export default function BufferWorkspace({
                 </>
             ) : (
                 <div className="empty-state">
-                    <p>
-                        {ready
-                            ? "Open a BIN or JEDEC file to view its contents."
-                            : "Loading buffers…"}
-                    </p>
+                    {ready ? (
+                        <>
+                            <FileDashed
+                                size={40}
+                                weight="thin"
+                                aria-hidden="true"
+                            />
+                            <strong>No image loaded</strong>
+                            <p>
+                                Open a BIN or JEDEC file, or read a chip to view
+                                its contents.
+                            </p>
+                            <button
+                                type="button"
+                                className="secondary"
+                                disabled={blocked}
+                                onClick={openImage}
+                            >
+                                Open Image…
+                            </button>
+                        </>
+                    ) : (
+                        <p>Loading buffers…</p>
+                    )}
                 </div>
             )}
         </section>

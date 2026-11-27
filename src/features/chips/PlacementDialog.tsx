@@ -2,6 +2,7 @@ import { X } from "@phosphor-icons/react";
 import type { ChipDetail, ZifPlacement } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import SocketDiagram from "./SocketDiagram";
+import "./chips.css";
 
 export default function PlacementDialog({
     chip,
@@ -22,10 +23,10 @@ export default function PlacementDialog({
                     onClick={() => onClose()}
                     aria-label="Close socket placement"
                 >
-                    <X size={22} aria-hidden="true" />
+                    <X size={16} aria-hidden="true" />
                 </button>
             </div>
-            <p>
+            <p className="muted">
                 {chip.name} · DIP-{chip.pinCount}
             </p>
             {placementIssue && (

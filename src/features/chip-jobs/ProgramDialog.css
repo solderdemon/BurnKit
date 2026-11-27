@@ -1,9 +1,6 @@
 .dialog.program-dialog {
     width: min(510px, calc(100% - 36px));
     padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    background: var(--surface);
 }
 .program-body {
     display: grid;
@@ -33,13 +30,21 @@
     gap: 3px;
     margin-top: 16px;
 }
+.program-status strong {
+    font-size: 14px;
+}
 .program-status[data-result="error"] {
-    color: var(--warning-text);
+    color: var(--danger-text);
+}
+.program-status[data-result="success"] strong {
+    color: var(--success-text);
+}
+.program-main .notice {
+    margin-top: 10px;
 }
 .program-progress {
     width: 100%;
-    margin-top: 8px;
-    accent-color: #355fc0;
+    margin-top: 10px;
 }
 .program-details {
     margin-top: 9px;
@@ -60,22 +65,10 @@
     overflow-wrap: anywhere;
     background: var(--panel);
 }
-.program-side .zif-figure {
-    grid-template-columns: 1fr;
-    gap: 4px;
-    margin: 0;
-    text-align: center;
-}
 .program-side .zif-drawing {
     padding: 0;
     border: 0;
     background: transparent;
-}
-.program-side .zif-socket {
-    grid-auto-rows: 5px;
-}
-.program-side .zif-figure figcaption p {
-    display: none;
 }
 .program-counter {
     display: flex;
@@ -108,13 +101,9 @@
     gap: 6px;
     margin-left: auto;
 }
-.program-actions .primary,
-.program-actions .secondary {
-    margin: 0;
-    padding: 6px 9px;
-}
 .program-actions kbd {
-    margin-left: 6px;
-    font: 10px var(--mono);
-    opacity: 0.8;
+    border-color: #ffffff59;
+    background: transparent;
+    color: inherit;
+    font-size: 10px;
 }

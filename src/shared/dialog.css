@@ -1,0 +1,55 @@
+.dialog::backdrop {
+    background: var(--backdrop);
+}
+.dialog {
+    width: min(540px, calc(100% - 48px));
+    max-height: 85vh;
+    overflow: auto;
+    padding: 20px;
+    border: 0;
+    border-radius: 12px;
+    color: inherit;
+    background: var(--surface);
+    box-shadow: var(--shadow-dialog);
+}
+.dialog[open] {
+    animation: dialog-in 0.14s ease-out;
+}
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        scale: 0.97;
+    }
+}
+.dialog h2 {
+    margin: 0;
+    font-size: 15px;
+}
+.dialog-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+}
+.confirmation {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin-top: 14px;
+    line-height: 1.5;
+}
+.confirmation input {
+    margin: 3px 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .dialog[open] {
+        animation: none;
+    }
+}

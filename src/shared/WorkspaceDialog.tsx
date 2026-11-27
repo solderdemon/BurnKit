@@ -16,9 +16,11 @@ export default function WorkspaceDialog({
         const dialog = ref.current;
         const previousFocus = document.activeElement;
         dialog?.showModal();
-        dialog
-            ?.querySelector<HTMLInputElement>('input[type="search"]')
-            ?.focus();
+        const search = dialog?.querySelector<HTMLInputElement>(
+            'input[type="search"]',
+        );
+        search?.focus();
+        search?.select();
         return () => {
             dialog?.close();
             if (previousFocus instanceof HTMLElement) previousFocus.focus();
@@ -35,6 +37,17 @@ export default function WorkspaceDialog({
                     event.preventDefault();
                     onClose();
                 }
+            }}
+            onMouseDown={(event) => {
+                // A press on the backdrop targets the dialog element itself.
+                if (event.target !== event.currentTarget) return;
+                const box = event.currentTarget.getBoundingClientRect();
+                const inside =
+                    event.clientX >= box.left &&
+                    event.clientX <= box.right &&
+                    event.clientY >= box.top &&
+                    event.clientY <= box.bottom;
+                if (!inside) onClose();
             }}
             onCancel={(event) => {
                 event.preventDefault();

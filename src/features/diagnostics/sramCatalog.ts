@@ -1,0 +1,26 @@
+import type { ZifPlacement } from "../../shared/contracts";
+import profiles from "./sramProfiles.json";
+import type { SramProfile } from "./sramTest";
+
+export const sramEntries = profiles.map((profile) => ({
+    name: `${profile.part}@DIP-${profile.pins}`,
+    manufacturer: "Alliance Memory",
+    badge: "SRAM test",
+    profile,
+}));
+
+export type SramEntry = (typeof sramEntries)[number];
+
+const socketPins = 40;
+
+// DIP SRAM sits directly in the socket with pin 1 at the USB end.
+export function sramPlacement(profile: SramProfile): ZifPlacement {
+    return {
+        socketPins,
+        chipPinToSocket: Array.from({ length: profile.pins }, (_, index) =>
+            index < profile.pins / 2
+                ? index + 1
+                : index + 1 + socketPins - profile.pins,
+        ),
+    };
+}

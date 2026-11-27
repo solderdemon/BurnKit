@@ -157,7 +157,9 @@ export default function ProgramDialog({
                     {!running && log.length > 0 && (
                         <details className="program-details">
                             <summary>Log</summary>
-                            <pre className="program-log">{log.join("\n")}</pre>
+                            <pre className="program-log selectable">
+                                {log.join("\n")}
+                            </pre>
                             <button
                                 type="button"
                                 className="text-button"
@@ -181,6 +183,7 @@ export default function ProgramDialog({
                         <SocketDiagram
                             placement={chip.placement}
                             badPins={badPins}
+                            compact
                         />
                     )}
                     <div className="program-counter">

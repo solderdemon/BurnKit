@@ -1,7 +1,7 @@
-import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
-import burnKitLogo from "../../src-tauri/icons/128x128.png";
+import ActivityPanel from "../features/activity/ActivityPanel";
+import StatusBar, { type Activity } from "../features/activity/StatusBar";
 import BufferWorkspace from "../features/buffers/BufferWorkspace";
 import ConfirmationDialog from "../features/chip-jobs/ConfirmationDialog";
 import {
@@ -15,10 +15,13 @@ import {
 import ProgramDialog from "../features/chip-jobs/ProgramDialog";
 import ChipInspector from "../features/chips/ChipInspector";
 import ChipPicker from "../features/chips/ChipPicker";
-import { chipNameParts } from "../features/chips/chipNames";
 import { unavailable } from "../features/chips/demoCatalog";
 import PlacementDialog from "../features/chips/PlacementDialog";
-import SramDialog from "../features/diagnostics/SramDialog";
+import {
+    type SramEntry,
+    sramEntries,
+} from "../features/diagnostics/sramCatalog";
+import SramWorkspace from "../features/diagnostics/SramWorkspace";
 import {
     runSramTest,
     type SramProfile,
@@ -36,16 +39,12 @@ import type {
     ProgrammerStatus,
 } from "../shared/contracts";
 import { hex } from "../shared/format";
+import DemoControls, { type DemoState } from "./DemoControls";
+import Toolbar from "./Toolbar";
 import "./App.css";
 
 const demo = new URLSearchParams(window.location.search).get("demo") === "1";
-
-type Activity = {
-    title: string;
-    detail: string;
-    state: "running" | "success" | "error";
-    time: string;
-};
+const activityLimit = 200;
 
 function App() {
     const [programmer, setProgrammer] = useState<ProgrammerStatus | null>(null);
@@ -53,12 +52,13 @@ function App() {
     const [busy, setBusy] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [chip, setChip] = useState<ChipDetail | null>(null);
+    const [sram, setSram] = useState<SramEntry | null>(null);
     const [inspectorOpen, setInspectorOpen] = useState(true);
     const [drawerOpen, setDrawerOpen] = useState(false);
-    const [activity, setActivity] = useState<Activity | null>(null);
-    const [diagnostics, setDiagnostics] = useState(false);
+    const [activityLog, setActivityLog] = useState<Activity[]>([]);
+    const activity = activityLog[activityLog.length - 1] ?? null;
+    const nextActivityId = useRef(0);
     const [progress, setProgress] = useState<number | null>(null);
-    const [copyMessage, setCopyMessage] = useState("");
     const [buffers, setBuffers] = useState<BufferList>({
         image: null,
         dump: null,
@@ -84,8 +84,8 @@ function App() {
     } | null>(null);
     const [programLog, setProgramLog] = useState<string[]>([]);
     const [programCount, setProgramCount] = useState(0);
-    const operationMenu = useRef<HTMLDetailsElement>(null);
     const awaitingReconnect = useRef(false);
+    const firstPoll = useRef(true);
 
     useEffect(() => {
         function shortcuts(event: KeyboardEvent) {
@@ -94,19 +94,13 @@ function App() {
                 event.key.toLowerCase() === "f"
             ) {
                 event.preventDefault();
-                if (
-                    !diagnostics &&
-                    !placementOpen &&
-                    !eraseOpen &&
-                    !programDialog &&
-                    !busy
-                )
+                if (!placementOpen && !eraseOpen && !programDialog && !busy)
                     setPickerOpen(true);
             }
         }
         window.addEventListener("keydown", shortcuts);
         return () => window.removeEventListener("keydown", shortcuts);
-    }, [diagnostics, placementOpen, eraseOpen, programDialog, busy]);
+    }, [placementOpen, eraseOpen, programDialog, busy]);
 
     useEffect(() => {
         if (demo || busy) return;
@@ -119,7 +113,7 @@ function App() {
                 if (!present) {
                     awaitingReconnect.current = false;
                     setProgrammer(null);
-                    setConnectionMessage("Disconnected");
+                    setConnectionMessage("Not connected");
                     setObservedId(null);
                 } else if (!programmer && !awaitingReconnect.current) {
                     setBusy(true);
@@ -133,7 +127,7 @@ function App() {
                                 : "Unsupported programmer",
                         );
                     } catch {
-                        setConnectionMessage("Disconnected");
+                        setConnectionMessage("Programmer not responding");
                     } finally {
                         setBusy(false);
                     }
@@ -143,7 +137,8 @@ function App() {
             }
             if (active) timer = window.setTimeout(poll, 2000);
         }
-        timer = window.setTimeout(poll, 2000);
+        timer = window.setTimeout(poll, firstPoll.current ? 0 : 2000);
+        firstPoll.current = false;
         return () => {
             active = false;
             window.clearTimeout(timer);
@@ -151,13 +146,22 @@ function App() {
     }, [busy, programmer]);
 
     function record(title: string, detail: string, state: Activity["state"]) {
-        setCopyMessage("");
-        setActivity({
+        const entry: Activity = {
+            id: nextActivityId.current++,
             title,
             detail,
             state,
             time: new Date().toLocaleTimeString(),
-        });
+        };
+        // A finished job replaces its own "running" entry.
+        setActivityLog((log) =>
+            [
+                ...(log[log.length - 1]?.state === "running"
+                    ? log.slice(0, -1)
+                    : log),
+                entry,
+            ].slice(-activityLimit),
+        );
     }
     async function testSram(
         profile: SramProfile,
@@ -167,7 +171,6 @@ function App() {
         const started = performance.now();
         setBusy(true);
         setProgress(0);
-        setDrawerOpen(true);
         record(
             "SRAM test",
             `${profile.part} · Running selected tests…`,
@@ -231,13 +234,6 @@ function App() {
         return null;
     }
 
-    function closeOperationMenu() {
-        if (operationMenu.current?.open) {
-            operationMenu.current.open = false;
-            operationMenu.current.querySelector("summary")?.focus();
-        }
-    }
-
     async function runOperation(
         operation: JobOperation,
         image: BufferMetadata | null,
@@ -260,7 +256,6 @@ function App() {
         setChipJobActive(true);
         setProgress(null);
         setPlacementIssue(undefined);
-        if (operation !== "program") setDrawerOpen(true);
         const title = operationLabels[operation];
         const started = performance.now();
         record(title, preflight, "running");
@@ -295,15 +290,19 @@ function App() {
                         : [...current, detail],
                 );
             }
-            setActivity((current) =>
-                current?.state === "running" ? { ...current, detail } : current,
-            );
+            setActivityLog((log) => {
+                const current = log[log.length - 1];
+                return current?.state === "running" && current.detail !== detail
+                    ? [...log.slice(0, -1), { ...current, detail }]
+                    : log;
+            });
         }
 
         const finish = (detail: string, state: Activity["state"]) => {
             const seconds = ((performance.now() - started) / 1000).toFixed(1);
             const summary = `${detail} · ${seconds} s`;
             if (programming) setProgramLog((current) => [...current, summary]);
+            else if (state === "error") setDrawerOpen(true);
             record(title, summary, state);
         };
 
@@ -401,307 +400,130 @@ function App() {
         awaitingReconnect.current = true;
         setProgrammer(null);
         setObservedId(null);
-        setConnectionMessage("Connection lost");
+        setConnectionMessage("Connection lost — reconnect the programmer");
     }
 
-    function operationButton(operation: JobOperation) {
-        const label = operationLabels[operation];
-        const reason = operationBlock(operation, buffer);
-        return (
-            <span title={reason ?? undefined}>
-                <button
-                    type="button"
-                    disabled={reason !== null}
-                    aria-label={reason ? `${label}: ${reason}` : label}
-                    onClick={() => {
-                        closeOperationMenu();
-                        if (operation === "program" && chip && buffer) {
-                            setProgramLog([]);
-                            setPlacementIssue(undefined);
-                            setProgramDialog({
-                                chip,
-                                image: buffer,
-                            });
-                        } else if (operation === "erase") {
-                            setDestructiveConfirmed(false);
-                            setEraseOpen(true);
-                        } else {
-                            void runOperation(
-                                operation,
-                                operation === "verify" ? buffer : null,
-                            );
-                        }
-                    }}
-                >
-                    {label}
-                </button>
-            </span>
-        );
+    function startOperation(operation: JobOperation) {
+        if (operation === "program" && chip && buffer) {
+            setProgramLog([]);
+            setPlacementIssue(undefined);
+            setProgramDialog({ chip, image: buffer });
+        } else if (operation === "erase") {
+            setDestructiveConfirmed(false);
+            setEraseOpen(true);
+        } else {
+            void runOperation(
+                operation,
+                operation === "verify" ? buffer : null,
+            );
+        }
     }
-    const selectedChipName = chip && chipNameParts(chip.name);
+
+    function simulateDemoState(state: DemoState) {
+        const connected = state === "ready" || state === "running";
+        setProgrammer(
+            connected
+                ? { model: "T48", firmware: "demo", supported: true }
+                : null,
+        );
+        if (!connected) setObservedId(null);
+        setConnectionMessage(connected ? "Connected" : "Not connected");
+        setBusy(state === "running");
+        if (state === "running") setProgress(42);
+        if (state !== "ready") setDrawerOpen(true);
+        const [title, detail, result] = (
+            {
+                disconnected: [
+                    "Connection lost",
+                    "Simulated disconnection.",
+                    "error",
+                ],
+                ready: ["Connection check", "T48 · firmware demo", "success"],
+                running: ["Simulated read", "Transfer · 42%", "running"],
+                failed: [
+                    "Simulated read failed",
+                    "Programmer disconnected during transfer.",
+                    "error",
+                ],
+            } as const
+        )[state];
+        record(title, detail, result);
+    }
+
     return (
         <main className="app">
-            <header className="topbar">
-                <img
-                    className="app-logo"
-                    src={burnKitLogo}
-                    alt="BurnKit"
-                    width={28}
-                    height={28}
-                />
-                <div
-                    className="toolbar"
-                    role="toolbar"
-                    aria-label="Chip operations"
-                >
-                    <button
-                        className="chip-button"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setPickerOpen(true)}
-                        aria-haspopup="dialog"
-                        title={chip?.name}
-                    >
-                        {selectedChipName
-                            ? [
-                                  selectedChipName.partNumber,
-                                  selectedChipName.packageName,
-                              ]
-                                  .filter(Boolean)
-                                  .join(" · ")
-                            : "Select a chip…"}
-                        <CaretDown aria-hidden="true" />
-                    </button>
-                    <div className="toolbar-group">
-                        {operationButton("read")}
-                        {operationButton("verify")}
-                        {operationButton("program")}
-                        <button
-                            type="button"
-                            disabled={busy}
-                            aria-haspopup="dialog"
-                            onClick={() => {
-                                closeOperationMenu();
-                                setDiagnostics(true);
-                            }}
-                        >
-                            Test Chip…
-                        </button>
-                    </div>
-                    <details className="menu" ref={operationMenu}>
-                        <summary aria-label="More operations">•••</summary>
-                        <div className="menu-popover">
-                            {operationButton("readId")}
-                            {operationButton("blankCheck")}
-                            {operationButton("erase")}
-                        </div>
-                    </details>
-                </div>
-            </header>
+            <Toolbar
+                chipName={chip?.name ?? sram?.name ?? null}
+                mode={sram ? "test" : "program"}
+                busy={busy}
+                inspectorOpen={inspectorOpen}
+                blockedReason={(operation) => operationBlock(operation, buffer)}
+                onPickChip={() => setPickerOpen(true)}
+                onOperation={startOperation}
+                onToggleInspector={() => setInspectorOpen(!inspectorOpen)}
+            />
             {demo && (
-                <div className="demo-controls">
-                    <span>Demo</span>
-                    <button
-                        type="button"
-                        disabled={chipJobActive}
-                        onClick={() => {
-                            setProgrammer(null);
-                            setObservedId(null);
-                            setConnectionMessage("Disconnected");
-                            setBusy(false);
-                            record(
-                                "Connection lost",
-                                "Simulated disconnection.",
-                                "error",
-                            );
-                            setDrawerOpen(true);
-                        }}
-                    >
-                        Disconnected
-                    </button>
-                    <button
-                        type="button"
-                        disabled={chipJobActive}
-                        onClick={() => {
-                            setProgrammer({
-                                model: "T48",
-                                firmware: "demo",
-                                supported: true,
-                            });
-                            setConnectionMessage("Connected");
-                            setBusy(false);
-                            record(
-                                "Connection check",
-                                "T48 · firmware demo",
-                                "success",
-                            );
-                        }}
-                    >
-                        Ready
-                    </button>
-                    <button
-                        type="button"
-                        disabled={chipJobActive}
-                        onClick={() => {
-                            setBusy(true);
-                            setProgrammer({
-                                model: "T48",
-                                firmware: "demo",
-                                supported: true,
-                            });
-                            setConnectionMessage("Connected");
-                            setProgress(42);
-                            record(
-                                "Simulated read",
-                                "Transfer · 42%",
-                                "running",
-                            );
-                            setDrawerOpen(true);
-                        }}
-                    >
-                        Running
-                    </button>
-                    <button
-                        type="button"
-                        disabled={chipJobActive}
-                        onClick={() => {
-                            setBusy(false);
-                            setProgrammer(null);
-                            setObservedId(null);
-                            setConnectionMessage("Disconnected");
-                            record(
-                                "Simulated read failed",
-                                "Programmer disconnected during transfer.",
-                                "error",
-                            );
-                            setDrawerOpen(true);
-                        }}
-                    >
-                        Failed
-                    </button>
-                    <select
-                        aria-label="Demo chip response"
-                        value={scenario}
-                        disabled={chipJobActive}
-                        onChange={(event) =>
-                            setScenario(event.target.value as DemoResponse)
-                        }
-                    >
-                        <option value="normal">Used chip</option>
-                        <option value="blank">Blank chip</option>
-                        <option value="wrongId">ID mismatch</option>
-                        <option value="badContact">Missing contact</option>
-                        <option value="mismatch">Verification mismatch</option>
-                        <option value="disconnect">USB disconnect</option>
-                    </select>
-                </div>
+                <DemoControls
+                    disabled={chipJobActive}
+                    scenario={scenario}
+                    onState={simulateDemoState}
+                    onScenario={setScenario}
+                />
             )}
             <div className="workspace">
-                <BufferWorkspace
-                    chip={chip}
-                    demo={demo}
-                    modalOpen={
-                        pickerOpen ||
-                        diagnostics ||
-                        placementOpen ||
-                        eraseOpen ||
-                        programDialog !== null
-                    }
-                    buffers={buffers}
-                    setBuffers={setBuffers}
-                    buffer={buffer}
-                    setActive={setActiveBuffer}
-                />
-                <ChipInspector
-                    chip={chip}
-                    observedId={observedId}
-                    open={inspectorOpen}
-                    onOpenChange={setInspectorOpen}
-                    onPlacement={() => setPlacementOpen(true)}
-                />
+                {sram ? (
+                    <SramWorkspace
+                        key={sram.name}
+                        profile={sram.profile}
+                        busy={busy}
+                        firmware={demo ? "demo" : programmer?.firmware}
+                        connectionMessage={
+                            demo || programmer?.supported
+                                ? null
+                                : "Connect a T48 to run tests."
+                        }
+                        onTest={testSram}
+                    />
+                ) : (
+                    <BufferWorkspace
+                        chip={chip}
+                        demo={demo}
+                        modalOpen={
+                            pickerOpen ||
+                            placementOpen ||
+                            eraseOpen ||
+                            programDialog !== null
+                        }
+                        buffers={buffers}
+                        setBuffers={setBuffers}
+                        buffer={buffer}
+                        setActive={setActiveBuffer}
+                    />
+                )}
+                {inspectorOpen && !sram && (
+                    <ChipInspector
+                        chip={chip}
+                        observedId={observedId}
+                        onPlacement={() => setPlacementOpen(true)}
+                    />
+                )}
             </div>
-            <footer className="statusbar">
-                <div>
-                    <span
-                        className={`status-dot ${programmer?.supported ? "connected" : ""}`}
-                    />{" "}
-                    <strong role="status">{connectionMessage}</strong>
-                    {programmer && (
-                        <span className="muted"> · {programmer.model}</span>
-                    )}
-                </div>
-                <button
-                    type="button"
-                    className="text-button"
-                    aria-expanded={drawerOpen}
-                    onClick={() => setDrawerOpen(!drawerOpen)}
-                >
-                    Activity {activity?.state === "running" ? "· Running" : ""}{" "}
-                    {drawerOpen ? (
-                        <CaretDown aria-hidden="true" />
-                    ) : (
-                        <CaretUp aria-hidden="true" />
-                    )}
-                </button>
-            </footer>
             {drawerOpen && (
-                <section className="activity" aria-label="Activity">
-                    <div className="activity-heading">
-                        <h2>Activity</h2>
-                        <button
-                            type="button"
-                            className="text-button"
-                            onClick={() => setDrawerOpen(false)}
-                        >
-                            Close
-                        </button>
-                    </div>
-                    {activity ? (
-                        <>
-                            <div className="activity-line">
-                                <strong>{activity.title}</strong>
-                                <span className="muted">{activity.time}</span>
-                            </div>
-                            <p
-                                role={
-                                    activity.state === "error"
-                                        ? "alert"
-                                        : "status"
-                                }
-                            >
-                                {activity.detail}
-                            </p>
-                            {activity.state === "running" &&
-                                progress !== null && (
-                                    <progress value={progress} max={100} />
-                                )}
-                            {activity.state === "running" &&
-                                progress !== null && <span> {progress}%</span>}
-                            <button
-                                type="button"
-                                className="text-button"
-                                onClick={async () => {
-                                    try {
-                                        await navigator.clipboard.writeText(
-                                            `${activity.title}: ${activity.detail}`,
-                                        );
-                                        setCopyMessage("Copied.");
-                                    } catch {
-                                        setCopyMessage(
-                                            "Could not copy the result.",
-                                        );
-                                    }
-                                }}
-                            >
-                                Copy result
-                            </button>
-                            <span role="status">{copyMessage}</span>
-                        </>
-                    ) : (
-                        <p className="muted">No activity yet.</p>
-                    )}
-                </section>
+                <ActivityPanel
+                    entries={activityLog}
+                    progress={progress}
+                    onClear={() => setActivityLog([])}
+                    onClose={() => setDrawerOpen(false)}
+                />
             )}
+            <StatusBar
+                programmer={programmer}
+                connectionMessage={connectionMessage}
+                activity={activity}
+                progress={progress}
+                drawerOpen={drawerOpen}
+                onToggleDrawer={() => setDrawerOpen(!drawerOpen)}
+            />
             {placementOpen && chip?.placement && (
                 <PlacementDialog
                     chip={{ ...chip, placement: chip.placement }}
@@ -710,12 +532,25 @@ function App() {
                 />
             )}
             <ChipPicker
-                chip={chip}
+                selectedName={chip?.name ?? sram?.name}
                 open={pickerOpen}
                 demo={demo}
+                pinned={sramEntries}
                 onClose={() => setPickerOpen(false)}
+                onSelectPinned={(entry) => {
+                    const next = sramEntries.find(
+                        ({ name }) => name === entry.name,
+                    );
+                    if (!next) return;
+                    setSram(next);
+                    setChip(null);
+                    setProgramCount(0);
+                    setObservedId(null);
+                    setPlacementIssue(undefined);
+                }}
                 onSelect={(detail) => {
                     if (detail.name !== chip?.name) setProgramCount(0);
+                    setSram(null);
                     setChip(detail);
                     setObservedId(null);
                     setPlacementIssue(undefined);
@@ -748,19 +583,6 @@ function App() {
                     onNext={() =>
                         void runOperation("program", programDialog.image, true)
                     }
-                />
-            )}
-            {diagnostics && (
-                <SramDialog
-                    busy={busy}
-                    firmware={demo ? "demo" : programmer?.firmware}
-                    connectionMessage={
-                        demo || programmer?.supported
-                            ? null
-                            : "Connect a T48 to run this test."
-                    }
-                    onClose={() => setDiagnostics(false)}
-                    onTest={testSram}
                 />
             )}
         </main>
