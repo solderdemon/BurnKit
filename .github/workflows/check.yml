@@ -1,0 +1,58 @@
+name: Check
+
+on:
+    push:
+        branches:
+            - main
+    pull_request:
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        name: Check
+        # Apple Silicon runner: the app is macOS-first and needs the macOS toolchain.
+        runs-on: macos-15
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@v7
+
+            - name: Install Bun
+              uses: oven-sh/setup-bun@v2
+
+            - name: Install Rust toolchain
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  components: rustfmt, clippy
+
+            - name: Cache Cargo dependencies
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: src-tauri -> target
+
+            - name: Cache Bun dependencies
+              uses: actions/cache@v6
+              with:
+                  path: ~/.bun/install/cache
+                  key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+                  restore-keys: |
+                      bun-${{ runner.os }}-${{ runner.arch }}-
+
+            - name: Install frontend dependencies
+              run: bun install --frozen-lockfile
+
+            # tauri::generate_context! requires frontendDist (../dist) to exist at
+            # compile time, and `bun run check` runs clippy before its own build step.
+            - name: Build frontend for Tauri
+              run: bun run build
+
+            - name: Run checks
+              run: bun run check
+
+            - name: Run Rust tests
+              run: cargo test --manifest-path src-tauri/Cargo.toml --locked
