@@ -1,6 +1,10 @@
 import type { CatalogEntry, ChipDetail } from "../../shared/contracts";
+import {
+    defaultModel as demoModel,
+    partSupport,
+} from "../../shared/supportTiers";
 
-export const demoEntries: CatalogEntry[] = [
+const entries: Omit<CatalogEntry, "support">[] = [
     { name: "SST39SF040", manufacturer: "Microchip", category: "norFlash" },
     { name: "W25Q64FV@SOIC8", manufacturer: "Winbond", category: "spi" },
     {
@@ -23,17 +27,34 @@ export const demoEntries: CatalogEntry[] = [
     { name: "ATF22V10C@DIP24", manufacturer: "Microchip", category: "pld" },
     { name: "7400", manufacturer: "Logic Ic", category: "logic" },
 ];
+
+// Demo tiers come from the same rules as the backend, by exact part.
+export const demoEntries: CatalogEntry[] = entries.map((entry) => ({
+    ...entry,
+    support: partSupport(demoModel, entry.name, "read"),
+}));
 export const unavailable = {
     available: false,
     reason: "This chip and operation have not been validated on a T48.",
 };
-export function demoChip({ name, manufacturer }: CatalogEntry): ChipDetail {
+const unsupportedFamily = {
+    available: false,
+    reason: "This chip family is not yet supported.",
+};
+export function demoChip({
+    name,
+    manufacturer,
+    support,
+}: CatalogEntry): ChipDetail {
     const entry = { name, manufacturer };
-    const supported = entry.name === "SST39SF040";
-    const read = supported ? { available: true, reason: "" } : unavailable;
+    const supported = support.tier !== "unavailable";
+    const read = supported
+        ? { available: true, reason: "" }
+        : unsupportedFamily;
     return {
         ...entry,
-        programmerModel: "T48",
+        programmerModel: demoModel,
+        support,
         codeMemoryBytes: supported
             ? 524288
             : entry.name.startsWith("W25")

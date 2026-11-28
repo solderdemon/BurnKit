@@ -1,5 +1,7 @@
 pub mod buffers;
+mod catalog;
 mod chip_category;
+mod chip_detail;
 mod chip_jobs;
 mod jedec;
 pub mod jobs;
@@ -7,8 +9,8 @@ mod model_profile;
 mod pld;
 mod program_log;
 mod programmer;
-mod qualified_profiles;
 mod sram;
+mod support;
 mod transaction;
 
 use std::sync::Arc;
@@ -84,8 +86,8 @@ pub fn run() {
             localize_file_menu,
             programmer::check_programmer,
             programmer::programmer_present,
-            programmer::search_catalog,
-            programmer::chip_detail,
+            catalog::search_catalog,
+            chip_detail::chip_detail,
             buffers::list_buffers,
             buffers::buffer_range,
             buffers::open_bin,

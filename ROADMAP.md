@@ -33,7 +33,7 @@ Most of the remaining XGPro coverage is exposure and qualification work, because
 ### What limits BurnKit today
 
 - The backend is tied to `ProgrammerModel::T48` in six Rust modules.
-- [qualified_profiles.rs](src-tauri/src/qualified_profiles.rs) enables operations for a short list of named chips. Every other catalog entry is view-only.
+- The [support tier data](src-tauri/src/support/tiers.json) enables operations for the SST39SF040 and the DIP ATF profiles on the T48 only. Every other catalog entry is Unavailable.
 - No T56 or T76 hardware is available, so neither model has been run.
 - The USB layer in `minipro-core` is a concrete type, so hardware jobs cannot yet be tested without a programmer.
 
@@ -53,8 +53,8 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 ### 1. Foundation for the full catalog
 
 - [ ] Replace the T48 constants with a model profile taken from the connected programmer: socket size, catalog section, capabilities, and algorithm requirements.
-- [ ] Replace the named-chip allowlist with support tiers keyed by programmer model, protocol family, and package. Record the evidence for each Verified entry in one data file.
-- [ ] Show the tier in the chip picker and inspector, and explain why an action is disabled.
+- [x] Replace the named-chip allowlist with support tiers keyed by programmer model, protocol family, and package. Record the evidence for each Verified entry in one data file.
+- [x] Show the tier in the chip picker and inspector, and explain why an action is disabled.
 - [ ] Add a transport seam to the vendored USB layer so jobs can run against a scripted fake programmer.
 - [ ] Record the command stream of every job in a form that can be saved, replayed in tests, and attached to a bug report.
 - [ ] Run `bun run check` and the Rust tests in CI on every change.

@@ -10,6 +10,8 @@ import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import { chipDetail, matchesSearch, searchCatalog } from "./catalogClient";
 import { chipCategories, chipCategoryTag } from "./chipCategories";
 import { ChipResultLabel } from "./chipNames";
+import SupportBadge, { useSupportNote } from "./SupportBadge";
+import { defaultModel } from "../../shared/supportTiers";
 import "./chips.css";
 
 // Entries the app handles itself, listed ahead of the programmer catalog.
@@ -29,6 +31,7 @@ type ChipPickerProps = {
 
 export default function ChipPicker(props: ChipPickerProps) {
     const t = useTranslation();
+    const supportNote = useSupportNote();
     const { demo, programmerModel, selectedName } = props;
     const [query, setQuery] = useState("");
     const searchTerm = query.trim().toLowerCase();
@@ -315,6 +318,17 @@ export default function ChipPicker(props: ChipPickerProps) {
                         }}
                     >
                         <ChipResultLabel entry={entry} />
+                        <span>
+                            {entry.support.tier !== "unavailable" && (
+                                <SupportBadge
+                                    support={entry.support}
+                                    title={supportNote(
+                                        entry.support,
+                                        programmerModel ?? defaultModel,
+                                    )}
+                                />
+                            )}
+                        </span>
                         <span
                             className="chip-result-type"
                             data-pinned={"badge" in entry || undefined}

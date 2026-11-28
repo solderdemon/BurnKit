@@ -135,9 +135,11 @@ export default function ProgramDialog({
                         {!running && nextBlocked && <span>{nextBlocked}</span>}
                     </div>
                     {fuseNotice && <p className="notice">{fuseNotice}</p>}
-                    {chip.fuseCount !== null && (
+                    {chip.support.tier === "experimental" && (
                         <p className="notice">
-                            {t("operations.experimentalT48PldSupport")}
+                            {t("chips.experimentalNote", {
+                                model: chip.programmerModel,
+                            })}
                         </p>
                     )}
                     {running && (

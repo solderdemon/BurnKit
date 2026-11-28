@@ -86,8 +86,26 @@ export type ChipCategory =
     | "logic"
     | "other";
 
+export type SupportTier = "verified" | "experimental" | "unavailable";
+
+// The hardware record behind a Verified tier.
+export interface SupportEvidence {
+    firmware: string;
+    part: string;
+    package: string;
+    adapter: string;
+    date: string;
+    record: string;
+}
+
+export interface SupportSummary {
+    tier: SupportTier;
+    evidence: SupportEvidence | null;
+}
+
 export interface CatalogEntry extends ChipIdentity {
     category: ChipCategory;
+    support: SupportSummary;
 }
 
 export interface ActionAvailability {
@@ -117,6 +135,7 @@ export interface ChipDetail extends ChipIdentity {
     adapterCode: number;
     expectedId: number | null;
     placement: ZifPlacement | null;
+    support: SupportSummary;
     capabilities: {
         read: ActionAvailability;
         readId: ActionAvailability;

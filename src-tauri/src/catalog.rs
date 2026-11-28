@@ -1,0 +1,213 @@
+//! Catalog search for the connected programmer model. Each entry carries its
+//! support tier, resolved once when the model's index is built.
+
+use crate::chip_category::ChipCategory;
+use crate::model_profile::ConnectedModel;
+use crate::support::{self, SupportSummary};
+use minipro_core::{
+    database::{DatabasePaths, DbSource, list_devices_for_model},
+    device::ProgrammerModel,
+};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogEntry {
+    name: String,
+    manufacturer: String,
+    category: ChipCategory,
+    support: SupportSummary,
+}
+
+struct IndexedChip {
+    entry: CatalogEntry,
+    name: String,
+    manufacturer: String,
+}
+
+const CATALOG_LIMIT: usize = 100;
+type CatalogIndex = Arc<Result<Vec<IndexedChip>, String>>;
+static BUNDLED_CATALOGS: LazyLock<Mutex<HashMap<ProgrammerModel, CatalogIndex>>> =
+    LazyLock::new(Default::default);
+
+#[tauri::command]
+pub async fn search_catalog(
+    query: String,
+    category: Option<ChipCategory>,
+    connected: tauri::State<'_, ConnectedModel>,
+) -> Result<Vec<CatalogEntry>, String> {
+    let model = connected.profile().model();
+    tauri::async_runtime::spawn_blocking(move || {
+        let paths = DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
+        if matches!(paths.infoic, DbSource::Embedded(_))
+            && matches!(paths.logicic, DbSource::Embedded(_))
+        {
+            let index = bundled_catalog(&paths, model);
+            return Ok(catalog_matches(
+                index.as_ref().as_ref().map_err(Clone::clone)?,
+                &query,
+                category,
+            ));
+        }
+        Ok(catalog_matches(
+            &load_catalog(&paths, model)?,
+            &query,
+            category,
+        ))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+fn bundled_catalog(paths: &DatabasePaths, model: ProgrammerModel) -> CatalogIndex {
+    let mut catalogs = BUNDLED_CATALOGS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    Arc::clone(
+        catalogs
+            .entry(model)
+            .or_insert_with(|| Arc::new(load_catalog(paths, model))),
+    )
+}
+
+fn load_catalog(paths: &DatabasePaths, model: ProgrammerModel) -> Result<Vec<IndexedChip>, String> {
+    let mut entries =
+        list_devices_for_model(paths, None, model).map_err(|error| error.to_string())?;
+    entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    Ok(entries
+        .into_iter()
+        .map(|entry| IndexedChip {
+            name: entry.name.to_ascii_lowercase(),
+            manufacturer: entry.manufacturer.to_ascii_lowercase(),
+            entry: CatalogEntry {
+                category: ChipCategory::classify(entry.chip_type, entry.protocol_id),
+                support: support::catalog_support(model, &entry),
+                name: entry.name,
+                manufacturer: entry.manufacturer,
+            },
+        })
+        .collect())
+}
+
+fn catalog_matches(
+    index: &[IndexedChip],
+    query: &str,
+    category: Option<ChipCategory>,
+) -> Vec<CatalogEntry> {
+    let query = query.trim().to_ascii_lowercase();
+    let in_category = |chip: &&IndexedChip| category.is_none_or(|c| chip.entry.category == c);
+    if query.is_empty() {
+        return index
+            .iter()
+            .filter(in_category)
+            .take(CATALOG_LIMIT)
+            .map(|chip| chip.entry.clone())
+            .collect();
+    }
+
+    let mut groups: [Vec<&IndexedChip>; 4] = Default::default();
+    for chip in index.iter().filter(in_category) {
+        if !query
+            .split_whitespace()
+            .all(|term| chip.name.contains(term) || chip.manufacturer.contains(term))
+        {
+            continue;
+        }
+        let rank = if chip.name == query {
+            0
+        } else if chip.name.starts_with(&query) {
+            1
+        } else if query
+            .split_whitespace()
+            .any(|term| chip.name.contains(term))
+        {
+            2
+        } else {
+            3
+        };
+        if groups[rank].len() < CATALOG_LIMIT {
+            groups[rank].push(chip);
+        }
+    }
+    groups
+        .into_iter()
+        .flatten()
+        .take(CATALOG_LIMIT)
+        .map(|chip| chip.entry.clone())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::support::{SupportTier, bundled_database};
+    use minipro_core::database::find_device;
+
+    #[test]
+    fn catalog_search_accepts_part_numbers_and_manufacturers() {
+        let paths = bundled_database();
+        let index = load_catalog(&paths, ProgrammerModel::T48).unwrap();
+        let entries = catalog_matches(&index, " sst39sf040 ", None);
+        let entry = &entries[0];
+        assert_eq!(entry.name, "SST39SF040");
+        let chip = find_device(&paths, &entry.name, ProgrammerModel::T48).unwrap();
+        assert_eq!(chip.code_memory_bytes(), 524_288);
+
+        let entries = catalog_matches(&index, " winbond ", None);
+        assert!(!entries.is_empty());
+        assert!(
+            entries
+                .iter()
+                .any(|entry| !entry.name.to_ascii_lowercase().contains("winbond"))
+        );
+        assert!(
+            entries
+                .iter()
+                .all(|entry| entry.manufacturer.eq_ignore_ascii_case("winbond")
+                    || entry.name.to_ascii_lowercase().contains("winbond"))
+        );
+
+        let entry = entries
+            .iter()
+            .find(|entry| entry.manufacturer.eq_ignore_ascii_case("winbond"))
+            .unwrap();
+        let mixed = catalog_matches(&index, &format!("{}  WINBOND", entry.name), None);
+        assert!(mixed.iter().any(|chip| chip.name == entry.name));
+        assert_eq!(catalog_matches(&index, "", None).len(), CATALOG_LIMIT);
+
+        assert_eq!(
+            entries_category(&index, "SST39SF040"),
+            ChipCategory::NorFlash
+        );
+        assert_eq!(entries_category(&index, "ATF22V10C"), ChipCategory::Pld);
+        let nand = catalog_matches(&index, "", Some(ChipCategory::Nand));
+        assert_eq!(nand.len(), CATALOG_LIMIT);
+        assert!(
+            nand.iter()
+                .all(|entry| entry.category == ChipCategory::Nand)
+        );
+        assert!(catalog_matches(&index, "sst39sf040", Some(ChipCategory::Mcu)).is_empty());
+    }
+
+    #[test]
+    fn catalog_entries_carry_their_support_tier() {
+        let paths = bundled_database();
+        let t48 = load_catalog(&paths, ProgrammerModel::T48).unwrap();
+        let t56 = load_catalog(&paths, ProgrammerModel::T56).unwrap();
+        assert!(!t56.is_empty());
+        assert_ne!(t48.len(), t56.len());
+        let tier = |index: &[IndexedChip], name: &str| {
+            catalog_matches(index, name, None)[0].support.tier()
+        };
+        assert_eq!(tier(&t48, "SST39SF040"), SupportTier::Verified);
+        assert_eq!(tier(&t48, "ATF22V10C"), SupportTier::Experimental);
+        assert_eq!(tier(&t48, "SST39SF040@PLCC32"), SupportTier::Unavailable);
+        assert_eq!(tier(&t56, "SST39SF040"), SupportTier::Unavailable);
+    }
+
+    fn entries_category(index: &[IndexedChip], name: &str) -> ChipCategory {
+        catalog_matches(index, name, None)[0].category
+    }
+}

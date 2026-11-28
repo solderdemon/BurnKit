@@ -6,6 +6,7 @@ import type {
 } from "../../shared/contracts";
 import { hex, size } from "../../shared/format";
 import SocketDiagram from "./SocketDiagram";
+import SupportBadge, { useSupportNote } from "./SupportBadge";
 import "./chips.css";
 
 const regionLabels: Record<AdditionalRegion, string> = {
@@ -25,6 +26,7 @@ export default function ChipInspector({
     onPlacement: () => void;
 }) {
     const t = useTranslation();
+    const supportNote = useSupportNote();
     return (
         <aside className="inspector" aria-labelledby="inspector-title">
             <h2 id="inspector-title">{t("app.chipInspector")}</h2>
@@ -34,6 +36,16 @@ export default function ChipInspector({
                     <p className="inspector-subtitle">
                         {chip.manufacturer || t("chips.manufacturerUnknown")}
                     </p>
+                    <div className="inspector-support">
+                        <SupportBadge support={chip.support} />
+                        <p>
+                            {supportNote(
+                                chip.support,
+                                chip.programmerModel,
+                                chip.capabilities.read.reason,
+                            )}
+                        </p>
+                    </div>
                     <dl className="selectable">
                         <div>
                             <dt>

@@ -1,5 +1,6 @@
-//! Programmer model profile: the catalog section, ZIF socket, and qualification
-//! status that follow from the programmer model the hardware reports.
+//! Programmer model profile: the catalog section and ZIF socket that follow
+//! from the programmer model the hardware reports. Which chips a model may
+//! run is decided by the support tiers in `crate::support`.
 
 use std::sync::{
     Arc,
@@ -14,10 +15,6 @@ use minipro_core::{
 
 /// The catalog and socket shown until a programmer reports its model.
 const DEFAULT_MODEL: ProgrammerModel = ProgrammerModel::T48;
-
-/// The only model on which the bundled chip and SRAM profiles were validated.
-/// Every chip operation stays disabled on other models.
-const QUALIFIED_MODEL: ProgrammerModel = ProgrammerModel::T48;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModelProfile {
@@ -35,11 +32,6 @@ impl ModelProfile {
         Self { model }
     }
 
-    /// The profile that the bundled chip and SRAM profiles were validated on.
-    pub const fn qualified() -> Self {
-        Self::new(QUALIFIED_MODEL)
-    }
-
     pub fn model(self) -> ProgrammerModel {
         self.model
     }
@@ -55,11 +47,6 @@ impl ModelProfile {
     /// Whether this model runs a pin contact check before writing to the chip.
     pub fn pin_check_gate_applies(self, chip: &Device) -> bool {
         operations::pin_check_gate_applies(self.model, false, chip)
-    }
-
-    /// Whether the bundled chip and SRAM profiles may run on this model.
-    pub fn runs_qualified_profiles(self) -> bool {
-        self.model == QUALIFIED_MODEL
     }
 }
 
@@ -98,19 +85,6 @@ mod tests {
         let profile = ModelProfile::default();
         assert_eq!(profile.model(), ProgrammerModel::T48);
         assert_eq!(profile.socket_pins(), 40);
-        assert!(profile.runs_qualified_profiles());
-        assert_eq!(ModelProfile::qualified(), profile);
-    }
-
-    #[test]
-    fn only_the_t48_runs_the_qualified_profiles() {
-        for model in ALL_MODELS {
-            assert_eq!(
-                ModelProfile::new(model).runs_qualified_profiles(),
-                model == ProgrammerModel::T48,
-                "{model}"
-            );
-        }
     }
 
     #[test]

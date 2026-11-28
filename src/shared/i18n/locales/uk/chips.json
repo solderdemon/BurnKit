@@ -54,5 +54,13 @@
     "connection": "Підключення",
     "adapter": "Адаптер",
     "usbEnd": "Бік USB",
-    "lever": "Важіль"
+    "lever": "Важіль",
+    "tierVerified": "Перевірено",
+    "tierExperimental": "Експеримент",
+    "tierUnavailable": "Недоступно",
+    "verifiedEvidence": "Перевірено на {{model}}: {{part}}, {{package}}, прошивка {{firmware}}, {{date}}.",
+    "experimentalNote": "Увімкнено на {{model}} без апаратного протоколу перевірки. Порівнюйте результати з відомим еталоном.",
+    "viewOnly": "Лише перегляд. {{reason}}",
+    "unsupportedFamily": "Це сімейство мікросхем ще не підтримується.",
+    "unvalidatedPackage": "Цей корпус не перевірено для цього сімейства мікросхем."
 }

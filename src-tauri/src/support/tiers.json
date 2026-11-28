@@ -1,0 +1,116 @@
+{
+    "description": "Support tiers for catalog entries, per programmer model. A rule matches either an exact catalog part or a protocol family (chip type, protocol IDs, optional name prefixes) with package constraints. Entries that match no rule are Unavailable. Verified rules must cite the hardware record in docs/.",
+    "rules": [
+        {
+            "id": "t48-sst39sf040-dip32",
+            "model": "T48",
+            "match": {
+                "part": "SST39SF040",
+                "pins": 32,
+                "adapter": 0,
+                "chipId": "0xBFB7",
+                "codeBytes": 524288
+            },
+            "tier": "verified",
+            "operations": [
+                "read",
+                "readId",
+                "blankCheck",
+                "erase",
+                "program",
+                "verify"
+            ],
+            "evidence": {
+                "firmware": "00.1.39",
+                "part": "SST39SF040",
+                "package": "DIP-32",
+                "adapter": "none, direct ZIF",
+                "date": "2026-11-24",
+                "record": "docs/t48-integration.md#program-erase-and-verify-desktop-validation"
+            }
+        },
+        {
+            "id": "t48-atf16v8-dip20",
+            "model": "T48",
+            "match": {
+                "chipType": 3,
+                "protocols": ["0x2a"],
+                "namePrefixes": ["ATF16V8", "ATF16LV8"],
+                "pins": 20,
+                "adapter": 0
+            },
+            "tier": "experimental",
+            "operations": ["read", "erase", "program", "verify"]
+        },
+        {
+            "id": "t48-atf20v8-dip24",
+            "model": "T48",
+            "match": {
+                "chipType": 3,
+                "protocols": ["0x2b"],
+                "namePrefixes": ["ATF20V8"],
+                "pins": 24,
+                "adapter": 0
+            },
+            "tier": "experimental",
+            "operations": ["read", "erase", "program", "verify"]
+        },
+        {
+            "id": "t48-atf22v10-dip24",
+            "model": "T48",
+            "match": {
+                "chipType": 3,
+                "protocols": ["0x2c"],
+                "namePrefixes": ["ATF22V10"],
+                "pins": 24,
+                "adapter": 0
+            },
+            "tier": "experimental",
+            "operations": ["read", "erase", "program", "verify"]
+        },
+        {
+            "id": "t48-sram-628512-dip32",
+            "model": "T48",
+            "match": {
+                "part": "628512",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 524288
+            },
+            "tier": "verified",
+            "operations": ["sramTest"],
+            "evidence": {
+                "firmware": "00.1.39",
+                "part": "AS6C4008-55PCN",
+                "package": "DIP-32",
+                "adapter": "none, direct ZIF",
+                "date": "2026-11-26",
+                "record": "docs/t48-integration.md#sram-diagnostics-implementation"
+            }
+        },
+        {
+            "id": "t48-sram-62256-dip28",
+            "model": "T48",
+            "match": {
+                "part": "62256",
+                "pins": 28,
+                "adapter": 0,
+                "codeBytes": 32768
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-6264-dip28",
+            "model": "T48",
+            "match": {
+                "part": "6264",
+                "pins": 28,
+                "adapter": 0,
+                "codeBytes": 8192
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        }
+    ]
+}

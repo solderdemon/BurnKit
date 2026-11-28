@@ -1,0 +1,221 @@
+//! Chip details for the inspector: memory, package, placement, support tier,
+//! and why each operation is enabled or disabled.
+
+use crate::jobs::JobOperation;
+use crate::model_profile::{ConnectedModel, ModelProfile};
+use crate::support::{self, ChipSupport, SupportSummary, ZifPlacement};
+use minipro_core::{
+    database::{DatabasePaths, find_device},
+    device::{ChipConfig, Device},
+    error::MiniproError,
+};
+use serde::Serialize;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChipDetail {
+    programmer_model: String,
+    name: String,
+    manufacturer: String,
+    code_memory_bytes: usize,
+    fuse_count: Option<usize>,
+    standard_fuse_count: Option<usize>,
+    omitted_signature: Option<OmittedSignature>,
+    additional_regions: Vec<AdditionalRegion>,
+    pin_count: u8,
+    adapter_code: u8,
+    expected_id: Option<u32>,
+    placement: Option<ZifPlacement>,
+    support: SupportSummary,
+    capabilities: ChipCapabilities,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OmittedSignature {
+    full_fuse_count: usize,
+    profile: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+enum AdditionalRegion {
+    DataMemory,
+    DataMemory2,
+    Configuration,
+    LockBits,
+}
+
+fn additional_regions(chip: &Device) -> Vec<AdditionalRegion> {
+    let mut regions = Vec::new();
+    if chip.data_memory_size > 0 {
+        regions.push(AdditionalRegion::DataMemory);
+    }
+    if chip.data_memory2_size > 0 {
+        regions.push(AdditionalRegion::DataMemory2);
+    }
+    match &chip.config {
+        Some(ChipConfig::Mcu(config)) => {
+            if !config.fuses.is_empty() {
+                regions.push(AdditionalRegion::Configuration);
+            }
+            if !config.locks.is_empty() {
+                regions.push(AdditionalRegion::LockBits);
+            }
+        }
+        Some(ChipConfig::Pld(_)) if !crate::pld::supported(chip) => {
+            regions.push(AdditionalRegion::Configuration)
+        }
+        Some(ChipConfig::Pld(_)) => {}
+        None => {}
+    }
+    regions
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ChipCapabilities {
+    read: ActionAvailability,
+    read_id: ActionAvailability,
+    blank_check: ActionAvailability,
+    program: ActionAvailability,
+    erase: ActionAvailability,
+    verify: ActionAvailability,
+}
+
+#[derive(Serialize)]
+struct ActionAvailability {
+    available: bool,
+    reason: &'static str,
+}
+
+/// Chips that a support rule may cover come from the bundled catalog the
+/// rules were written against; others from the resolved catalog.
+fn resolve_chip(name: &str, profile: ModelProfile) -> Result<(Device, ChipSupport), String> {
+    let model = profile.model();
+    if support::may_support(model, name) {
+        match support::find(name, model) {
+            Ok(chip) => {
+                let support = ChipSupport::resolve(&chip, profile);
+                return Ok((chip, support));
+            }
+            Err(MiniproError::DeviceNotFound(_)) => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    let paths = DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
+    let chip = find_device(&paths, name, model).map_err(|error| error.to_string())?;
+    Ok((chip, ChipSupport::unmatched(profile)))
+}
+
+fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDetail {
+    let action = |operation| {
+        let reason = support.reason(&chip, operation);
+        ActionAvailability {
+            available: reason.is_empty(),
+            reason,
+        }
+    };
+    let capabilities = ChipCapabilities {
+        read: action(JobOperation::Read),
+        read_id: action(JobOperation::ReadId),
+        blank_check: action(JobOperation::BlankCheck),
+        program: action(JobOperation::Program),
+        erase: action(JobOperation::Erase),
+        verify: action(JobOperation::Verify),
+    };
+    ChipDetail {
+        programmer_model: profile.model().to_string(),
+        code_memory_bytes: chip.code_memory_bytes(),
+        fuse_count: crate::pld::fuse_count(&chip),
+        standard_fuse_count: crate::pld::standard_fuse_count(&chip),
+        omitted_signature: crate::pld::omitted_signature(&chip).map(
+            |(full_fuse_count, profile)| OmittedSignature {
+                full_fuse_count,
+                profile,
+            },
+        ),
+        additional_regions: additional_regions(&chip),
+        pin_count: chip.package_details.pin_count,
+        adapter_code: chip.package_details.adapter,
+        expected_id: (chip.chip_id_bytes_count > 0).then_some(chip.chip_id),
+        placement: support.placement(&chip, profile),
+        support: support.summary(),
+        capabilities,
+        name: chip.name,
+        manufacturer: chip.manufacturer,
+    }
+}
+
+#[tauri::command]
+pub async fn chip_detail(
+    name: String,
+    connected: tauri::State<'_, ConnectedModel>,
+) -> Result<ChipDetail, String> {
+    let profile = connected.profile();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (chip, support) = resolve_chip(&name, profile)?;
+        Ok(detail(chip, &support, profile))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::support::{SupportTier, UNQUALIFIED_MODEL, UNSUPPORTED_FAMILY, bundled_database};
+    use minipro_core::device::ProgrammerModel;
+
+    #[test]
+    fn supported_profile_maps_the_dip_to_the_usb_end() {
+        let paths = bundled_database();
+        let profile = ModelProfile::new(ProgrammerModel::T48);
+        let (chip, support) = resolve_chip("SST39SF040", profile).unwrap();
+        assert!(support.allows(JobOperation::Program));
+        assert!(support.allows(JobOperation::Erase));
+        assert!(support.allows(JobOperation::Verify));
+        let placement = support.placement(&chip, profile).unwrap();
+        assert_eq!(placement.socket_pins, 40);
+        assert_eq!(
+            &placement.chip_pin_to_socket[..16],
+            &(1..=16).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            &placement.chip_pin_to_socket[16..],
+            &(25..=40).collect::<Vec<_>>()
+        );
+
+        let map = minipro_core::database::get_pin_map(&paths.infoic, chip.pin_map & 0xFF)
+            .unwrap()
+            .unwrap();
+        assert!(!map.mask.is_empty());
+        assert!(
+            map.mask
+                .iter()
+                .all(|pin| placement.chip_pin_to_socket.contains(&usize::from(*pin)))
+        );
+    }
+
+    #[test]
+    fn detail_carries_the_tier_and_the_disabled_reason() {
+        let t48 = ModelProfile::new(ProgrammerModel::T48);
+        let (chip, support) = resolve_chip("SST39SF040", t48).unwrap();
+        let flash = detail(chip, &support, t48);
+        assert_eq!(flash.support.tier(), SupportTier::Verified);
+        assert!(flash.capabilities.erase.available);
+        assert!(flash.placement.is_some());
+
+        let t56 = ModelProfile::new(ProgrammerModel::T56);
+        let (chip, support) = resolve_chip("SST39SF040", t56).unwrap();
+        let unqualified = detail(chip, &support, t56);
+        assert_eq!(unqualified.support.tier(), SupportTier::Unavailable);
+        assert_eq!(unqualified.capabilities.read.reason, UNQUALIFIED_MODEL);
+        assert!(unqualified.placement.is_none());
+
+        let (chip, support) = resolve_chip("AT28C256", t48).unwrap();
+        let other = detail(chip, &support, t48);
+        assert!(!other.capabilities.read.available);
+        assert_eq!(other.capabilities.read.reason, UNSUPPORTED_FAMILY);
+    }
+}

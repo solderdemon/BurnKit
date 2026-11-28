@@ -19,6 +19,7 @@ import SramWorkspace from "../features/diagnostics/SramWorkspace";
 import { useProgrammerConnection } from "../features/programmer/useProgrammerConnection";
 import { useSramWorkflow } from "../features/diagnostics/useSramWorkflow";
 import type { BufferList, ChipDetail, JobResult } from "../shared/contracts";
+import { defaultModel } from "../shared/supportTiers";
 import DemoControls, { type DemoState } from "./DemoControls";
 import Toolbar from "./Toolbar";
 import "./App.css";
@@ -58,6 +59,7 @@ function App() {
         resetConnection,
     } = useProgrammerConnection(demo, busy, setBusy, clearObservedId);
     const programmerModel = programmer?.model ?? null;
+    const pinnedSram = sramEntries(programmerModel ?? defaultModel);
     useModelChipRefresh(demo, programmerModel, chip, setChip);
 
     function record(title: string, detail: string, state: Activity["state"]) {
@@ -259,10 +261,10 @@ function App() {
                 open={pickerOpen}
                 demo={demo}
                 programmerModel={programmerModel}
-                pinned={sramEntries}
+                pinned={pinnedSram}
                 onClose={() => setPickerOpen(false)}
                 onSelectPinned={(entry) => {
-                    const next = sramEntries.find(
+                    const next = pinnedSram.find(
                         ({ name }) => name === entry.name,
                     );
                     if (!next) return;

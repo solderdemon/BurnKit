@@ -3,14 +3,19 @@ mod firmware;
 
 use std::sync::{Arc, atomic::Ordering};
 
-use minipro_core::{MiniproHandle, device::Device, error::Result as ProgrammerResult, operations};
+use minipro_core::{
+    MiniproHandle,
+    device::{Device, ProgrammerModel},
+    error::Result as ProgrammerResult,
+    operations,
+};
 use serde::{Deserialize, Serialize};
 use tauri::{State, ipc::Channel};
 
 use crate::{
     model_profile::ModelProfile,
     programmer::HardwareLock,
-    qualified_profiles,
+    support::{self, SupportTier},
     transaction::{self, TransactionError},
 };
 
@@ -31,15 +36,20 @@ fn sram_profiles() -> Result<Vec<SramProfile>, String> {
     .map_err(|error| format!("Could not load the SRAM test profiles: {error}"))
 }
 
-// The SRAM profiles and firmware cell test were validated on the T48 only.
-fn resolve_profile(profile: &SramProfile) -> Result<Device, String> {
-    let chip = qualified_profiles::find(&profile.profile).map_err(|error| error.to_string())?;
+/// Resolves an SRAM test profile for a model whose support tiers enable it.
+fn resolve_profile(profile: &SramProfile, model: ProgrammerModel) -> Result<Device, String> {
+    let expected = support::sram_test_model(&profile.profile).unwrap_or(ProgrammerModel::T48);
+    let unsupported = || format!("Expected a {expected}; found {model}.");
+    let chip = support::find(&profile.profile, model).map_err(|_| unsupported())?;
+    if support::sram_test_support(model, &chip).tier() == SupportTier::Unavailable {
+        return Err(unsupported());
+    }
     if !chip.is_volatile_sram()
         || chip.word_size() != 1
         || chip.code_memory_bytes() != profile.bytes
         || chip.package_details.pin_count != profile.pins
         || chip.package_details.adapter != 0
-        || ModelProfile::qualified().pin_check_gate_applies(&chip)
+        || ModelProfile::new(model).pin_check_gate_applies(&chip)
     {
         return Err(format!(
             "Unexpected settings for the {} SRAM profile.",
@@ -215,19 +225,11 @@ pub async fn test_sram(
         let profiles = sram_profiles()?;
         let profile = profiles.iter().find(|profile| profile.part == part)
             .ok_or_else(|| "Select a supported SRAM part and package.".to_owned())?;
-        let chip = resolve_profile(profile)?;
         let mut handle = MiniproHandle::open().map_err(|error| SramError {
             message: error.to_string(),
             requires_reconnect: error.is_usb_communication_error(),
         })?;
-        if !ModelProfile::new(handle.info.model).runs_qualified_profiles() {
-            return Err(format!(
-                "Expected a {}; found {}.",
-                ModelProfile::qualified().model(),
-                handle.info.model
-            )
-            .into());
-        }
+        let chip = resolve_profile(profile, handle.info.model)?;
         let firmware = handle.info.firmware_str.clone();
         let use_firmware_cell_test = profile.cell_test_firmware.as_deref() == Some(firmware.as_str());
         let result = transaction::run(&mut handle, |handle| {
@@ -274,7 +276,12 @@ mod tests {
     #[test]
     fn test_chip_options_resolve_to_bundled_direct_zif_sram_profiles() {
         for profile in sram_profiles().unwrap() {
-            resolve_profile(&profile).unwrap_or_else(|error| panic!("{}: {error}", profile.part));
+            resolve_profile(&profile, ProgrammerModel::T48)
+                .unwrap_or_else(|error| panic!("{}: {error}", profile.part));
+            assert_eq!(
+                resolve_profile(&profile, ProgrammerModel::T56).unwrap_err(),
+                "Expected a T48; found T56."
+            );
         }
     }
 }

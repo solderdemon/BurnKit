@@ -11,11 +11,6 @@ pub fn fuse_count(chip: &Device) -> Option<usize> {
     (chip.chip_type == 3).then_some(chip.code_memory_bytes())
 }
 
-pub fn is_atf_profile(name: &str) -> bool {
-    name.get(..3)
-        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ATF"))
-}
-
 pub fn omitted_signature(chip: &Device) -> Option<(usize, String)> {
     let Some(ChipConfig::Pld(config)) = &chip.config else {
         return None;
@@ -284,13 +279,17 @@ pub fn read(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::qualified_profiles::{find, qualified_database};
+    use crate::support::{self, bundled_database};
     use minipro_core::database::find_device;
+
+    fn find(name: &str) -> minipro_core::error::Result<Device> {
+        support::find(name, minipro_core::device::ProgrammerModel::T48)
+    }
 
     #[test]
     fn atf_package_profiles_report_fuses_even_when_direct_zif_jobs_are_unavailable() {
-        let paths = qualified_database();
-        let model = crate::model_profile::ModelProfile::qualified().model();
+        let paths = bundled_database();
+        let model = minipro_core::device::ProgrammerModel::T48;
         for (name, count, direct_zif) in [
             ("ATF16V8B", 2194, true),
             ("ATF16V8B@SOIC20", 2194, false),

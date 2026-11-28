@@ -1,16 +1,21 @@
 import type { ZifPlacement } from "../../shared/contracts";
+import { partSupport } from "../../shared/supportTiers";
 import profiles from "./sramProfiles.json";
 import type { SramProfile } from "./sramTest";
 
-export const sramEntries = profiles.map((profile) => ({
-    name: `${profile.part}@DIP-${profile.pins}`,
-    manufacturer: "Alliance Memory",
-    category: "sram" as const,
-    badge: "SRAM test",
-    profile,
-}));
+// The tier of each test profile on the given programmer model.
+export function sramEntries(model: string) {
+    return profiles.map((profile) => ({
+        name: `${profile.part}@DIP-${profile.pins}`,
+        manufacturer: "Alliance Memory",
+        category: "sram" as const,
+        badge: "SRAM test",
+        support: partSupport(model, profile.profile, "sramTest"),
+        profile,
+    }));
+}
 
-export type SramEntry = (typeof sramEntries)[number];
+export type SramEntry = ReturnType<typeof sramEntries>[number];
 
 const socketPins = 40;
 

@@ -5,7 +5,11 @@ use std::{
 };
 
 use minipro_core::{
-    MiniproHandle, database::DatabasePaths, device::Device, error::MiniproError, operations,
+    MiniproHandle,
+    database::DatabasePaths,
+    device::{Device, ProgrammerModel},
+    error::MiniproError,
+    operations,
 };
 use tauri::{State, ipc::Channel};
 
@@ -17,8 +21,8 @@ use crate::{
     },
     model_profile::{ConnectedModel, ModelProfile},
     pld,
-    programmer::{HardwareLock, UNQUALIFIED_MODEL},
-    qualified_profiles::{self, qualified_database, supports_operation},
+    programmer::HardwareLock,
+    support::{self, ChipSupport, UNQUALIFIED_MODEL},
     transaction::{self, TransactionError},
 };
 
@@ -96,7 +100,7 @@ impl JobUpdates {
 }
 
 fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), JobRejection> {
-    if !profile.runs_qualified_profiles() {
+    if !support::model_is_qualified(profile.model()) {
         return Err(JobRejection::Unavailable {
             message: UNQUALIFIED_MODEL.into(),
         });
@@ -120,7 +124,7 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
             "Confirm the destructive operation before starting.",
         ));
     }
-    if !qualified_profiles::is_candidate(&request.chip_name) {
+    if !support::may_support(profile.model(), &request.chip_name) {
         return Err(JobRejection::Unavailable {
             message: "This chip and operation are unavailable on the T48.".into(),
         });
@@ -146,13 +150,13 @@ pub async fn start_job(
     let profile = connected.profile();
     validate_request(&request, profile)?;
     let reservation = hardware.reserve()?;
-    let paths = qualified_database();
-    let chip = qualified_profiles::find(&request.chip_name).map_err(|error| {
+    let paths = support::bundled_database();
+    let chip = support::find(&request.chip_name, profile.model()).map_err(|error| {
         JobRejection::Unavailable {
             message: error.to_string(),
         }
     })?;
-    if !supports_operation(&chip, request.operation, profile) {
+    if !ChipSupport::resolve(&chip, profile).allows(request.operation) {
         return Err(JobRejection::Unavailable {
             message: "The bundled chip profile does not support this operation.".into(),
         });
@@ -199,6 +203,7 @@ pub async fn start_job(
         paths,
         image,
         operation: request.operation,
+        model: profile.model(),
     };
     tauri::async_runtime::spawn_blocking(move || {
         let mut target_may_have_changed = false;
@@ -252,6 +257,8 @@ struct ChipTarget {
     paths: DatabasePaths,
     image: Option<Arc<[u8]>>,
     operation: JobOperation,
+    /// The model the request was validated for.
+    model: ProgrammerModel,
 }
 
 fn run(
@@ -265,13 +272,9 @@ fn run(
         Ok(handle) => handle,
         Err(error) => return operation_error(error.to_string(), true, false, false),
     };
-    if !ModelProfile::new(handle.info.model).runs_qualified_profiles() {
+    if handle.info.model != target.model {
         return operation_error(
-            format!(
-                "Expected a {}. Found {}.",
-                ModelProfile::qualified().model(),
-                handle.info.model
-            ),
+            format!("Expected a {}. Found {}.", target.model, handle.info.model),
             true,
             false,
             false,
@@ -353,6 +356,7 @@ fn transfer(
         paths,
         operation,
         image,
+        ..
     } = target;
     if pld::supported(chip) {
         return transfer_pld(handle, target, updates, hardware, target_may_have_changed);
@@ -562,8 +566,8 @@ fn operation_error(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::qualified_profiles::QUALIFIED_CHIP;
-    use minipro_core::device::ProgrammerModel;
+
+    const QUALIFIED_CHIP: &str = "SST39SF040";
 
     #[test]
     fn jobs_are_unavailable_on_unqualified_models() {

@@ -375,7 +375,11 @@ pub async fn save_bin(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::qualified_profiles::find;
+    use crate::support;
+
+    fn find(name: &str) -> minipro_core::error::Result<Device> {
+        support::find(name, minipro_core::device::ProgrammerModel::T48)
+    }
 
     fn target() -> Device {
         find("SST39SF040").unwrap()

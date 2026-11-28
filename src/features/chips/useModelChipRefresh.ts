@@ -19,8 +19,8 @@ export function useModelChipRefresh(
         if (demo || !current || current.programmerModel === programmerModel)
             return;
         let active = true;
-        const { name, manufacturer } = current;
-        chipDetail(demo, { name, manufacturer, category: "other" })
+        const { name, manufacturer, support } = current;
+        chipDetail(demo, { name, manufacturer, category: "other", support })
             .then((detail) => {
                 if (active && selected.current?.name === detail.name)
                     setChip(detail);
