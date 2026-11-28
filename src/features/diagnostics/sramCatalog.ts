@@ -7,7 +7,7 @@ import type { SramProfile } from "./sramTest";
 export function sramEntries(model: string) {
     return profiles.map((profile) => ({
         name: `${profile.part}@DIP-${profile.pins}`,
-        manufacturer: "Alliance Memory",
+        manufacturer: profile.manufacturer,
         category: "sram" as const,
         badge: "SRAM test",
         support: partSupport(model, profile.profile, "sramTest"),

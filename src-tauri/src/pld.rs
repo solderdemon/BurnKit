@@ -1,4 +1,4 @@
-//! ATF fuse-map transfers, following the minipro GAL row mapping.
+//! ATF and GAL fuse-map transfers, following the minipro GAL row mapping.
 use minipro_core::{
     MiniproHandle,
     device::{ChipConfig, Device, GalConfig},
@@ -39,18 +39,16 @@ fn config(chip: &Device) -> Result<&GalConfig> {
     let Some(ChipConfig::Pld(config)) = &chip.config else {
         return Err(unsupported);
     };
-    // The bundled 16V8, 20V8 and 22V10 DIP profiles use the GAL row protocol.
-    // Other packages need their own placement and ATF750/2500 need separate mappings.
+    // The bundled 16V8, 20V8 and 22V10 profiles use the GAL row protocol, in
+    // the socket or on an adapter. ATF750/2500 need separate mappings.
+    let named = |prefixes: &[&str]| prefixes.iter().any(|prefix| chip.name.starts_with(prefix));
     let family = match chip.protocol_id {
-        0x2a if chip.name.starts_with("ATF16V8") || chip.name.starts_with("ATF16LV8") => {
-            (20, 32, 64, 60, 82)
-        }
-        0x2b if chip.name.starts_with("ATF20V8") => (24, 40, 64, 60, 82),
-        0x2c if chip.name.starts_with("ATF22V10") => (24, 44, 132, 16, 20),
+        0x2a if named(&["ATF16V8", "ATF16LV8", "GAL16V8"]) => (20, 32, 64, 60, 82),
+        0x2b if named(&["ATF20V8", "GAL20V8"]) => (24, 40, 64, 60, 82),
+        0x2c if named(&["ATF22V10", "GAL22V10"]) => (24, 44, 132, 16, 20),
         _ => return Err(unsupported),
     };
     if fuse_count(chip).is_none()
-        || chip.name.contains('@')
         || chip.package_details.adapter != 0
         || !chip.flags.can_erase
         || chip.flags.custom_protocol
@@ -287,14 +285,17 @@ mod tests {
     }
 
     #[test]
-    fn atf_package_profiles_report_fuses_even_when_direct_zif_jobs_are_unavailable() {
+    fn package_profiles_report_fuses_and_16v8_20v8_22v10_profiles_run() {
         let paths = bundled_database();
         let model = minipro_core::device::ProgrammerModel::T48;
         for (name, count, direct_zif) in [
             ("ATF16V8B", 2194, true),
-            ("ATF16V8B@SOIC20", 2194, false),
+            ("ATF16V8B@SOIC20", 2194, true),
             ("ATF16LV8CZ", 2195, true),
             ("ATF22V10CQ(UES)", 5892, true),
+            ("GAL16V8", 2194, true),
+            ("GAL20V8B", 2706, true),
+            ("GAL22V10D", 5892, true),
             ("ATF750C-TEST", 14504, false),
         ] {
             let chip = find_device(&paths, name, model).unwrap();

@@ -7,7 +7,7 @@ use super::{
     NO_CHIP_ID, NO_CONTACT_CHECK, SupportSummary, UNQUALIFIED_MODEL, UNSUPPORTED_FAMILY,
     UNSUPPORTED_OPERATION, UNSUPPORTED_PACKAGE, ZifPlacement, chip_job_rules, exclusions,
     model_is_qualified, package,
-    rules::{self, Match, Operation, Rule},
+    rules::{Match, Operation, Rule},
 };
 use crate::{jobs::JobOperation, model_profile::ModelProfile};
 
@@ -92,10 +92,7 @@ impl ChipSupport {
         let blocked = if package {
             Blocked::Package
         } else {
-            Blocked::Family(exclusions::family_reason(
-                chip.chip_type,
-                rules::device_protocol(chip),
-            ))
+            Blocked::Family(exclusions::family_reason(chip.chip_type))
         };
         Self::blocked(blocked, profile)
     }
@@ -160,6 +157,8 @@ impl ChipSupport {
         });
         if granted {
             chip_limit(chip, operation, self.profile).unwrap_or(UNSUPPORTED_OPERATION)
+        } else if chip.chip_type == ChipType::Mcu as u32 && operation.is_destructive() {
+            exclusions::MCU
         } else {
             UNSUPPORTED_OPERATION
         }

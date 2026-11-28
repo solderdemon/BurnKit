@@ -4,18 +4,126 @@
         "profile": "628512",
         "pins": 32,
         "bytes": 524288,
-        "cellTestFirmware": "00.1.39"
+        "cellTestFirmware": "00.1.39",
+        "manufacturer": "Alliance Memory"
     },
     {
         "part": "AS6C62256-55PCN",
         "profile": "62256",
         "pins": 28,
-        "bytes": 32768
+        "bytes": 32768,
+        "manufacturer": "Alliance Memory"
     },
     {
         "part": "AS6C6264-55PCN",
         "profile": "6264",
         "pins": 28,
-        "bytes": 8192
+        "bytes": 8192,
+        "manufacturer": "Alliance Memory"
+    },
+    {
+        "part": "6116",
+        "profile": "6116",
+        "pins": 24,
+        "bytes": 2048,
+        "manufacturer": "Generic"
+    },
+    {
+        "part": "6164",
+        "profile": "6164",
+        "pins": 28,
+        "bytes": 8192,
+        "manufacturer": "Generic"
+    },
+    {
+        "part": "61256",
+        "profile": "61256",
+        "pins": 28,
+        "bytes": 32768,
+        "manufacturer": "Generic"
+    },
+    {
+        "part": "61512",
+        "profile": "61512",
+        "pins": 32,
+        "bytes": 65536,
+        "manufacturer": "Generic"
+    },
+    {
+        "part": "62512",
+        "profile": "62512",
+        "pins": 32,
+        "bytes": 65536,
+        "manufacturer": "Generic"
+    },
+    {
+        "part": "628128",
+        "profile": "628128",
+        "pins": 32,
+        "bytes": 131072,
+        "manufacturer": "Generic"
+    },
+    {
+        "part": "628256",
+        "profile": "628256",
+        "pins": 32,
+        "bytes": 262144,
+        "manufacturer": "Generic"
+    },
+    {
+        "part": "W2464",
+        "profile": "W2464",
+        "pins": 28,
+        "bytes": 8192,
+        "manufacturer": "Winbond"
+    },
+    {
+        "part": "W2465",
+        "profile": "W2465",
+        "pins": 28,
+        "bytes": 8192,
+        "manufacturer": "Winbond"
+    },
+    {
+        "part": "W24256",
+        "profile": "W24256",
+        "pins": 28,
+        "bytes": 32768,
+        "manufacturer": "Winbond"
+    },
+    {
+        "part": "W24257A",
+        "profile": "W24257A",
+        "pins": 28,
+        "bytes": 32768,
+        "manufacturer": "Winbond"
+    },
+    {
+        "part": "W24512",
+        "profile": "W24512",
+        "pins": 32,
+        "bytes": 65536,
+        "manufacturer": "Winbond"
+    },
+    {
+        "part": "W24010",
+        "profile": "W24010",
+        "pins": 32,
+        "bytes": 131072,
+        "manufacturer": "Winbond"
+    },
+    {
+        "part": "W24020",
+        "profile": "W24020",
+        "pins": 32,
+        "bytes": 262144,
+        "manufacturer": "Winbond"
+    },
+    {
+        "part": "W24040",
+        "profile": "W24040",
+        "pins": 32,
+        "bytes": 524288,
+        "manufacturer": "Winbond"
     }
 ]

@@ -136,19 +136,11 @@ fn adapter_packages_show_the_catalog_package_instead_of_a_placement() {
 
 #[test]
 fn chips_the_job_engine_cannot_run_stay_unavailable() {
-    // 16-bit organisation, in a listed family and in an unlisted one.
-    for name in ["ACE93C46(x16)", "AM27C1024@DIP40"] {
-        let part = chip(name);
-        assert_eq!(part.flags.data_org, DataOrg::Words, "{name}");
-        let support = ChipSupport::resolve(&part, t48());
-        assert_eq!(support.summary().tier(), SupportTier::Unavailable, "{name}");
-        assert_eq!(
-            support.reason(&part, JobOperation::Read),
-            exclusions::WORD_MEMORY
-        );
-    }
-    let byte_wide = chip("ACE93C46(x8)");
-    assert!(ChipSupport::resolve(&byte_wide, t48()).allows(JobOperation::Read));
+    // In-circuit only, without a socket connection.
+    let part = chip("PIC18F24J10(ISP)");
+    let support = ChipSupport::resolve(&part, t48());
+    assert_eq!(support.summary().reason(), Some(exclusions::IN_SYSTEM));
+    assert!(!support.allows(JobOperation::Read));
     // Beyond the 128 MiB image limit.
     let large = chip("GD55B02GE@WSON8");
     let support = ChipSupport::resolve(&large, t48());
@@ -157,51 +149,68 @@ fn chips_the_job_engine_cannot_run_stay_unavailable() {
 }
 
 #[test]
+fn word_memories_are_sized_in_bytes() {
+    for (name, bytes) in [("ACE93C46(x16)", 128), ("AM27C1024@DIP40", 131_072)] {
+        let part = chip(name);
+        assert_eq!(part.flags.data_org, DataOrg::Words, "{name}");
+        assert_eq!(part.code_memory_bytes(), bytes, "{name}");
+        assert!(
+            ChipSupport::resolve(&part, t48()).allows(JobOperation::Read),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn microcontrollers_and_nvram_are_read_only() {
+    use JobOperation::*;
+    assert_eq!(
+        enabled("ATMEGA328P@DIP28", t48()),
+        [ReadId, Read, BlankCheck, Verify]
+    );
+    let mcu = chip("ATMEGA328P@DIP28");
+    let support = ChipSupport::resolve(&mcu, t48());
+    assert_eq!(support.reason(&mcu, Program), exclusions::MCU);
+    assert_eq!(support.reason(&mcu, Erase), exclusions::MCU);
+    assert_eq!(enabled("DS1225(RW)", t48()), [Read, Verify]);
+    for (entry, record) in T48_CATALOG.iter() {
+        if entry.chip_type != ChipType::Memory as u32 && entry.chip_type != ChipType::Pld as u32 {
+            let support = ChipSupport::resolve(record.as_ref().unwrap(), t48());
+            assert!(!support.allows(Program), "{}", entry.name);
+            assert!(!support.allows(Erase), "{}", entry.name);
+        }
+    }
+}
+
+#[test]
 fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
     let protocols = default_protocols();
     let mut tiers = [0usize; 3];
     let mut excluded = 0;
     for (entry, record) in T48_CATALOG.iter() {
-        let summary = listed_support(entry, record.as_ref());
+        let record = record.as_ref().unwrap();
+        let summary = listed_support(entry, Some(record));
         tiers[summary.tier() as usize] += 1;
-        let explicit = entry.name == "SST39SF040"
-            || (entry.chip_type == ChipType::Pld as u32 && entry.name.starts_with("ATF"));
-        if explicit {
-            continue;
-        }
-        if entry.chip_type == ChipType::Logic as u32 {
-            // The logic test rule, not the memory default.
-            assert_eq!(summary.tier(), SupportTier::Experimental, "{}", entry.name);
-            continue;
-        }
-        let memory = entry.chip_type == ChipType::Memory as u32;
-        if memory && protocols.contains(&entry.protocol_id) {
-            let record = record.as_ref().unwrap();
-            if let Some(reason) = exclusions::unsupported_chip(record) {
-                assert_eq!(summary.tier(), SupportTier::Unavailable, "{}", entry.name);
-                assert_eq!(summary.reason(), Some(reason), "{}", entry.name);
-                excluded += 1;
-                continue;
-            }
-            assert_eq!(summary.tier(), SupportTier::Experimental, "{}", entry.name);
-            assert!(
-                ChipSupport::resolve(record, t48()).family_default(),
-                "{}",
-                entry.name
-            );
-            continue;
-        }
-        assert_eq!(summary.tier(), SupportTier::Unavailable, "{}", entry.name);
-        let expected = match ChipType::try_from(entry.chip_type) {
-            Ok(ChipType::Mcu) => exclusions::MCU,
-            Ok(ChipType::Nand) => exclusions::NAND,
-            Ok(ChipType::Emmc) => exclusions::EMMC,
-            Ok(ChipType::Pld) => exclusions::PLD,
-            Ok(ChipType::Sram) => exclusions::SRAM,
-            Ok(ChipType::Vga) => exclusions::EDID,
-            _ => summary.reason().unwrap(),
+        let unnamed_pld = !["16V8", "16LV8", "20V8", "22V10"]
+            .iter()
+            .any(|family| entry.name.contains(family));
+        let protocol = entry.protocol_id;
+        let covered = match ChipType::try_from(entry.chip_type).unwrap() {
+            ChipType::Memory => protocols.contains(&protocol) || [0x30, 0x34].contains(&protocol),
+            ChipType::Mcu => (0x17..=0x25).contains(&protocol),
+            ChipType::Sram => [0x07, 0x0b, 0x0e, 0x2f].contains(&protocol),
+            ChipType::Pld => !unnamed_pld,
+            ChipType::Logic => true,
+            _ => false,
         };
-        assert_eq!(summary.reason(), Some(expected), "{}", entry.name);
+        let expected = if !covered {
+            Some(exclusions::family_reason(entry.chip_type))
+        } else {
+            let reason = exclusions::unsupported_chip(record);
+            excluded += usize::from(reason.is_some());
+            reason
+        };
+        assert_eq!(summary.reason(), expected, "{}", entry.name);
     }
     let [verified, experimental, unavailable] = tiers;
     eprintln!(
@@ -210,8 +219,8 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
     );
     assert_eq!(verified, 1);
     assert_eq!(verified + experimental + unavailable, T48_CATALOG.len());
-    // x16 Microwire parts and memories over 128 MiB.
-    assert_eq!(excluded, 1410);
+    // Memories over 128 MiB and in-circuit-only microcontrollers.
+    assert_eq!(excluded, 142);
 }
 
 #[test]

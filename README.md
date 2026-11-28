@@ -14,9 +14,9 @@ BurnKit is in active development, and only the T48 programmer is supported today
 
 **Confirmed on real hardware** (recorded in [`docs/t48-integration.md`](docs/t48-integration.md)): the full cycle on the SST39SF040 (DIP-32) and the SRAM test on the AS6C4008, both on a T48.
 
-**Enabled from the catalog but not yet confirmed:** 8-bit parallel and SPI flash, EPROM, and EEPROM, the ATF PLD profiles, the two smaller SRAM tests, and the logic IC tests. For such a chip, start with **Read** and **Read ID**, read twice, and compare the dumps. Keep a backup, and try Erase or Program only on a chip you can afford to lose.
+**Enabled from the catalog but not yet confirmed:** 8-bit and 16-bit parallel flash, SPI flash, EPROM, and EEPROM, the ATF and GAL 16V8, 20V8, and 22V10 profiles, the other SRAM tests, and the logic IC tests. Microcontrollers and battery-backed or ferroelectric RAM can be read and verified, but not written. For such a chip, start with **Read** and **Read ID**, read twice, and compare the dumps. Keep a backup, and try Erase or Program only on a chip you can afford to lose.
 
-**Not implemented yet:** microcontrollers, NAND flash, eMMC, 16-bit memories, PLDs other than the ATF profiles, writing chips with write protection or without an electrical erase, and programmers other than the T48. The picker and inspector show the reason for these.
+**Not implemented yet:** erasing and programming microcontrollers, in-circuit programming, NAND flash, eMMC, bipolar PROMs, memories over 128 MiB, PLDs other than the 16V8, 20V8, and 22V10, writing chips with write protection or without an electrical erase, and programmers other than the T48. The picker and inspector show the reason for these.
 
 ### Reporting a problem
 

@@ -953,7 +953,13 @@ pub fn blank_check(handle: &mut MiniproHandle) -> Result<()> {
         );
         let mut ds = DataSet {
             data: vec![0u8; block],
-            address: offset as u32,
+            // BurnKit: word-organised chips take word addresses, as in
+            // `read_chip_buffer`.
+            address: if word_org {
+                (offset as u32) >> 1
+            } else {
+                offset as u32
+            },
             block_count: (block / 64) as u32,
             page_type: 0x00,
             init: offset == 0,

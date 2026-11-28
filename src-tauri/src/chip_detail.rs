@@ -257,13 +257,18 @@ mod tests {
 
         let (chip, support) = resolve_chip("ATMEGA328P@DIP28", t48).unwrap();
         let mcu = detail(chip, &support, t48);
-        assert!(!mcu.capabilities.read.available);
-        assert_ne!(mcu.capabilities.read.reason, UNSUPPORTED_FAMILY);
+        assert!(mcu.capabilities.read.available);
+        assert!(!mcu.capabilities.program.available);
+        assert_eq!(mcu.support.tier(), SupportTier::Experimental);
+
+        let (chip, support) = resolve_chip("PIC18F24J10(ISP)", t48).unwrap();
+        let in_circuit = detail(chip, &support, t48);
+        assert!(!in_circuit.capabilities.read.available);
+        assert_ne!(in_circuit.capabilities.read.reason, UNSUPPORTED_FAMILY);
         assert_eq!(
-            mcu.capabilities.check_contacts.reason,
-            mcu.capabilities.read.reason
+            in_circuit.capabilities.check_contacts.reason,
+            in_circuit.capabilities.read.reason
         );
-        assert_eq!(mcu.support.tier(), SupportTier::Unavailable);
     }
 
     #[test]

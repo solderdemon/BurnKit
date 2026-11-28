@@ -189,7 +189,7 @@ fn stable_reads_are_admitted_exactly_where_read_is() {
     for opened in ["SST39SF040@PLCC32", "AT28C256", "W25Q64FV"] {
         assert!(admitted(&request(opened, JobOperation::Read, Some(2)), t48));
     }
-    for refused in ["ATF16V8B@SOIC20", "628512", "AM27C1024@DIP40"] {
+    for refused in ["ATF750C-TEST", "628512", "PIC18F24J10(ISP)"] {
         assert!(!admitted(
             &request(refused, JobOperation::Read, Some(2)),
             t48

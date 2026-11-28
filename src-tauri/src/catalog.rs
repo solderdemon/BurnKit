@@ -217,7 +217,7 @@ mod tests {
         assert_eq!(tier(&t48, "SST39SF040"), SupportTier::Verified);
         assert_eq!(tier(&t48, "ATF22V10C"), SupportTier::Experimental);
         assert_eq!(tier(&t48, "SST39SF040@PLCC32"), SupportTier::Experimental);
-        assert_eq!(tier(&t48, "ATMEGA328P@DIP28"), SupportTier::Unavailable);
+        assert_eq!(tier(&t48, "ATMEGA328P@DIP28"), SupportTier::Experimental);
         assert_eq!(tier(&t56, "SST39SF040"), SupportTier::Unavailable);
     }
 
@@ -286,7 +286,7 @@ mod tests {
         }
         assert!(checked >= index.len().div_ceil(2500) + logic.len());
         let tier = |name: &str| catalog_matches(&index, name, None)[0].support.tier();
-        assert_eq!(tier("ACE93C46(x16)"), SupportTier::Unavailable);
+        assert_eq!(tier("ACE93C46(x16)"), SupportTier::Experimental);
         assert_eq!(tier("ACE93C46(x8)"), SupportTier::Experimental);
         assert_eq!(tier("GD55B02GE@WSON8"), SupportTier::Unavailable);
     }

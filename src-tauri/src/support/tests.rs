@@ -119,7 +119,7 @@ fn explicit_rules_keep_their_operations() {
         [ReadId, Read, BlankCheck, Verify, Program, Erase]
     );
     assert_eq!(enabled("ATF22V10C", t48()), [Read, Verify, Program, Erase]);
-    for name in ["ATF750C-TEST", "ATF16V8B@SOIC20", "628512"] {
+    for name in ["ATF750C-TEST", "628512"] {
         assert!(enabled(name, t48()).is_empty(), "{name}");
     }
     for model in OTHER_MODELS {
@@ -150,15 +150,11 @@ fn tiers_and_reasons_follow_the_rules() {
 
     let variant = chip("ATF16V8B@SOIC20");
     let support = ChipSupport::resolve(&variant, t48());
-    assert_eq!(support.summary().tier(), SupportTier::Unavailable);
-    assert_eq!(
-        support.reason(&variant, JobOperation::Read),
-        UNSUPPORTED_PACKAGE
-    );
-    let other = chip("ATMEGA328P@DIP28");
+    assert_eq!(support.summary().tier(), SupportTier::Experimental);
+    assert!(support.placement(&variant, t48()).is_none());
+    let other = chip("ATF750C-TEST");
     let support = ChipSupport::resolve(&other, t48());
-    assert_eq!(support.reason(&other, JobOperation::Read), exclusions::MCU);
-    assert_eq!(support.summary().reason(), Some(exclusions::MCU));
+    assert_eq!(support.summary().reason(), Some(exclusions::PLD));
     let support = ChipSupport::resolve(&flash, ModelProfile::new(ProgrammerModel::T56));
     assert_eq!(support.summary().tier(), SupportTier::Unavailable);
     assert_eq!(
@@ -237,7 +233,8 @@ fn previous_candidate(entry: &DeviceListItem) -> bool {
             && entry
                 .name
                 .get(..3)
-                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ATF")))
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ATF"))
+            && !entry.name.contains('@'))
 }
 
 #[test]

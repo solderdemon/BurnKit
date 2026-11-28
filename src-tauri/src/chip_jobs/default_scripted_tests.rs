@@ -225,3 +225,60 @@ fn a_default_entry_erase_restarts_the_transaction_before_the_blank_check() {
     assert!(transport.failures().is_empty());
     assert_eq!(transport.pending(), 0);
 }
+
+const READ_CODE: u8 = 0x0D;
+
+/// The addresses of the read commands sent for a job.
+fn read_addresses(transport: &ScriptedTransport) -> Vec<u32> {
+    transport
+        .sent_on(EP_CMD_OUT)
+        .iter()
+        .filter(|packet| packet.first() == Some(&READ_CODE))
+        .map(|packet| u32::from_le_bytes(packet[4..8].try_into().unwrap()))
+        .collect()
+}
+
+#[test]
+fn word_memories_read_and_blank_check_with_word_addresses() {
+    let part = chip("AM27C1024@DIP40");
+    let blocks = part.code_memory_bytes() / usize::from(part.read_buffer_size);
+    let expected: Vec<_> = (0..blocks)
+        .map(|block| (block * usize::from(part.read_buffer_size) / 2) as u32)
+        .collect();
+    for operation in [JobOperation::Read, JobOperation::BlankCheck] {
+        let transport = fake_t48(&part, |_| 0xFF);
+        let (result, changed) = run(&transport, part.clone(), operation, &BufferStore::default());
+        assert!(
+            matches!(
+                result,
+                JobResult::ReadComplete { .. }
+                    | JobResult::BlankCheck {
+                        first_non_blank_address: None,
+                        ..
+                    }
+            ),
+            "{result:?}"
+        );
+        assert!(!changed);
+        assert_eq!(read_addresses(&transport), expected);
+        assert!(transport.failures().is_empty());
+    }
+}
+
+#[test]
+fn microcontrollers_read_their_code_memory() {
+    for name in ["ATMEGA328P@DIP28", "PIC12F1822@DIP8"] {
+        let part = chip(name);
+        let buffers = BufferStore::default();
+        let transport = fake_t48(&part, |address| address as u8);
+        let (result, changed) = run(&transport, part.clone(), JobOperation::Read, &buffers);
+        assert!(
+            matches!(result, JobResult::ReadComplete { .. }),
+            "{name}: {result:?}"
+        );
+        assert!(!changed, "{name}");
+        assert_begin_carries_the_catalog_entry(&transport, &part);
+        assert!(!commands(&transport).contains(&ERASE), "{name}");
+        assert!(transport.failures().is_empty(), "{name}");
+    }
+}

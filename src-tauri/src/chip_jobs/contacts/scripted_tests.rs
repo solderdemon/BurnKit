@@ -286,7 +286,7 @@ fn the_standalone_check_is_refused_where_the_tiers_allow_nothing() {
     assert!(admit(&request, t48()).is_ok());
 
     // Unavailable entries on the T48.
-    for name in ["AM27C1024@DIP40", "628512"] {
+    for name in ["PIC18F24J10(ISP)", "628512"] {
         let request = check_request(name);
         assert!(
             matches!(

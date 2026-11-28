@@ -30,12 +30,13 @@
             }
         },
         {
-            "id": "t48-atf16v8-dip20",
+            "id": "t48-16v8",
             "model": "T48",
             "match": {
                 "chipType": 3,
                 "protocols": ["0x2a"],
-                "namePrefixes": ["ATF16V8", "ATF16LV8"],
+                "namePrefixes": ["ATF16V8", "ATF16LV8", "GAL16V8"],
+                "packageVariants": true,
                 "pins": 20,
                 "adapter": 0
             },
@@ -43,12 +44,13 @@
             "operations": ["read", "erase", "program", "verify"]
         },
         {
-            "id": "t48-atf20v8-dip24",
+            "id": "t48-20v8",
             "model": "T48",
             "match": {
                 "chipType": 3,
                 "protocols": ["0x2b"],
-                "namePrefixes": ["ATF20V8"],
+                "namePrefixes": ["ATF20V8", "GAL20V8"],
+                "packageVariants": true,
                 "pins": 24,
                 "adapter": 0
             },
@@ -56,12 +58,13 @@
             "operations": ["read", "erase", "program", "verify"]
         },
         {
-            "id": "t48-atf22v10-dip24",
+            "id": "t48-22v10",
             "model": "T48",
             "match": {
                 "chipType": 3,
                 "protocols": ["0x2c"],
-                "namePrefixes": ["ATF22V10"],
+                "namePrefixes": ["ATF22V10", "GAL22V10"],
+                "packageVariants": true,
                 "pins": 24,
                 "adapter": 0
             },
@@ -113,6 +116,186 @@
             "operations": ["sramTest"]
         },
         {
+            "id": "t48-sram-6116-dip24",
+            "model": "T48",
+            "match": {
+                "part": "6116",
+                "pins": 24,
+                "adapter": 0,
+                "codeBytes": 2048
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-6164-dip28",
+            "model": "T48",
+            "match": {
+                "part": "6164",
+                "pins": 28,
+                "adapter": 0,
+                "codeBytes": 8192
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-61256-dip28",
+            "model": "T48",
+            "match": {
+                "part": "61256",
+                "pins": 28,
+                "adapter": 0,
+                "codeBytes": 32768
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-61512-dip32",
+            "model": "T48",
+            "match": {
+                "part": "61512",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 65536
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-62512-dip32",
+            "model": "T48",
+            "match": {
+                "part": "62512",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 65536
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-628128-dip32",
+            "model": "T48",
+            "match": {
+                "part": "628128",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 131072
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-628256-dip32",
+            "model": "T48",
+            "match": {
+                "part": "628256",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 262144
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-w2464-dip28",
+            "model": "T48",
+            "match": {
+                "part": "W2464",
+                "pins": 28,
+                "adapter": 0,
+                "codeBytes": 8192
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-w2465-dip28",
+            "model": "T48",
+            "match": {
+                "part": "W2465",
+                "pins": 28,
+                "adapter": 0,
+                "codeBytes": 8192
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-w24256-dip28",
+            "model": "T48",
+            "match": {
+                "part": "W24256",
+                "pins": 28,
+                "adapter": 0,
+                "codeBytes": 32768
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-w24257a-dip28",
+            "model": "T48",
+            "match": {
+                "part": "W24257A",
+                "pins": 28,
+                "adapter": 0,
+                "codeBytes": 32768
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-w24512-dip32",
+            "model": "T48",
+            "match": {
+                "part": "W24512",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 65536
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-w24010-dip32",
+            "model": "T48",
+            "match": {
+                "part": "W24010",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 131072
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-w24020-dip32",
+            "model": "T48",
+            "match": {
+                "part": "W24020",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 262144
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
+            "id": "t48-sram-w24040-dip32",
+            "model": "T48",
+            "match": {
+                "part": "W24040",
+                "pins": 32,
+                "adapter": 0,
+                "codeBytes": 524288
+            },
+            "tier": "experimental",
+            "operations": ["sramTest"]
+        },
+        {
             "id": "t48-logic-ic-test",
             "model": "T48",
             "match": {
@@ -137,13 +320,16 @@
                     "0x06",
                     "0x07",
                     "0x08",
+                    "0x09",
                     "0x0a",
                     "0x0b",
                     "0x0d",
                     "0x0f",
                     "0x10",
                     "0x11",
+                    "0x12",
                     "0x13",
+                    "0x14",
                     "0x15"
                 ],
                 "packageVariants": true
@@ -157,6 +343,66 @@
                 "erase",
                 "program"
             ],
+            "familyDefault": true
+        },
+        {
+            "id": "t48-memory-read-only-default",
+            "model": "T48",
+            "match": {
+                "chipType": 1,
+                "protocols": [
+                    "0x30",
+                    "0x34"
+                ],
+                "packageVariants": true
+            },
+            "tier": "experimental",
+            "operations": ["read", "readId", "blankCheck", "verify"],
+            "familyDefault": true
+        },
+        {
+            "id": "t48-mcu-read-only-default",
+            "model": "T48",
+            "match": {
+                "chipType": 2,
+                "protocols": [
+                    "0x17",
+                    "0x18",
+                    "0x19",
+                    "0x1a",
+                    "0x1b",
+                    "0x1c",
+                    "0x1d",
+                    "0x1e",
+                    "0x1f",
+                    "0x20",
+                    "0x21",
+                    "0x22",
+                    "0x23",
+                    "0x24",
+                    "0x25"
+                ],
+                "packageVariants": true
+            },
+            "tier": "experimental",
+            "operations": ["read", "readId", "blankCheck", "verify"],
+            "familyDefault": true
+        },
+        {
+            "id": "t48-nvram-read-only-default",
+            "model": "T48",
+            "match": {
+                "chipType": 4,
+                "protocols": [
+                    "0x07",
+                    "0x0b",
+                    "0x0e",
+                    "0x2f"
+                ],
+                "packageVariants": true
+            },
+            "tier": "experimental",
+            "operations": ["read", "verify"],
             "familyDefault": true
         }
     ]

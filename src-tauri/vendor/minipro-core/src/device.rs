@@ -846,9 +846,11 @@ impl Device {
         self.flags.word_size as usize
     }
 
-    /// Total code memory in bytes.
+    /// Total code memory in bytes. The catalog lists the size in bytes for
+    /// word-organised chips too (BurnKit: not multiplied by the word size;
+    /// an AM27C1024, 128 KiB, lists 0x20000).
     pub fn code_memory_bytes(&self) -> usize {
-        self.code_memory_size as usize * self.word_size()
+        self.code_memory_size as usize
     }
 
     /// Volatile SRAM (XGecu "(TEST)" class): the chip is powered only for

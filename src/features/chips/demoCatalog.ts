@@ -17,9 +17,9 @@ const reasons = {
         "This chip uses write protection, which BurnKit cannot clear yet. Erase and Program are disabled.",
     noErase:
         "This chip has no electrical erase. Erasing and programming it are not supported yet.",
-    package: "This package is not supported for this chip family yet.",
+    pld: "Of the PLD and GAL parts, only the 16V8, 20V8, and 22V10 profiles are supported.",
     nand: "NAND flash needs bad-block handling, which BurnKit does not have yet.",
-    mcu: "Microcontrollers need fuse and lock-bit handling, which BurnKit does not have yet.",
+    mcu: "Erasing and programming microcontrollers need fuse and lock-bit handling, which BurnKit does not have yet.",
     unsupported: "This operation is not supported for this chip yet.",
 };
 
@@ -113,16 +113,18 @@ const parts: DemoPart[] = [
         name: "ATMEGA328P@DIP28",
         manufacturer: "Microchip",
         category: "mcu",
-        unavailableReason: reasons.mcu,
+        familyDefault: true,
         bytes: 32768,
         pins: 28,
+        expectedId: 0x1e950f,
+        noWrite: reasons.mcu,
     },
     {
-        name: "ATF22V10C@DIP24",
+        name: "ATF750C@DIP24",
         manufacturer: "Microchip",
         category: "pld",
-        unavailableReason: reasons.package,
-        bytes: 732,
+        unavailableReason: reasons.pld,
+        bytes: 14504,
         pins: 24,
     },
     // The demo socket's 7400 and the catalog parts listed with it.

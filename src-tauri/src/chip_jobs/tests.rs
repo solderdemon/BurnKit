@@ -59,7 +59,7 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
     assert!(validate_request(&request, t48).is_ok());
     request.image = None;
     request.operation = JobOperation::ReadId;
-    request.chip_name = "ATMEGA328P@DIP28".into();
+    request.chip_name = "PIC18F24J10(ISP)".into();
     assert!(matches!(
         validate_request(&request, t48).and_then(|()| admit(&request, t48).map(|_| ())),
         Err(JobRejection::Unavailable { .. })
