@@ -13,7 +13,7 @@ BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `mini
 | Programmer | T48 only, detected automatically. Firmware `00.1.39` is the tested version. |
 | Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF PLD profiles. |
 | Diagnostics | SRAM tests for three AS6C parts. The AS6C4008-55PCN is validated on hardware; the two smaller parts are pending. |
-| Files | Raw BIN open and save, and JEDEC for PLDs. |
+| Files | BIN, Intel HEX, and S-Record open and save, with an address and gap preview, and JEDEC for PLDs. |
 | Workspace | Chip picker with type filters, hex view, chip inspector, socket placement diagram, activity panel, and a hardware-free demo mode. |
 | Packaging | An unsigned Apple Silicon DMG builds and runs. Signing and notarization are open. |
 
@@ -64,7 +64,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [ ] Qualify SPI NOR flash (25-series) in SOIC-8 and DIP-8 with an adapter, including SPI autodetect.
 - [ ] Qualify I²C (24-series), Microwire (93-series), and SPI (25/95-series) EEPROMs.
 - [ ] Qualify 27-series EPROMs, 28-series EEPROMs, and the remaining parallel NOR families.
-- [ ] Open and save Intel HEX and S-Record, with address and checksum validation and a preview of offsets and gaps.
+- [x] Open and save Intel HEX and S-Record, with address and checksum validation and a preview of offsets and gaps.
 - [ ] Add stable reads, image-versus-dump comparison with difference navigation, and a byte inspector.
 - [ ] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram.
 - [ ] Validate the SRAM tests on the AS6C62256-55PCN and AS6C6264-55PCN.

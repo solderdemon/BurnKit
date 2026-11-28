@@ -3,11 +3,84 @@ type Translate = (
     values?: Record<string, string | number>,
 ) => string;
 
-type Pattern = { expression: RegExp; key: string; fields: string[] };
+type Pattern = {
+    expression: RegExp;
+    key: string;
+    fields: string[];
+    /** Fields that hold another message to translate. */
+    nested?: string[];
+};
+
+const address = "(0x[0-9A-F]+)";
 
 // The hardware library currently returns formatted messages. Keep this adapter at
 // the boundary so localized UI code does not depend on English error wording.
 const patterns: Pattern[] = [
+    {
+        expression: /^Could not read the file as (Intel HEX|S-Record)\. (.+)$/,
+        key: "errors.imageReadAs",
+        fields: ["format", "detail"],
+        nested: ["detail"],
+    },
+    {
+        expression: /^Line (\d+): (.+)$/,
+        key: "errors.imageLine",
+        fields: ["line", "detail"],
+        nested: ["detail"],
+    },
+    {
+        expression: new RegExp(
+            `^The record checksum is ${address}, but its content requires ${address}\\.$`,
+        ),
+        key: "errors.recordChecksum",
+        fields: ["actual", "expected"],
+    },
+    {
+        expression: /^Unsupported record type (\S+)\.$/,
+        key: "errors.recordType",
+        fields: ["type"],
+    },
+    {
+        expression: new RegExp(
+            `^Data at ${address} conflicts with an earlier record \\(${address} here, ${address} before\\)\\.$`,
+        ),
+        key: "errors.recordConflict",
+        fields: ["address", "actual", "expected"],
+    },
+    {
+        expression: new RegExp(
+            `^The data spans more than 128 MiB from the lowest address ${address}\\.$`,
+        ),
+        key: "errors.recordSpan",
+        fields: ["address"],
+    },
+    {
+        expression: new RegExp(
+            `^The address ${address} is beyond the 32-bit address space\\.$`,
+        ),
+        key: "errors.recordBeyond32Bit",
+        fields: ["address"],
+    },
+    {
+        expression:
+            /^The record count is (\d+), but the file has (\d+) data records\.$/,
+        key: "errors.recordCount",
+        fields: ["expected", "actual"],
+    },
+    {
+        expression: new RegExp(
+            `^Data at ${address} is below the base address ${address}\\.$`,
+        ),
+        key: "errors.importBelowBase",
+        fields: ["lowest", "base"],
+    },
+    {
+        expression: new RegExp(
+            `^With base address ${address}, the image would be (\\d+) bytes\\. The limit is 128 MiB\\.$`,
+        ),
+        key: "errors.importTooLarge",
+        fields: ["base", "size"],
+    },
     {
         expression: /^Expected a T48\. Found (.+)\.$/,
         key: "errors.expectedT48",
@@ -126,13 +199,22 @@ export function translateMessage(
                 translateMessage(reconnect[1], translate) ??
                 translate(reconnect[1]),
         });
-    for (const { expression, key, fields } of patterns) {
+    for (const { expression, key, fields, nested = [] } of patterns) {
         const match = expression.exec(message);
         if (match) {
             return translate(
                 key,
                 Object.fromEntries(
-                    fields.map((field, index) => [field, match[index + 1]]),
+                    fields.map((field, index) => {
+                        const value = match[index + 1];
+                        return [
+                            field,
+                            nested.includes(field)
+                                ? (translateMessage(value, translate) ??
+                                  translate(value))
+                                : value,
+                        ];
+                    }),
                 ),
             );
         }

@@ -151,6 +151,32 @@ export interface BufferReference {
     revision: number;
 }
 
+export type ImageFormat = "bin" | "intelHex" | "sRecord" | "jedec";
+
+export interface AddressRange {
+    start: number;
+    end: number;
+}
+
+/** Address facts for an image read from Intel HEX or S-Record. */
+export interface ImageLayout {
+    lowestAddress: number;
+    highestAddress: number;
+    /** The file address that maps to buffer offset 0. */
+    baseAddress: number;
+    dataBytes: number;
+    rangeCount: number;
+    /** The first ranges only; rangeCount covers all of them. */
+    ranges: AddressRange[];
+    gapCount: number;
+    gapBytes: number;
+    leadingFill: number;
+    fill: number;
+    startAddress: number | null;
+    endRecord: boolean;
+    duplicateBytes: number;
+}
+
 export interface BufferMetadata extends BufferReference {
     id: "image" | "dump";
     source: string;
@@ -158,7 +184,21 @@ export interface BufferMetadata extends BufferReference {
     crc32: string;
     chipName: string | null;
     region: string;
+    /** The file format the image was read from; null for a chip dump. */
+    format: ImageFormat | null;
+    layout: ImageLayout | null;
 }
+
+export interface ImportPreview {
+    token: number;
+    source: string;
+    format: ImageFormat;
+    layout: ImageLayout;
+}
+
+export type OpenOutcome =
+    | { kind: "loaded"; buffer: BufferMetadata }
+    | { kind: "preview"; preview: ImportPreview };
 
 export interface BufferList {
     image: BufferMetadata | null;

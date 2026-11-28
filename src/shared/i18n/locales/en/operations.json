@@ -56,7 +56,7 @@
     "imageRequired": "Open a firmware image or select a chip dump first.",
     "verifyingBuffer": "Verifying code memory against the buffer…",
     "jedecRequired": "Select a JEDEC fuse map for this PLD.",
-    "binRequired": "Select a BIN image for this chip.",
+    "binRequired": "Select a BIN, Intel HEX, or S-Record image for this chip.",
     "eraseChipDetails": "{{count}}-pin DIP · {{model}} ZIF · Code memory · {{size}}",
     "idComparison": "{{result}} Expected {{expected}}, observed {{observed}}.",
     "atAddress": " at {{address}}",

@@ -32,9 +32,7 @@
     "notConnected": "Не підключено",
     "connected": "Підключено",
     "fileMenu": "Файл",
-    "saveBinAs": "Зберегти BIN як…",
     "openImageTitle": "Відкрити образ",
-    "saveBinTitle": "Зберегти BIN як",
     "firmwareImages": "Образи прошивки",
     "rawBinary": "Двійковий файл",
     "saveLogTitle": "Зберегти журнал запису",
@@ -43,5 +41,11 @@
     "demoTransfer": "Передавання · 42%",
     "demoLabel": "Демо",
     "spaceKey": "Пробіл",
-    "seconds": "с"
+    "seconds": "с",
+    "saveImageTitle": "Зберегти образ як",
+    "intelHexFiles": "Intel HEX",
+    "sRecordFiles": "S-Record",
+    "demoImage": "Демо-образ",
+    "demoRawBin": "Сирий BIN",
+    "demoBasedHex": "Intel HEX з базовою адресою і пропуском"
 }

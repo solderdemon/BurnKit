@@ -1,4 +1,5 @@
 import { useTranslation } from "../shared/i18n";
+import type { DemoImage } from "../features/buffers/bufferClient";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
 
 export type DemoState = "disconnected" | "ready" | "running" | "failed";
@@ -13,13 +14,17 @@ const states: [DemoState, string][] = [
 export default function DemoControls({
     disabled,
     scenario,
+    image,
     onState,
     onScenario,
+    onImage,
 }: {
     disabled: boolean;
     scenario: DemoResponse;
+    image: DemoImage;
     onState: (state: DemoState) => void;
     onScenario: (scenario: DemoResponse) => void;
+    onImage: (image: DemoImage) => void;
 }) {
     const t = useTranslation();
     return (
@@ -51,6 +56,15 @@ export default function DemoControls({
                     {t("app.verificationMismatch")}
                 </option>
                 <option value="disconnect">{t("app.usbDisconnect")}</option>
+            </select>
+            <select
+                aria-label={t("app.demoImage")}
+                value={image}
+                disabled={disabled}
+                onChange={(event) => onImage(event.target.value as DemoImage)}
+            >
+                <option value="bin">{t("app.demoRawBin")}</option>
+                <option value="basedHex">{t("app.demoBasedHex")}</option>
             </select>
         </div>
     );

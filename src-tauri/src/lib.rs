@@ -3,6 +3,7 @@ mod catalog;
 mod chip_category;
 mod chip_detail;
 mod chip_jobs;
+mod image_format;
 mod jedec;
 pub mod jobs;
 mod model_profile;
@@ -22,8 +23,8 @@ use tauri::{
 
 fn file_menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::default(app)?;
-    let open = MenuItem::with_id(app, "open-bin", "Open Image…", true, Some("CmdOrCtrl+O"))?;
-    let save = MenuItem::with_id(app, "save-bin", "Save BIN As…", true, Some("CmdOrCtrl+S"))?;
+    let open = MenuItem::with_id(app, "open-image", "Open Image…", true, Some("CmdOrCtrl+O"))?;
+    let save = MenuItem::with_id(app, "save-image", "Save As…", true, Some("CmdOrCtrl+S"))?;
     for item in menu.items()? {
         if let MenuItemKind::Submenu(submenu) = item
             && submenu.text()? == "File"
@@ -48,12 +49,12 @@ fn localize_file_menu(
     };
     for item in menu.items().map_err(|error| error.to_string())? {
         if let MenuItemKind::Submenu(submenu) = item
-            && let Some(MenuItemKind::MenuItem(open_item)) = submenu.get("open-bin")
+            && let Some(MenuItemKind::MenuItem(open_item)) = submenu.get("open-image")
         {
             open_item
                 .set_text(&open)
                 .map_err(|error| error.to_string())?;
-            if let Some(MenuItemKind::MenuItem(save_item)) = submenu.get("save-bin") {
+            if let Some(MenuItemKind::MenuItem(save_item)) = submenu.get("save-image") {
                 save_item
                     .set_text(&save)
                     .map_err(|error| error.to_string())?;
@@ -73,7 +74,7 @@ pub fn run() {
         .menu(file_menu)
         .on_menu_event(|app, event| {
             let action = event.id().as_ref();
-            if matches!(action, "open-bin" | "save-bin")
+            if matches!(action, "open-image" | "save-image")
                 && let Some(window) = app.get_webview_window("main")
             {
                 let _ = window.emit("file-action", action);
@@ -90,10 +91,12 @@ pub fn run() {
             programmer::programmer_present,
             catalog::search_catalog,
             chip_detail::chip_detail,
-            buffers::list_buffers,
-            buffers::buffer_range,
-            buffers::open_bin,
-            buffers::save_bin,
+            buffers::commands::list_buffers,
+            buffers::commands::buffer_range,
+            buffers::commands::open_image,
+            buffers::commands::confirm_import,
+            buffers::commands::cancel_import,
+            buffers::commands::save_image,
             chip_jobs::start_job,
             chip_jobs::job_status,
             program_log::save_program_log,

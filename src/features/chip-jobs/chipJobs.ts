@@ -240,6 +240,8 @@ export async function simulateChipJob(
             crc32: scenario === "blank" ? demoBlankCrc32 : "F26E5571",
             chipName: "SST39SF040",
             region: "code",
+            format: null,
+            layout: null,
         },
     };
 }

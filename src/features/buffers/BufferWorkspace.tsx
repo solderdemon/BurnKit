@@ -19,18 +19,18 @@ import type {
     ChipDetail,
 } from "../../shared/contracts";
 import { bufferCompatibility, bufferPadding } from "../chip-jobs/chipJobs";
-import {
-    listBuffers,
-    listenFileActions,
-    openImage as openBufferImage,
-    saveBuffer as saveBufferFile,
-} from "./bufferClient";
+import BufferHeader from "./BufferHeader";
+import { type DemoImage, listBuffers, listenFileActions } from "./bufferClient";
 import HexView from "./HexView";
+import ImportPreviewDialog from "./ImportPreviewDialog";
+import SaveImageDialog from "./SaveImageDialog";
+import { useImageFiles } from "./useImageFiles";
 import "./buffers.css";
 
 export default function BufferWorkspace({
     chip,
     demo,
+    demoImage,
     modalOpen,
     buffers,
     setBuffers,
@@ -39,6 +39,7 @@ export default function BufferWorkspace({
 }: {
     chip: ChipDetail | null;
     demo: boolean;
+    demoImage: DemoImage;
     modalOpen: boolean;
     buffers: BufferList;
     setBuffers: Dispatch<SetStateAction<BufferList>>;
@@ -47,9 +48,24 @@ export default function BufferWorkspace({
 }) {
     const t = useTranslation();
     const [ready, setReady] = useState(demo);
-    const [pending, setPending] = useState(false);
-    const [status, setStatus] = useState<{ error: boolean; message: string }>();
-    const fileAction = useRef(false);
+    const {
+        pending,
+        status,
+        setStatus,
+        preview,
+        previewError,
+        saving,
+        openImage,
+        confirmPreview,
+        cancelPreview,
+        startSave,
+        saveImage,
+    } = useImageFiles({
+        demo: demo ? demoImage : null,
+        chip,
+        setBuffers,
+        setActive,
+    });
     const openButton = useRef<HTMLButtonElement>(null);
     const saveButton = useRef<HTMLButtonElement>(null);
 
@@ -73,8 +89,8 @@ export default function BufferWorkspace({
             });
 
         const unlisten = listenFileActions((payload) => {
-            if (payload === "open-bin") openButton.current?.click();
-            if (payload === "save-bin") saveButton.current?.click();
+            if (payload === "open-image") openButton.current?.click();
+            if (payload === "save-image") saveButton.current?.click();
         });
         unlisten.catch((reason) => {
             if (current) setStatus({ error: true, message: String(reason) });
@@ -86,54 +102,11 @@ export default function BufferWorkspace({
                 () => {},
             );
         };
-    }, [demo, setBuffers]);
+    }, [demo, setBuffers, setStatus]);
 
-    async function runFileAction(action: () => Promise<void>) {
-        if (fileAction.current) return;
-        fileAction.current = true;
-        setPending(true);
-        setStatus(undefined);
-        try {
-            await action();
-        } catch (reason) {
-            setStatus({ error: true, message: String(reason) });
-        } finally {
-            fileAction.current = false;
-            setPending(false);
-        }
-    }
-
-    function openImage() {
-        void runFileAction(async () => {
-            const image = await openBufferImage(
-                demo,
-                chip,
-                t("app.openImageTitle"),
-                t("app.firmwareImages"),
-            );
-            if (!image) return;
-            setBuffers((current) => ({ ...current, image }));
-            setActive("image");
-        });
-    }
-
-    function saveBuffer() {
-        if (!buffer) return;
-        void runFileAction(async () => {
-            const name = await saveBufferFile(
-                buffer,
-                t("app.saveBinTitle"),
-                t("app.rawBinary"),
-            );
-            if (name)
-                setStatus({
-                    error: false,
-                    message: t("buffers.saved", { name }),
-                });
-        });
-    }
-
-    const blocked = !ready || pending || modalOpen;
+    const blocked =
+        !ready || pending || modalOpen || preview !== null || saving !== null;
+    const fuses = buffer?.region === "fuses";
     const compatibility =
         buffer && chip ? bufferCompatibility(buffer, chip, t) : null;
     const padding = buffer && chip ? bufferPadding(buffer, chip, t) : null;
@@ -178,24 +151,17 @@ export default function BufferWorkspace({
                         type="button"
                         className="secondary"
                         ref={saveButton}
-                        disabled={
-                            blocked ||
-                            demo ||
-                            !buffer ||
-                            buffer.region === t("buffers.fuses")
-                        }
+                        disabled={blocked || demo || !buffer || fuses}
                         title={
                             demo
                                 ? t("buffers.saveIsAvailableInThe")
                                 : !buffer
                                   ? t("buffers.openAnImageFirst")
-                                  : buffer.region === t("buffers.fuses")
-                                    ? t(
-                                          "Fuse maps cannot be saved as BIN files.",
-                                      )
+                                  : fuses
+                                    ? t("buffers.fuseMapsCannotBeSaved")
                                     : t("buffers.saveTheBufferAsA")
                         }
-                        onClick={saveBuffer}
+                        onClick={() => buffer && startSave(buffer)}
                     >
                         <FloppyDisk size={15} aria-hidden="true" />
                         {t("buffers.saveAs")}
@@ -219,23 +185,7 @@ export default function BufferWorkspace({
             )}
             {buffer ? (
                 <>
-                    <div className="buffer-meta selectable">
-                        <strong title={buffer.source}>{buffer.source}</strong>
-                        <span>
-                            {buffer.size.toLocaleString()}{" "}
-                            {buffer.region === t("buffers.fuses")
-                                ? t("buffers.fuses")
-                                : t("buffers.bytes")}
-                        </span>
-                        <span>
-                            {buffer.region === "code"
-                                ? t("buffers.code")
-                                : t("buffers.jedecFuseMapOneBit")}
-                        </span>
-                        <span>
-                            CRC-32 <code>{buffer.crc32}</code>
-                        </span>
-                    </div>
+                    <BufferHeader buffer={buffer} />
                     {compatibility && (
                         <p className="buffer-warning" role="status">
                             <Warning size={14} aria-hidden="true" />
@@ -264,11 +214,7 @@ export default function BufferWorkspace({
                                 aria-hidden="true"
                             />
                             <strong>{t("buffers.noImageLoaded")}</strong>
-                            <p>
-                                {t(
-                                    "Open a BIN or JEDEC file, or read a chip to view its contents.",
-                                )}
-                            </p>
+                            <p>{t("buffers.openABinOrJedec")}</p>
                             <button
                                 type="button"
                                 className="secondary"
@@ -282,6 +228,24 @@ export default function BufferWorkspace({
                         <p>{t("buffers.loadingBuffers")}</p>
                     )}
                 </div>
+            )}
+            {preview && (
+                <ImportPreviewDialog
+                    key={preview.token}
+                    preview={preview}
+                    chip={chip}
+                    pending={pending}
+                    error={previewError}
+                    onCancel={cancelPreview}
+                    onConfirm={confirmPreview}
+                />
+            )}
+            {saving && (
+                <SaveImageDialog
+                    buffer={saving}
+                    onClose={() => startSave(null)}
+                    onSave={saveImage}
+                />
             )}
         </section>
     );

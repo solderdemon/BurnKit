@@ -97,7 +97,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
             void invoke("localize_file_menu", {
                 file: i18n.t("app.fileMenu"),
                 open: i18n.t("buffers.openImage"),
-                save: i18n.t("app.saveBinAs"),
+                save: i18n.t("buffers.saveAs"),
             }).catch((error) =>
                 console.error("Could not update the native menu", error),
             );

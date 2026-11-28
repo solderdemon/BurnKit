@@ -2,6 +2,7 @@ import { useTranslation } from "../shared/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ActivityPanel from "../features/activity/ActivityPanel";
 import StatusBar, { type Activity } from "../features/activity/StatusBar";
+import type { DemoImage } from "../features/buffers/bufferClient";
 import BufferWorkspace from "../features/buffers/BufferWorkspace";
 import ConfirmationDialog from "../features/chip-jobs/ConfirmationDialog";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
@@ -50,6 +51,7 @@ function App() {
         { kind: "chipId" }
     > | null>(null);
     const [scenario, setScenario] = useState<DemoResponse>("normal");
+    const [demoImage, setDemoImage] = useState<DemoImage>("bin");
     const clearObservedId = useCallback(() => setObservedId(null), []);
     const {
         programmer,
@@ -191,8 +193,10 @@ function App() {
                 <DemoControls
                     disabled={chipJobActive}
                     scenario={scenario}
+                    image={demoImage}
                     onState={simulateDemoState}
                     onScenario={setScenario}
+                    onImage={setDemoImage}
                 />
             )}
             <div className="workspace">
@@ -213,6 +217,7 @@ function App() {
                     <BufferWorkspace
                         chip={chip}
                         demo={demo}
+                        demoImage={demoImage}
                         modalOpen={
                             pickerOpen ||
                             placementOpen ||

@@ -32,9 +32,7 @@
     "notConnected": "Not connected",
     "connected": "Connected",
     "fileMenu": "File",
-    "saveBinAs": "Save BIN As…",
     "openImageTitle": "Open Image",
-    "saveBinTitle": "Save BIN As",
     "firmwareImages": "Firmware images",
     "rawBinary": "Raw binary",
     "saveLogTitle": "Save Programming Log",
@@ -43,5 +41,11 @@
     "demoTransfer": "Transfer · 42%",
     "demoLabel": "Demo",
     "spaceKey": "Space",
-    "seconds": "s"
+    "seconds": "s",
+    "saveImageTitle": "Save Image As",
+    "intelHexFiles": "Intel HEX",
+    "sRecordFiles": "S-Record",
+    "demoImage": "Demo image",
+    "demoRawBin": "Raw BIN",
+    "demoBasedHex": "Based Intel HEX with a gap"
 }

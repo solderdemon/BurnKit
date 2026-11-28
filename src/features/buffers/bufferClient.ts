@@ -4,9 +4,15 @@ import type {
     BufferList,
     BufferMetadata,
     ChipDetail,
+    ImageFormat,
+    ImportPreview,
+    OpenOutcome,
 } from "../../shared/contracts";
+import { rebase } from "./imageLayout";
 
 export const demoBlankCrc32 = "504BF849";
+
+export type DemoImage = "bin" | "basedHex";
 
 const demoImage: BufferMetadata = {
     id: "image",
@@ -16,6 +22,33 @@ const demoImage: BufferMetadata = {
     crc32: "B1C3DC4A",
     chipName: null,
     region: "code",
+    format: "bin",
+    layout: null,
+};
+
+/** A 27C512-style image based at 0xF0000 with one gap and a start address. */
+const demoPreview: ImportPreview = {
+    token: 1,
+    source: "eprom.hex",
+    format: "intelHex",
+    layout: {
+        lowestAddress: 0xf0000,
+        highestAddress: 0xfffff,
+        baseAddress: 0xf0000,
+        dataBytes: 0xc000,
+        rangeCount: 2,
+        ranges: [
+            { start: 0xf0000, end: 0xf3fff },
+            { start: 0xf8000, end: 0xfffff },
+        ],
+        gapCount: 1,
+        gapBytes: 0x4000,
+        leadingFill: 0,
+        fill: 0xff,
+        startAddress: 0xffff0,
+        endRecord: true,
+        duplicateBytes: 0,
+    },
 };
 
 export function listBuffers() {
@@ -27,27 +60,65 @@ export function listenFileActions(handler: (action: string) => void) {
 }
 
 export async function openImage(
-    demo: boolean,
+    demo: DemoImage | null,
     chip: ChipDetail | null,
     title: string,
     filter: string,
-) {
+): Promise<OpenOutcome | null> {
+    if (demo === "basedHex") return { kind: "preview", preview: demoPreview };
     if (demo) {
-        return chip?.name === "SST39SF040"
-            ? { ...demoImage, size: 524288, crc32: "D743A794" }
-            : demoImage;
+        return {
+            kind: "loaded",
+            buffer:
+                chip?.name === "SST39SF040"
+                    ? { ...demoImage, size: 524288, crc32: "D743A794" }
+                    : demoImage,
+        };
     }
-    return invoke<BufferMetadata | null>("open_bin", { title, filter });
+    return invoke<OpenOutcome | null>("open_image", { title, filter });
+}
+
+export async function confirmImport(
+    demo: boolean,
+    preview: ImportPreview,
+    baseAddress: number,
+): Promise<BufferMetadata> {
+    if (demo) {
+        const result = rebase(preview.layout, baseAddress);
+        return {
+            ...demoImage,
+            revision: Date.now(),
+            source: preview.source,
+            size: result.size,
+            crc32: "5E1A0C3D",
+            format: preview.format,
+            layout: {
+                ...preview.layout,
+                baseAddress,
+                leadingFill: result.leadingFill,
+            },
+        };
+    }
+    return invoke<BufferMetadata>("confirm_import", {
+        token: preview.token,
+        baseAddress,
+    });
+}
+
+export async function cancelImport(demo: boolean, preview: ImportPreview) {
+    if (!demo) await invoke("cancel_import", { token: preview.token });
 }
 
 export function saveBuffer(
     buffer: BufferMetadata,
+    format: Exclude<ImageFormat, "jedec">,
     title: string,
     filter: string,
 ) {
     const { id, revision } = buffer;
-    return invoke<string | null>("save_bin", {
+    return invoke<string | null>("save_image", {
         reference: { id, revision },
+        format,
         title,
         filter,
     });

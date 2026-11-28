@@ -56,7 +56,7 @@
     "imageRequired": "Спочатку відкрийте образ прошивки або виберіть дамп мікросхеми.",
     "verifyingBuffer": "Звіряння пам’яті коду з буфером…",
     "jedecRequired": "Виберіть карту запобіжників JEDEC для цієї PLD.",
-    "binRequired": "Виберіть образ BIN для цієї мікросхеми.",
+    "binRequired": "Виберіть образ BIN, Intel HEX або S-Record для цієї мікросхеми.",
     "eraseChipDetails": "DIP, виводів: {{count}} · {{model}} ZIF · Пам’ять коду · {{size}}",
     "idComparison": "{{result}} Очікувався {{expected}}, отримано {{observed}}.",
     "atAddress": " за адресою {{address}}",

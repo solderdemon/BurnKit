@@ -10,9 +10,19 @@ Open the chip picker and select the exact DIP part marked **SRAM test**. BurnKit
 
 **Data bus** and **Address bus** are selected by default and use a small number of SRAM writes and reads. For the AS6C4008-55PCN on T48 firmware 00.1.39, **Memory cells** runs the programmer's Unit test. **Pattern scan** runs the seven host-side data and address patterns. With the other profiles or firmware versions, **Memory cells** uses the host-side patterns. Running any of these tests changes SRAM contents. These profiles have no automatic pin-contact check. Both quick tests and all seven host-side patterns passed on a physical T48 with an AS6C4008-55PCN. Physical validation of the two smaller parts is pending.
 
-## Working with BIN files
+## Working with image files
 
-Use **File → Open BIN…** (⌘O) to inspect a raw image up to 128 MiB. The hex view shows the address, bytes, ASCII, and CRC-32. **File → Save BIN As…** (⌘S) exports the selected buffer byte for byte. When a chip is selected, a shorter image is padded with `0xFF` to the full code region for Program and Verify, while an image larger than the region is rejected.
+Use **File → Open Image…** (⌘O) to open a raw BIN, an Intel HEX file (`.hex`, `.ihx`, `.ihex`), a Motorola S-Record file (`.srec`, `.s19`, `.s28`, `.s37`, `.mot`), or a JEDEC fuse map for a PLD. The hex view shows the address, bytes, ASCII, and CRC-32. Images can be up to 128 MiB; HEX and S-Record text files up to 512 MiB.
+
+BurnKit detects the format from the content first. If the first line is a complete Intel HEX or S-Record record, the file is read in that format whatever its extension, so a mislabeled file still opens correctly. Otherwise the extension decides. A text file with any other extension that is not HEX or S-Record is rejected rather than loaded as binary; rename it to `.bin` to load its bytes as they are.
+
+HEX and S-Record files are read strictly. A bad checksum, a malformed or unsupported record, records after the end record, a HEX data record that crosses a 64 KiB segment, an S-Record count that does not match, data that spans more than 128 MiB, and two records that give the same address different values are errors that name the line. Overlapping records with identical values are accepted. A missing end record is a warning: the file still opens, but only through the preview, because it may be truncated.
+
+These files are addressed and may be sparse. BurnKit flattens them into the image buffer from a base address, which defaults to the lowest data address, so an EPROM image based at `0xF0000` starts at buffer offset 0. Gaps between data ranges and any bytes between the base and the data are filled with `0xFF`. A contiguous file that starts at address 0 opens immediately. Any other file first shows a preview with the format, address range, data ranges, gaps and their total size, fill value, and start address, where you can change the base address before the image replaces the current one. The buffer header then shows the format, address range, base address, and gaps.
+
+**File → Save As…** (⌘S) exports the selected buffer as BIN, Intel HEX, or S-Record. BIN is written byte for byte. HEX and S-Record use 16-byte records starting at the image's base address and keep its start address. HEX adds extended linear address records (I32HEX) once the image reaches past 64 KiB; S-Record uses S1, S2, or S3 records by address width, followed by a count record and the matching S9, S8, or S7 end record.
+
+When a chip is selected, a shorter image is padded with `0xFF` to the full code region for Program and Verify, while an image larger than the region is rejected before any hardware write. These rules are the same for every format.
 
 ## Reading a chip
 
@@ -31,4 +41,4 @@ bun run start
 
 The programmer check requires a supported USB programmer and appropriate system permissions.
 
-The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). In the demo, choose **Ready**, select **SST39SF040**, and use **Open BIN…** to load a matching sample image. The demo chip response can simulate a blank chip, ID mismatch, missing contact, verification mismatch, or USB disconnect.
+The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). In the demo, choose **Ready**, select **SST39SF040**, and use **Open Image…** to load a matching sample image. The demo image selector also offers a based Intel HEX file with a gap, which opens the import preview. The demo chip response can simulate a blank chip, ID mismatch, missing contact, verification mismatch, or USB disconnect.

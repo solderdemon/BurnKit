@@ -1,0 +1,294 @@
+//! The image and chip-dump buffers held for the workspace and for jobs.
+
+mod capture;
+pub mod commands;
+mod import;
+#[cfg(test)]
+mod tests;
+
+use crate::image_format::{self, AddressedImage, ImageFormat, ImageLayout};
+use crate::jobs::BufferReference;
+use capture::validate_size;
+use minipro_core::device::Device;
+use serde::{Deserialize, Serialize};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+const MAX_RANGE_BYTES: usize = 4096;
+const REGION: &str = "code";
+const FUSES: &str = "fuses";
+
+enum BufferKind {
+    Image,
+    Dump,
+}
+
+impl BufferKind {
+    fn id(&self) -> &'static str {
+        match self {
+            Self::Image => "image",
+            Self::Dump => "dump",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BufferMetadata {
+    #[serde(flatten)]
+    reference: BufferReference,
+    source: String,
+    size: usize,
+    crc32: String,
+    chip_name: Option<String>,
+    region: String,
+    /// The file format the image was read from; `None` for a chip dump.
+    format: Option<ImageFormat>,
+    /// Address facts for images read from Intel HEX or S-Record.
+    layout: Option<Box<ImageLayout>>,
+}
+
+/// Where a buffer came from, recorded in its metadata.
+struct Origin {
+    source: String,
+    chip_name: Option<String>,
+    region: &'static str,
+    format: Option<ImageFormat>,
+    layout: Option<ImageLayout>,
+}
+
+struct Buffer {
+    metadata: BufferMetadata,
+    bytes: Arc<[u8]>,
+}
+
+/// A parsed record file waiting for the user to confirm its base address.
+struct PendingImport {
+    token: u64,
+    source: String,
+    format: ImageFormat,
+    image: AddressedImage,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportPreview {
+    token: u64,
+    source: String,
+    format: ImageFormat,
+    layout: ImageLayout,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum OpenOutcome {
+    Loaded { buffer: BufferMetadata },
+    Preview { preview: ImportPreview },
+}
+
+#[derive(Default)]
+struct Buffers {
+    image: Option<Buffer>,
+    dump: Option<Buffer>,
+    pending: Option<PendingImport>,
+    revision: u64,
+}
+
+#[derive(Serialize)]
+pub struct BufferList {
+    image: Option<BufferMetadata>,
+    dump: Option<BufferMetadata>,
+}
+
+#[derive(Default)]
+pub struct BufferStore {
+    buffers: Mutex<Buffers>,
+    file_dialog: Mutex<()>,
+}
+
+impl BufferStore {
+    fn lock(&self) -> Result<MutexGuard<'_, Buffers>, String> {
+        self.buffers
+            .lock()
+            .map_err(|_| "Buffer store unavailable.".into())
+    }
+
+    fn publish(
+        &self,
+        kind: BufferKind,
+        origin: Origin,
+        bytes: Vec<u8>,
+    ) -> Result<BufferMetadata, String> {
+        if bytes.is_empty() {
+            return Err("The image is empty.".into());
+        }
+        let crc32 = format!("{:08X}", crc32fast::hash(&bytes));
+        let size = bytes.len();
+        let bytes = Arc::from(bytes);
+        let mut buffers = self.lock()?;
+        buffers.revision += 1;
+        let metadata = BufferMetadata {
+            reference: BufferReference {
+                id: kind.id().into(),
+                revision: buffers.revision,
+            },
+            source: origin.source,
+            size,
+            crc32,
+            chip_name: origin.chip_name,
+            region: origin.region.into(),
+            format: origin.format,
+            layout: origin.layout.map(Box::new),
+        };
+        let slot = match kind {
+            BufferKind::Image => &mut buffers.image,
+            BufferKind::Dump => &mut buffers.dump,
+        };
+        *slot = Some(Buffer {
+            metadata: metadata.clone(),
+            bytes,
+        });
+        Ok(metadata)
+    }
+
+    /// Publishes a simple file at once; holds any other record file for preview.
+    fn open_addressed(
+        &self,
+        source: String,
+        format: ImageFormat,
+        image: AddressedImage,
+    ) -> Result<OpenOutcome, String> {
+        if image.layout.is_simple() {
+            let layout = Some(image.layout);
+            let origin = image_origin(source, format, layout);
+            return Ok(OpenOutcome::Loaded {
+                buffer: self.publish(BufferKind::Image, origin, image.bytes)?,
+            });
+        }
+        let mut buffers = self.lock()?;
+        buffers.revision += 1;
+        let token = buffers.revision;
+        let preview = ImportPreview {
+            token,
+            source: source.clone(),
+            format,
+            layout: image.layout.clone(),
+        };
+        buffers.pending = Some(PendingImport {
+            token,
+            source,
+            format,
+            image,
+        });
+        Ok(OpenOutcome::Preview { preview })
+    }
+
+    /// Replaces the image with the pending import flattened at `base`. An
+    /// invalid base keeps the import pending so the user can correct it.
+    pub fn confirm_import(&self, token: u64, base: u32) -> Result<BufferMetadata, String> {
+        let pending = {
+            let mut buffers = self.lock()?;
+            let pending = buffers
+                .pending
+                .as_ref()
+                .filter(|pending| pending.token == token)
+                .ok_or("This import is no longer pending.")?;
+            pending.image.layout.with_base(base)?;
+            buffers
+                .pending
+                .take()
+                .ok_or("This import is no longer pending.")?
+        };
+        let (bytes, layout) = pending.image.rebase(base)?;
+        let origin = image_origin(pending.source, pending.format, Some(layout));
+        self.publish(BufferKind::Image, origin, bytes)
+    }
+
+    pub fn cancel_import(&self, token: u64) -> Result<(), String> {
+        let mut buffers = self.lock()?;
+        if buffers.pending.as_ref().is_some_and(|p| p.token == token) {
+            buffers.pending = None;
+        }
+        Ok(())
+    }
+
+    /// Call after a complete read and successful transaction cleanup.
+    pub fn publish_dump(&self, chip: &Device, bytes: Vec<u8>) -> Result<BufferMetadata, String> {
+        validate_size(bytes.len(), chip.code_memory_bytes())?;
+        let origin = Origin {
+            source: format!("{} dump", chip.name),
+            chip_name: Some(chip.name.clone()),
+            region: if crate::pld::fuse_count(chip).is_some() {
+                FUSES
+            } else {
+                REGION
+            },
+            format: None,
+            layout: None,
+        };
+        self.publish(BufferKind::Dump, origin, bytes)
+    }
+
+    /// Serializes a code buffer, keeping the base and start address it was read with.
+    fn export(
+        &self,
+        reference: &BufferReference,
+        format: ImageFormat,
+    ) -> Result<(BufferMetadata, Vec<u8>), String> {
+        let (metadata, bytes) = self.snapshot(reference)?;
+        if metadata.region != REGION {
+            return Err("Saving JEDEC fuse maps is not supported yet.".into());
+        }
+        let layout = metadata.layout.as_ref();
+        let base = layout.map_or(0, |layout| layout.base_address);
+        let start = layout.and_then(|layout| layout.start_address);
+        let output = image_format::write(format, &bytes, base, start)?;
+        Ok((metadata, output))
+    }
+
+    fn snapshot(&self, reference: &BufferReference) -> Result<(BufferMetadata, Arc<[u8]>), String> {
+        let buffers = self.lock()?;
+        let buffer = match reference.id.as_str() {
+            "image" => &buffers.image,
+            "dump" => &buffers.dump,
+            _ => return Err("Unknown buffer.".into()),
+        };
+        let buffer = buffer
+            .as_ref()
+            .filter(|buffer| &buffer.metadata.reference == reference)
+            .ok_or("This buffer is no longer current.")?;
+        Ok((buffer.metadata.clone(), Arc::clone(&buffer.bytes)))
+    }
+
+    fn range(
+        &self,
+        reference: &BufferReference,
+        offset: usize,
+        length: usize,
+    ) -> Result<Vec<u8>, String> {
+        if length == 0 || length > MAX_RANGE_BYTES {
+            return Err("Request between 1 and 4096 bytes.".into());
+        }
+        let (_, bytes) = self.snapshot(reference)?;
+        let end = offset
+            .checked_add(length)
+            .ok_or("Byte range is outside the buffer.")?;
+        Ok(bytes
+            .get(offset..end)
+            .ok_or("Byte range is outside the buffer.")?
+            .to_vec())
+    }
+}
+
+fn image_origin(source: String, format: ImageFormat, layout: Option<ImageLayout>) -> Origin {
+    Origin {
+        source,
+        chip_name: None,
+        region: if format == ImageFormat::Jedec {
+            FUSES
+        } else {
+            REGION
+        },
+        format: Some(format),
+        layout,
+    }
+}
