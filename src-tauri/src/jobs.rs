@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::buffers::{BufferMetadata, compare::Run};
 use crate::chip_jobs::logic::{AutoFindReport, LogicReport};
+use crate::chip_jobs::self_test::SelfTestReport;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -120,6 +121,8 @@ pub enum JobResult {
     LogicTest(LogicReport),
     /// The logic parts whose test vectors an unmarked chip passed.
     LogicAutoFind(AutoFindReport),
+    /// The programmer self-test, per test group and pin driver.
+    SelfTest(SelfTestReport),
     VerificationMismatch {
         address: Option<u64>,
         expected: Option<u8>,

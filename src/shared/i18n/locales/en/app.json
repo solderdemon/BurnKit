@@ -50,5 +50,6 @@
     "demoBasedHex": "Based Intel HEX with a gap",
     "unstableRead": "Unstable read",
     "emptySocket": "Empty socket",
-    "failingLogicIc": "Failing logic IC"
+    "failingLogicIc": "Failing logic IC",
+    "failingSelfTest": "Programmer self-test failure"
 }

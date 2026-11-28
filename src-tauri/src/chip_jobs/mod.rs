@@ -4,6 +4,7 @@ mod contacts;
 #[cfg(test)]
 mod default_scripted_tests;
 pub mod logic;
+pub mod self_test;
 mod stable;
 #[cfg(test)]
 mod tests;

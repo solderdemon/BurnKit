@@ -142,6 +142,41 @@ export interface AutoFindOptions {
     supplies: string[];
 }
 
+/** A programmer self-test group, in the order the test runs them. */
+export type SelfTestGroup = "vpp" | "vcc" | "gnd" | "logic0" | "logic1";
+
+/** A pin driver: ZIF pins 1-40 or ICSP connector pins J1-J16. */
+export interface DriverPin {
+    driver: number;
+    zif: number | null;
+    icsp: number | null;
+}
+
+export interface SelfTestGroupReport {
+    group: SelfTestGroup;
+    tested: number;
+    failures: {
+        pin: DriverPin;
+        /** The driver did not read back the level it was switched to. */
+        wrongLevel: boolean;
+        /** Other drivers that read that level too: possible shorts. */
+        followers: DriverPin[];
+    }[];
+}
+
+export interface SelfTestReport {
+    passed: boolean;
+    /** Every group and both protection checks ran. */
+    completed: boolean;
+    groups: SelfTestGroupReport[];
+    overcurrentTrip: { group: SelfTestGroup; pin: DriverPin } | null;
+    vppProtection: boolean | null;
+    vccProtection: boolean | null;
+    errorCount: number;
+    failingZifPins: number[];
+    failingIcspPins: number[];
+}
+
 export type JobResult =
     | { kind: "readComplete"; buffer: BufferMetadata }
     | { kind: "chipId"; expected: number; observed: number; matches: boolean }
@@ -155,6 +190,7 @@ export type JobResult =
     | ({ kind: "unstableRead" } & UnstableReport)
     | ({ kind: "logicTest" } & LogicReport)
     | ({ kind: "logicAutoFind" } & AutoFindReport)
+    | ({ kind: "selfTest" } & SelfTestReport)
     | {
           kind: "verificationMismatch";
           address: number | null;

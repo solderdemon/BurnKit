@@ -17,6 +17,7 @@ pub const FORMAT_VERSION: u32 = 1;
 pub enum JobKind {
     Chip,
     SramTest,
+    SelfTest,
 }
 
 /// What the job was, as known when it started.

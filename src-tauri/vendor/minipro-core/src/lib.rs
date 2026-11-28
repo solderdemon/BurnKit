@@ -120,4 +120,7 @@ pub use operations::{
     ChipIdInfo, FuseValue, OpStats, SizeMismatch, SpiAutodetectResult, SPI_SR1_BIT_NAMES,
     SPI_SR1_READ_ONLY,
 };
-pub use protocol::{LogicTestResult, PinTestResult};
+pub use protocol::{
+    self_test::{HardwareCheckReport, SelfTestGroup},
+    LogicTestResult, PinTestResult,
+};

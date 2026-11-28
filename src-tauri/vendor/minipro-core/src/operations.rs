@@ -2103,6 +2103,16 @@ pub fn hardware_check(handle: &mut MiniproHandle) -> Result<()> {
     handle.protocol.hardware_check(&handle.usb)
 }
 
+/// Run the hardware self-test and return its findings per test group and
+/// pin driver (BurnKit). The socket must be empty, as for
+/// [`hardware_check`]. Only the T48 records findings; other models return
+/// [`MiniproError::UnsupportedOperation`].
+pub fn hardware_check_report(
+    handle: &mut MiniproHandle,
+) -> Result<crate::protocol::self_test::HardwareCheckReport> {
+    handle.protocol.hardware_check_report(&handle.usb)
+}
+
 /// Whether the pre-operation pin-contact gate should run for this
 /// model/mode/device.
 ///

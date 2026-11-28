@@ -13,22 +13,29 @@ const bodyPad = 8;
  * The chip in the ZIF socket. `badPins` are chip pins without contact, or
  * the pins that `badPinsLabel` names (a plural message with `pins`): they
  * are drawn hatched and numbered, and listed in text for screen readers.
+ *
+ * A placement without chip pins draws the empty socket. `badPins` are then
+ * socket positions, marked on their contacts, and `note` replaces the
+ * seating instructions.
  */
 export default function SocketDiagram({
     placement,
     badPins,
     badPinsLabel = "chips.pinsWithoutContact",
     compact = false,
+    note,
 }: {
     placement: ZifPlacement;
     badPins: number[];
     badPinsLabel?: string;
     compact?: boolean;
+    note?: string;
 }) {
     const t = useTranslation();
     const hatchId = `zif-hatch-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
     const half = placement.socketPins / 2;
-    const firstSocketPin = placement.chipPinToSocket[0];
+    const seated = placement.chipPinToSocket.length > 0;
+    const firstSocketPin = placement.chipPinToSocket[0] ?? 1;
     const lastChipRow = placement.chipPinToSocket.length / 2;
     const unusedRows = half - lastChipRow;
     const contacts = Array.from(
@@ -42,11 +49,20 @@ export default function SocketDiagram({
         },
     );
     const chipPins = placement.chipPinToSocket.length;
-    const missing = contacts.filter(({ chipPin }) => badPins.includes(chipPin));
+    // Seated, a chip pin is marked; empty, a socket position.
+    const marked = (chipPin: number, socketPin: number) =>
+        seated
+            ? chipPin > 0 && badPins.includes(chipPin)
+            : badPins.includes(socketPin);
+    const missing = contacts.filter(({ chipPin, socketPin }) =>
+        marked(chipPin, socketPin),
+    );
     const missingList = [...missing]
-        .sort((a, b) => a.chipPin - b.chipPin)
+        .sort((a, b) => a.chipPin - b.chipPin || a.socketPin - b.socketPin)
         .map(({ chipPin, socketPin }) =>
-            t("chips.pinAtSocket", { pin: chipPin, socket: socketPin }),
+            seated
+                ? t("chips.pinAtSocket", { pin: chipPin, socket: socketPin })
+                : String(socketPin),
         )
         .join(", ");
     const rowY = (row: number) => bodyTop + bodyPad + pitch * (row - 0.5);
@@ -60,7 +76,7 @@ export default function SocketDiagram({
         { pin: chipPins, left: false, y: chipTop },
         { pin: lastChipRow, left: true, y: chipBottom },
         { pin: lastChipRow + 1, left: false, y: chipBottom },
-    ].filter(({ pin }) => !badPins.includes(pin));
+    ].filter(({ pin }) => seated && !badPins.includes(pin));
 
     return (
         <figure className={compact ? "zif-figure zif-compact" : "zif-figure"}>
@@ -139,7 +155,7 @@ export default function SocketDiagram({
                         {t("chips.lever")}
                     </text>
                     {contacts.map(({ socketPin, chipPin, left, row }) => {
-                        const state = badPins.includes(chipPin)
+                        const state = marked(chipPin, socketPin)
                             ? "missing"
                             : chipPin
                               ? "seated"
@@ -157,6 +173,11 @@ export default function SocketDiagram({
                                     width={14}
                                     height={6}
                                     rx={1.5}
+                                    style={
+                                        state === "missing" && !seated
+                                            ? { fill: `url(#${hatchId})` }
+                                            : undefined
+                                    }
                                 />
                                 {chipPin > 0 && (
                                     <rect
@@ -176,34 +197,38 @@ export default function SocketDiagram({
                             </g>
                         );
                     })}
-                    <rect
-                        className="zif-chip"
-                        x={52}
-                        y={chipTop}
-                        width={46}
-                        height={chipBottom - chipTop}
-                        rx={2.5}
-                    />
-                    <path
-                        className="zif-notch"
-                        d={`M${center - 5} ${chipTop}a5 5 0 0 0 10 0z`}
-                    />
-                    <circle
-                        className="zif-dot"
-                        cx={59}
-                        cy={chipTop + 7}
-                        r={2}
-                    />
-                    <text
-                        className="zif-chip-label"
-                        x={center}
-                        y={(chipTop + chipBottom) / 2 + 3.5}
-                    >
-                        DIP-{chipPins}
-                    </text>
-                    {missing.map(({ chipPin, left, row }) => (
+                    {seated && (
+                        <>
+                            <rect
+                                className="zif-chip"
+                                x={52}
+                                y={chipTop}
+                                width={46}
+                                height={chipBottom - chipTop}
+                                rx={2.5}
+                            />
+                            <path
+                                className="zif-notch"
+                                d={`M${center - 5} ${chipTop}a5 5 0 0 0 10 0z`}
+                            />
+                            <circle
+                                className="zif-dot"
+                                cx={59}
+                                cy={chipTop + 7}
+                                r={2}
+                            />
+                            <text
+                                className="zif-chip-label"
+                                x={center}
+                                y={(chipTop + chipBottom) / 2 + 3.5}
+                            >
+                                DIP-{chipPins}
+                            </text>
+                        </>
+                    )}
+                    {missing.map(({ chipPin, socketPin, left, row }) => (
                         <text
-                            key={`missing-${chipPin}`}
+                            key={`missing-${socketPin}`}
                             className={
                                 left
                                     ? "zif-number zif-missing-number zif-label-end"
@@ -212,7 +237,7 @@ export default function SocketDiagram({
                             x={left ? 26 : 124}
                             y={rowY(row) + 3}
                         >
-                            ×{chipPin}
+                            ×{seated ? chipPin : socketPin}
                         </text>
                     ))}
                     {corners.map(({ pin, left, y }) => (
@@ -245,14 +270,22 @@ export default function SocketDiagram({
                         })}
                     </span>
                 )}
-                <strong>{t("chips.pin1Zif", { pin: firstSocketPin })}</strong>
-                <p>
-                    {t(
-                        "Place the notch and pin 1 toward the USB end. Insert the chip directly in the socket, leaving {{count}} rows open at the lever end.",
-                        { count: unusedRows },
-                    )}
-                </p>
-                <p>{t("chips.closeTheLeverAfterSeating")}</p>
+                {seated ? (
+                    <>
+                        <strong>
+                            {t("chips.pin1Zif", { pin: firstSocketPin })}
+                        </strong>
+                        <p>
+                            {t(
+                                "Place the notch and pin 1 toward the USB end. Insert the chip directly in the socket, leaving {{count}} rows open at the lever end.",
+                                { count: unusedRows },
+                            )}
+                        </p>
+                        <p>{t("chips.closeTheLeverAfterSeating")}</p>
+                    </>
+                ) : (
+                    note && <p>{note}</p>
+                )}
             </figcaption>
         </figure>
     );

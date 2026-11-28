@@ -1,0 +1,116 @@
+.diagnostics-dialog {
+    width: min(600px, calc(100% - 32px));
+}
+.diagnostics-dialog section + section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+.diagnostics-dialog h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+.diagnostics-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 16px;
+    margin: 0 0 8px;
+}
+.diagnostics-facts dt {
+    color: var(--muted-text);
+}
+.diagnostics-facts dd {
+    margin: 0;
+    font-family: var(--mono);
+    overflow-wrap: anywhere;
+}
+.diagnostics-facts dd small {
+    display: block;
+    color: var(--muted-text);
+    font-family: inherit;
+}
+.self-test-note {
+    margin: 0 0 8px;
+    color: var(--muted-text);
+    font-size: 12px;
+}
+.self-test-warning {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 12px 0;
+    border-left: 3px solid var(--danger);
+    color: var(--text);
+}
+.self-test-warning svg {
+    flex: none;
+    margin-top: 1px;
+    color: var(--danger);
+}
+.self-test-warning p {
+    margin: 0;
+}
+.self-test-warning p + p {
+    margin-top: 4px;
+}
+.self-test-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+    color: var(--muted-text);
+    font-size: 12px;
+}
+.self-test-progress progress {
+    flex: 1;
+}
+.self-test-error {
+    margin: 12px 0 0;
+    color: var(--danger-text);
+    font-size: 12px;
+}
+.self-test-result {
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+.self-test-verdict {
+    margin: 0 0 12px;
+}
+.self-test-verdict[data-passed="true"] strong {
+    color: var(--success-text);
+}
+.self-test-verdict[data-passed="false"] strong {
+    color: var(--danger-text);
+}
+.self-test-table {
+    width: 100%;
+    margin-bottom: 8px;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.self-test-table caption {
+    margin-bottom: 4px;
+    color: var(--muted-text);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+}
+.self-test-table th,
+.self-test-table td {
+    padding: 5px 8px 5px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+.self-test-table tbody th {
+    font-weight: 600;
+}
+.self-test-table td span {
+    display: block;
+}
+.self-test-table td[data-failed] {
+    color: var(--danger-text);
+}

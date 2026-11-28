@@ -29,7 +29,8 @@
 //! - `format` is always `"burnkit-usb-trace"`; `version` is this format's
 //!   version and changes only on incompatible changes.
 //! - `jobId` is the chip job ID the interface showed, or `sram-N` for SRAM
-//!   tests; `jobKind` is `chip` or `sramTest`; `operation` is the job
+//!   tests; `jobKind` is `chip`, `sramTest`, or `selfTest` (the
+//!   programmer self-test, whose `chip` is empty); `operation` is the job
 //!   operation (`read`, `program`, ...) or `sramTest(dataBus,...)`.
 //! - `programmer` holds the model, firmware version, and USB PID reported
 //!   by the system-info query, or is null when the programmer did not

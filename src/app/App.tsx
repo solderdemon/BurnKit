@@ -1,4 +1,3 @@
-import { useTranslation } from "../shared/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ActivityPanel from "../features/activity/ActivityPanel";
 import StatusBar, { type Activity } from "../features/activity/StatusBar";
@@ -22,19 +21,21 @@ import SramWorkspace from "../features/diagnostics/SramWorkspace";
 import AutoFindDialog from "../features/logic-test/AutoFindDialog";
 import LogicWorkspace from "../features/logic-test/LogicWorkspace";
 import { useAutoFind } from "../features/logic-test/useAutoFind";
+import DiagnosticsDialog from "../features/self-test/DiagnosticsDialog";
+import { useSelfTest } from "../features/self-test/useSelfTest";
 import { useProgrammerConnection } from "../features/programmer/useProgrammerConnection";
 import { useSramWorkflow } from "../features/diagnostics/useSramWorkflow";
 import type { BufferList, ChipDetail, JobResult } from "../shared/contracts";
 import { defaultModel } from "../shared/supportTiers";
-import DemoControls, { type DemoState } from "./DemoControls";
+import DemoControls from "./DemoControls";
 import Toolbar from "./Toolbar";
+import { useDemoState } from "./useDemoState";
 import "./App.css";
 
 const demo = new URLSearchParams(window.location.search).get("demo") === "1";
 const activityLimit = 200;
 
 function App() {
-    const t = useTranslation();
     const [busy, setBusy] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [chip, setChip] = useState<ChipDetail | null>(null);
@@ -156,6 +157,17 @@ function App() {
         onChip: selectChip,
     });
 
+    const { diagnosticsOpen, openDiagnostics, diagnosticsProps } = useSelfTest({
+        demo,
+        scenario,
+        busy,
+        programmer,
+        setBusy,
+        setDrawerOpen,
+        record,
+        resetConnection,
+    });
+
     useEffect(() => {
         function shortcuts(event: KeyboardEvent) {
             if (
@@ -169,6 +181,7 @@ function App() {
                     !stableReadOpen &&
                     !programDialog &&
                     !autoFindOpen &&
+                    !diagnosticsOpen &&
                     !busy
                 )
                     setPickerOpen(true);
@@ -182,44 +195,19 @@ function App() {
         stableReadOpen,
         programDialog,
         autoFindOpen,
+        diagnosticsOpen,
         busy,
     ]);
 
-    function simulateDemoState(state: DemoState) {
-        const connected = state === "ready" || state === "running";
-        setProgrammer(
-            connected
-                ? {
-                      model: "T48",
-                      firmware: "demo",
-                      supported: true,
-                      socketPins: 40,
-                  }
-                : null,
-        );
-        if (!connected) setObservedId(null);
-        setConnectionMessage(connected ? "Connected" : "Not connected");
-        setBusy(state === "running");
-        if (state === "running") setProgress(42);
-        if (state !== "ready") setDrawerOpen(true);
-        const [title, detail, result] = (
-            {
-                disconnected: [
-                    "Connection lost",
-                    "Simulated disconnection.",
-                    "error",
-                ],
-                ready: ["Connection check", t("app.demoFirmware"), "success"],
-                running: ["Simulated read", t("app.demoTransfer"), "running"],
-                failed: [
-                    "Simulated read failed",
-                    "Programmer disconnected during transfer.",
-                    "error",
-                ],
-            } as const
-        )[state];
-        record(t(title), t(detail), result);
-    }
+    const simulateDemoState = useDemoState({
+        setProgrammer,
+        clearObservedId,
+        setConnectionMessage,
+        setBusy,
+        setProgress,
+        setDrawerOpen,
+        record,
+    });
 
     return (
         <main className="app">
@@ -322,6 +310,7 @@ function App() {
                 progress={progress}
                 drawerOpen={drawerOpen}
                 onToggleDrawer={() => setDrawerOpen(!drawerOpen)}
+                onDiagnostics={openDiagnostics}
             />
             {placementOpen && chip?.placement && (
                 <PlacementDialog
@@ -353,6 +342,7 @@ function App() {
                 onAutoFind={openAutoFind}
             />
             {autoFindOpen && <AutoFindDialog {...autoFindProps} />}
+            {diagnosticsOpen && <DiagnosticsDialog {...diagnosticsProps} />}
             {eraseOpen && chip && (
                 <ConfirmationDialog
                     chip={chip}

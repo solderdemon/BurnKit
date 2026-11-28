@@ -1100,6 +1100,16 @@ impl Protocol for Tl866iiPlusProtocol {
         Ok(if resp.len() > 1 { resp[1] } else { 0 })
     }
 
+    fn hardware_check_report(
+        &self,
+        usb: &UsbDevice,
+    ) -> Result<super::self_test::HardwareCheckReport> {
+        if self.is_t48 {
+            return super::t48::hardware_check_report(self, usb);
+        }
+        Err(MiniproError::UnsupportedOperation)
+    }
+
     fn hardware_check(&self, usb: &UsbDevice) -> Result<()> {
         // The T48 has its own pin-driver layout and self-test protocol
         // (upstream t48_hardware_check) — a different implementation.

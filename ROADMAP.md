@@ -12,7 +12,7 @@ BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `mini
 | --- | --- |
 | Programmer | T48 only, detected automatically. Firmware `00.1.39` is the tested version. |
 | Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF PLD profiles. On the T48, 8-bit memories in 16 protocol families (parallel and SPI flash, EPROM, EEPROM) are Experimental by a family default: read-only operations everywhere, Erase and Program only where the chip has an electrical erase, no write protection, and a pin contact map, and only after acknowledging that the part is unvalidated. None of these has been run on hardware. |
-| Diagnostics | SRAM tests for three AS6C parts. The AS6C4008-55PCN is validated on hardware; the two smaller parts are pending. Logic IC tests for the 261 catalog logic parts on the T48 are Experimental, with per-vector and per-pin results and auto-find for unmarked parts; none has been run on hardware. |
+| Diagnostics | SRAM tests for three AS6C parts. The AS6C4008-55PCN is validated on hardware; the two smaller parts are pending. Logic IC tests for the 261 catalog logic parts on the T48 are Experimental, with per-vector and per-pin results and auto-find for unmarked parts; none has been run on hardware. A Diagnostics dialog, opened from the status bar without selecting a chip, shows the connected programmer and runs the T48 self-test with an empty socket, reporting each test and pin driver; it has not been run on hardware. |
 | Files | BIN, Intel HEX, and S-Record open and save, with an address and gap preview, and JEDEC for PLDs. |
 | Workspace | Chip picker with type filters, hex view with byte selection, image-versus-dump comparison, byte inspector, chip inspector, socket placement diagram, activity panel, and a hardware-free demo mode. |
 | Packaging | An unsigned Apple Silicon DMG builds and runs. Signing and notarization are open. |
@@ -38,7 +38,8 @@ Most of the remaining XGPro coverage is exposure and qualification work, because
 - Chips that need an adapter show the catalog package instead of a placement diagram; the placement on the adapter is not shown yet.
 - No T56 or T76 hardware is available, so neither model has been run.
 - Jobs can run against a scripted fake programmer in tests, but its responses come from reading the protocol code, not from hardware captures.
-- The changes on the `roadmap-milestone-1` branch (model profile, support tiers, USB observation hook, image formats, comparison, logic IC tests) have not been run in the packaged app or on a T48.
+- BurnKit does not update programmer firmware, and its self-test runs on the T48 only.
+- The changes on the `roadmap-milestone-1` branch (model profile, support tiers, USB observation hook, image formats, comparison, logic IC tests, programmer self-test) have not been run in the packaged app or on a T48.
 
 ## Principles
 
@@ -86,7 +87,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [ ] PLD and GAL parts beyond the ATF profiles.
 - [x] Logic IC test with per-vector and per-pin results, and auto-find for unmarked parts. The code and scripted tests are in; confirmation on a physical T48 is pending.
 - [ ] Adapter guidance: show the required adapter and the placement on it for every package.
-- [ ] Programmer self-test and firmware update in a Diagnostics area.
+- [ ] Programmer self-test and firmware update in a Diagnostics area. In: the T48 self-test in a Diagnostics dialog, behind an empty-socket confirmation that the backend enforces, with results per test and pin driver, failing ZIF pins on the socket diagram, and scripted tests; confirmation on a physical T48 is pending. Firmware update is deliberately not started: a fault there can leave the only programmer unusable, so it waits for hardware to test on.
 
 ### 4. T56
 

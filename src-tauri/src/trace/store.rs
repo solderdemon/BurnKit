@@ -51,6 +51,17 @@ impl JobTraces {
         })
     }
 
+    /// Start recording programmer self-test `job_id`. It has no chip, so
+    /// `chip` is empty and the operation reads `selfTest`.
+    pub fn begin_self_test(self: &Arc<Self>, job_id: &str) -> JobTrace {
+        self.begin(TraceJob {
+            job_id: job_id.into(),
+            kind: JobKind::SelfTest,
+            operation: "selfTest".into(),
+            chip: String::new(),
+        })
+    }
+
     fn begin(self: &Arc<Self>, job: TraceJob) -> JobTrace {
         JobTrace {
             store: Arc::clone(self),

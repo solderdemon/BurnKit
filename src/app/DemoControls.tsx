@@ -58,6 +58,7 @@ export default function DemoControls({
                 </option>
                 <option value="unstable">{t("app.unstableRead")}</option>
                 <option value="logicFail">{t("app.failingLogicIc")}</option>
+                <option value="selfTestFail">{t("app.failingSelfTest")}</option>
                 <option value="disconnect">{t("app.usbDisconnect")}</option>
             </select>
             <select

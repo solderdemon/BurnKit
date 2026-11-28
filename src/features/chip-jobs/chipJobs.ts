@@ -35,7 +35,8 @@ export type DemoResponse =
     | "disconnect"
     | "mismatch"
     | "unstable"
-    | "logicFail";
+    | "logicFail"
+    | "selfTestFail";
 
 function delay(ms: number) {
     return new Promise<void>((resolve) => window.setTimeout(resolve, ms));

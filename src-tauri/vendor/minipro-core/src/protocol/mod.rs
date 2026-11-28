@@ -243,6 +243,13 @@ pub trait Protocol: Send + Sync {
     /// Run the programmer's built-in hardware self-test.
     fn hardware_check(&self, usb: &UsbDevice) -> Result<()>;
 
+    /// Run the hardware self-test and return what it found per group and
+    /// driver (BurnKit). Only the T48 records its findings so far.
+    fn hardware_check_report(&self, usb: &UsbDevice) -> Result<self_test::HardwareCheckReport> {
+        let _ = usb;
+        Err(MiniproError::UnsupportedOperation)
+    }
+
     /// Update programmer firmware from a binary image.
     fn firmware_update(&self, usb: &UsbDevice, firmware: &[u8]) -> Result<()>;
 
@@ -326,6 +333,7 @@ pub fn t76_pin_test_supported(device: &Device) -> bool {
     }
 }
 
+pub mod self_test;
 pub mod t48;
 pub mod t56;
 pub mod t76;

@@ -105,6 +105,7 @@ pub fn run() {
             chip_jobs::cancel_job,
             chip_jobs::logic::auto_find::start_logic_auto_find,
             chip_jobs::logic::auto_find::logic_auto_find_options,
+            chip_jobs::self_test::start_self_test,
             program_log::save_program_log,
             trace::save::save_job_trace,
             sram::test_sram

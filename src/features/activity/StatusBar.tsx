@@ -4,6 +4,7 @@ import {
     CaretUp,
     CheckCircle,
     CircleNotch,
+    Stethoscope,
     WarningCircle,
 } from "@phosphor-icons/react";
 import type { ProgrammerStatus } from "../../shared/contracts";
@@ -43,6 +44,7 @@ export default function StatusBar({
     progress,
     drawerOpen,
     onToggleDrawer,
+    onDiagnostics,
 }: {
     programmer: ProgrammerStatus | null;
     connectionMessage: string;
@@ -50,6 +52,8 @@ export default function StatusBar({
     progress: number | null;
     drawerOpen: boolean;
     onToggleDrawer: () => void;
+    /** Opens the Diagnostics area, which needs no chip. */
+    onDiagnostics: () => void;
 }) {
     const t = useTranslation();
     const running = activity?.state === "running";
@@ -76,6 +80,17 @@ export default function StatusBar({
                             ` · ${t("activity.firmware")} ${programmer.firmware}`}
                     </span>
                 )}
+                <button
+                    type="button"
+                    className="status-diagnostics"
+                    aria-haspopup="dialog"
+                    aria-label={t("selfTest.openDiagnostics")}
+                    title={t("selfTest.openDiagnostics")}
+                    onClick={onDiagnostics}
+                >
+                    <Stethoscope size={14} aria-hidden="true" />
+                    <span>{t("selfTest.diagnostics")}</span>
+                </button>
             </div>
             <button
                 type="button"

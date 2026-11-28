@@ -9,7 +9,13 @@
 
 pub use super::tl866iiplus::Tl866iiPlusProtocol as T48Protocol;
 
-use super::{tl866iiplus::Tl866iiPlusProtocol, Protocol};
+use super::{
+    self_test::{
+        DriverCheck, HardwareCheckReport, OvercurrentTrip, SelfTestGroup, SelfTestGroupResult,
+    },
+    tl866iiplus::Tl866iiPlusProtocol,
+    Protocol,
+};
 use crate::{
     error::{MiniproError, Result},
     usb::UsbDevice,
@@ -499,6 +505,21 @@ const GND_PINS: &[ZifPin] = &[
     },
 ];
 
+/// The driver pin, message byte, and bitmask of every driver a VPP, VCC,
+/// or GND self-test group switches on, in test order (BurnKit: lets a
+/// scripted programmer answer the self-test as the tables describe it).
+/// The logic groups address drivers by index and have no table.
+#[cfg(any(test, feature = "scripted-usb"))]
+pub fn self_test_pin_bits(group: SelfTestGroup) -> Vec<(u8, usize, u8)> {
+    let pins = match group {
+        SelfTestGroup::Vpp => VPP_PINS,
+        SelfTestGroup::Vcc => VCC_PINS,
+        SelfTestGroup::Gnd => GND_PINS,
+        SelfTestGroup::Logic0 | SelfTestGroup::Logic1 => &[],
+    };
+    pins.iter().map(|p| (p.pin, p.byte, p.mask)).collect()
+}
+
 // Indices into the pin tables used by the OVC tail (upstream VPP1/VCC1/GND1).
 const VPP1: usize = 7;
 const VCC1: usize = 0;
@@ -557,15 +578,18 @@ fn read_pins(usb: &UsbDevice) -> Result<Vec<u8>> {
 
 /// `t48_check_pins` — drive each pin in `pins` via `cmd` and check it
 /// reads back at `check_level`; also checks no *other* driver follows
-/// (short detection).
+/// (short detection). Records each driver in `report`; returns `true`
+/// when the overcurrent flag stopped the test.
 fn check_pins(
     proto: &Tl866iiPlusProtocol,
     usb: &UsbDevice,
-    name: &str,
+    group: SelfTestGroup,
     cmd: u8,
     pins: &[ZifPin],
-    errors: &mut u32,
-) -> Result<()> {
+    report: &mut HardwareCheckReport,
+) -> Result<bool> {
+    let name = group.name();
+    let mut checks = Vec::with_capacity(pins.len());
     reset_state(usb)?;
     // GND drivers are tested against pull-ups (expect level 0); VPP/VCC
     // against pull-downs (expect level 1).
@@ -577,6 +601,7 @@ fn check_pins(
         1
     };
     crate::outln!("Testing {} {} pins", pins.len(), name);
+    let mut tripped = false;
     for p in pins {
         let mut msg = [0u8; 64];
         msg[0] = cmd;
@@ -586,8 +611,12 @@ fn check_pins(
         let resp = read_pins(usb)?;
         if resp[1] != 0 {
             overcurrent_abort(proto, usb, name, p.pin)?;
+            report.overcurrent_trip = Some(OvercurrentTrip { group, pin: p.pin });
+            tripped = true;
+            break;
         }
         let idx = (p.pin - 1) as usize;
+        let mut state_ok = None;
         if !zif_no_io(idx) {
             let ok = zif_pin_state(&resp, idx) == check_level;
             crate::outln!(
@@ -597,36 +626,61 @@ fn check_pins(
                 if ok { "Good" } else { "Bad" }
             );
             if !ok {
-                *errors += 1;
+                report.errors += 1;
             }
+            state_ok = Some(ok);
         }
         // Check all other pins do *not* match the expected level.
-        for j in 0..T48_NPINS {
-            if j == idx || zif_no_io(j) {
-                continue;
-            }
-            if zif_pin_state(&resp, j) == check_level {
-                crate::outln!(
-                    "Unexpected state of pin {} when testing {} pin {}: shorted?",
-                    j + 1,
-                    name,
-                    p.pin
-                );
-                *errors += 1;
-            }
+        let followers = followers(&resp, idx, check_level, name, p.pin);
+        report.errors += followers.len() as u32;
+        checks.push(DriverCheck {
+            pin: p.pin,
+            state_ok,
+            followers,
+        });
+    }
+    report.groups.push(SelfTestGroupResult { group, checks });
+    Ok(tripped)
+}
+
+/// The other connected drivers that read `level` while only driver `idx`
+/// (0-based) was switched on, printed as the library prints shorts.
+fn followers(resp: &[u8], idx: usize, level: u8, name: &str, pin: u8) -> Vec<u8> {
+    let mut found = Vec::new();
+    for j in 0..T48_NPINS {
+        if j == idx || zif_no_io(j) {
+            continue;
+        }
+        if zif_pin_state(resp, j) == level {
+            crate::outln!(
+                "Unexpected state of pin {} when testing {} pin {}: shorted?",
+                j + 1,
+                name,
+                pin
+            );
+            found.push(j as u8 + 1);
         }
     }
-    Ok(())
+    found
 }
 
 /// `t48_check_logic` — drive every connected driver to `level` one at a
-/// time and verify readback plus shorts on the other pins.
+/// time and verify readback plus shorts on the other pins. Returns `true`
+/// when the overcurrent flag stopped the test.
 fn check_logic(
     proto: &Tl866iiPlusProtocol,
     usb: &UsbDevice,
     level: u8,
-    errors: &mut u32,
-) -> Result<()> {
+    report: &mut HardwareCheckReport,
+) -> Result<bool> {
+    let group = if level != 0 {
+        SelfTestGroup::Logic1
+    } else {
+        SelfTestGroup::Logic0
+    };
+    let name = group.name();
+    let mut checks = Vec::new();
+    let mut tripped = false;
     crate::outln!("Testing 53 Logic level {} pins", level);
     for i in 0..T48_NPINS {
         // Unconnected ICSP pins can't be driven — skip them.
@@ -646,7 +700,13 @@ fn check_logic(
 
         let resp = read_pins(usb)?;
         if resp[1] != 0 {
-            overcurrent_abort(proto, usb, &format!("logic {}", level), i as u8 + 1)?;
+            overcurrent_abort(proto, usb, name, i as u8 + 1)?;
+            report.overcurrent_trip = Some(OvercurrentTrip {
+                group,
+                pin: i as u8 + 1,
+            });
+            tripped = true;
+            break;
         }
         let ok = zif_pin_state(&resp, i) == level;
         crate::outln!(
@@ -656,28 +716,22 @@ fn check_logic(
             if ok { "Good" } else { "Bad" }
         );
         if !ok {
-            *errors += 1;
+            report.errors += 1;
         }
-        for j in 0..T48_NPINS {
-            if j == i || zif_no_io(j) {
-                continue;
-            }
-            if zif_pin_state(&resp, j) == level {
-                crate::outln!(
-                    "Unexpected state of pin {} when testing logic {} pin {}: shorted?",
-                    j + 1,
-                    level,
-                    i + 1
-                );
-                *errors += 1;
-            }
-        }
+        let followers = followers(&resp, i, level, name, i as u8 + 1);
+        report.errors += followers.len() as u32;
+        checks.push(DriverCheck {
+            pin: i as u8 + 1,
+            state_ok: Some(ok),
+            followers,
+        });
     }
-    Ok(())
+    report.groups.push(SelfTestGroupResult { group, checks });
+    Ok(tripped)
 }
 
 /// On an overcurrent flag, reset the pin drivers and end the transaction
-/// (upstream behaviour), then report a hard error.
+/// (upstream behaviour) and print the trip. The caller records it.
 fn overcurrent_abort(
     proto: &Tl866iiPlusProtocol,
     usb: &UsbDevice,
@@ -693,10 +747,7 @@ fn overcurrent_abort(
         name,
         pin
     );
-    Err(MiniproError::Protocol(format!(
-        "{} overcurrent on pin {}",
-        name, pin
-    )))
+    Ok(())
 }
 
 /// `t48_hardware_check` — pin-driver, logic-level and overcurrent
@@ -704,17 +755,60 @@ fn overcurrent_abort(
 /// trips; per-pin faults are counted and reported at the end, matching
 /// upstream.
 pub(super) fn hardware_check(proto: &Tl866iiPlusProtocol, usb: &UsbDevice) -> Result<()> {
-    let mut errors: u32 = 0;
+    let report = hardware_check_report(proto, usb)?;
+    match report.overcurrent_trip {
+        Some(trip) => Err(MiniproError::Protocol(format!(
+            "{} overcurrent on pin {}",
+            trip.group.name(),
+            trip.pin
+        ))),
+        None => Ok(()),
+    }
+}
 
-    check_pins(proto, usb, "VPP", CMD_SET_VPP_PIN, VPP_PINS, &mut errors)?;
+/// The self-test of [`hardware_check`] with its findings recorded (BurnKit).
+/// An overcurrent trip during a group stops the test as upstream does and
+/// is returned in the report rather than as an error. When a transfer
+/// fails part-way, a reset of the pin drivers is attempted before the
+/// error is returned, so no driver is left switched on where the
+/// programmer still answers.
+pub(super) fn hardware_check_report(
+    proto: &Tl866iiPlusProtocol,
+    usb: &UsbDevice,
+) -> Result<HardwareCheckReport> {
+    let mut report = HardwareCheckReport::default();
+    let result = run_checks(proto, usb, &mut report);
+    if result.is_err() {
+        let mut rst = [0u8; 10];
+        rst[0] = CMD_RESET_PIN_DRIVERS;
+        let _ = usb.msg_send(&rst);
+    }
+    result.map(|()| report)
+}
+
+fn run_checks(
+    proto: &Tl866iiPlusProtocol,
+    usb: &UsbDevice,
+    report: &mut HardwareCheckReport,
+) -> Result<()> {
+    let groups = [
+        (SelfTestGroup::Vpp, CMD_SET_VPP_PIN, VPP_PINS),
+        (SelfTestGroup::Vcc, CMD_SET_VCC_PIN, VCC_PINS),
+        (SelfTestGroup::Gnd, CMD_SET_GND_PIN, GND_PINS),
+    ];
+    for (group, cmd, pins) in groups {
+        if check_pins(proto, usb, group, cmd, pins, report)? {
+            return Ok(());
+        }
+        crate::outln!();
+    }
+    if check_logic(proto, usb, 0, report)? {
+        return Ok(());
+    }
     crate::outln!();
-    check_pins(proto, usb, "VCC", CMD_SET_VCC_PIN, VCC_PINS, &mut errors)?;
-    crate::outln!();
-    check_pins(proto, usb, "GND", CMD_SET_GND_PIN, GND_PINS, &mut errors)?;
-    crate::outln!();
-    check_logic(proto, usb, 0, &mut errors)?;
-    crate::outln!();
-    check_logic(proto, usb, 1, &mut errors)?;
+    if check_logic(proto, usb, 1, report)? {
+        return Ok(());
+    }
 
     // Overcurrent verification: cross-drive VPP1 against GND1 and expect
     // the OVC flag to trip, then the same for VCC1.
@@ -734,12 +828,14 @@ pub(super) fn hardware_check(proto: &Tl866iiPlusProtocol, usb: &UsbDevice) -> Re
 
     let resp = read_pins(usb)?;
     crate::outln!();
-    if resp[1] != 0 {
+    let vpp_ok = resp[1] != 0;
+    if vpp_ok {
         crate::outln!("VPP overcurrent protection is OK.");
     } else {
         crate::outln!("VPP overcurrent protection failed!\u{07}");
-        errors += 1;
+        report.errors += 1;
     }
+    report.vpp_protection_ok = Some(vpp_ok);
 
     let mut pkt = [0u8; 10];
     pkt[0] = CMD_RESET_PIN_DRIVERS;
@@ -756,20 +852,25 @@ pub(super) fn hardware_check(proto: &Tl866iiPlusProtocol, usb: &UsbDevice) -> Re
     usb.msg_send(&pkt)?;
 
     let resp = read_pins(usb)?;
-    if resp[1] != 0 {
+    let vcc_ok = resp[1] != 0;
+    if vcc_ok {
         crate::outln!("VCC overcurrent protection is OK.");
     } else {
         crate::outln!("VCC overcurrent protection failed!\u{07}");
-        errors += 1;
+        report.errors += 1;
     }
+    report.vcc_protection_ok = Some(vcc_ok);
 
     let mut pkt = [0u8; 10];
     pkt[0] = CMD_RESET_PIN_DRIVERS;
     usb.msg_send(&pkt)?;
 
     crate::outln!();
-    if errors > 0 {
-        crate::outln!("Hardware test completed with {} error(s).\u{07}", errors);
+    if report.errors > 0 {
+        crate::outln!(
+            "Hardware test completed with {} error(s).\u{07}",
+            report.errors
+        );
     } else {
         crate::outln!("Hardware test completed successfully!");
     }
