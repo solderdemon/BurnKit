@@ -38,6 +38,7 @@ export default function ConfirmationDialog({
             <p>
                 {t("operations.eraseChipDetails", {
                     count: chip.pinCount,
+                    model: chip.programmerModel,
                     size: size(chip.codeMemoryBytes, t("buffers.bytes")),
                 })}
             </p>

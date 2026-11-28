@@ -58,7 +58,7 @@
     "verifyingBuffer": "Verifying code memory against the buffer…",
     "jedecRequired": "Select a JEDEC fuse map for this PLD.",
     "binRequired": "Select a BIN image for this chip.",
-    "eraseChipDetails": "{{count}}-pin DIP · T48 ZIF · Code memory · {{size}}",
+    "eraseChipDetails": "{{count}}-pin DIP · {{model}} ZIF · Code memory · {{size}}",
     "idComparison": "{{result}} Expected {{expected}}, observed {{observed}}.",
     "atAddress": " at {{address}}",
     "expectedAndRead": " Expected {{expected}}, read {{actual}}.",

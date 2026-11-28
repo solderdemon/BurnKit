@@ -2,6 +2,7 @@ export interface ProgrammerStatus {
     model: string;
     firmware: string;
     supported: boolean;
+    socketPins: number;
 }
 
 export type JobOperation =
@@ -106,6 +107,7 @@ export type AdditionalRegion =
     | "lockBits";
 
 export interface ChipDetail extends ChipIdentity {
+    programmerModel: string;
     codeMemoryBytes: number;
     fuseCount: number | null;
     standardFuseCount: number | null;

@@ -33,6 +33,7 @@ export function demoChip({ name, manufacturer }: CatalogEntry): ChipDetail {
     const read = supported ? { available: true, reason: "" } : unavailable;
     return {
         ...entry,
+        programmerModel: "T48",
         codeMemoryBytes: supported
             ? 524288
             : entry.name.startsWith("W25")

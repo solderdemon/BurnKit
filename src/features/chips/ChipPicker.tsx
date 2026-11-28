@@ -18,6 +18,8 @@ export type PinnedEntry = CatalogEntry & { badge: string };
 type ChipPickerProps = {
     open: boolean;
     demo: boolean;
+    // The backend resolves the catalog for the connected model; search again when it changes.
+    programmerModel: string | null;
     selectedName?: string;
     pinned: PinnedEntry[];
     onClose: () => void;
@@ -27,7 +29,7 @@ type ChipPickerProps = {
 
 export default function ChipPicker(props: ChipPickerProps) {
     const t = useTranslation();
-    const { demo, selectedName } = props;
+    const { demo, programmerModel, selectedName } = props;
     const [query, setQuery] = useState("");
     const searchTerm = query.trim().toLowerCase();
     const [catalogAttempt, setCatalogAttempt] = useState(0);
@@ -36,13 +38,15 @@ export default function ChipPicker(props: ChipPickerProps) {
         query: string;
         category: ChipCategory | null;
         attempt: number;
+        model: string | null;
         entries: CatalogEntry[];
         error?: string;
     } | null>(null);
     const catalogPending =
         catalog?.query !== searchTerm ||
         catalog?.category !== category ||
-        catalog?.attempt !== catalogAttempt;
+        catalog?.attempt !== catalogAttempt ||
+        catalog?.model !== programmerModel;
     const entries: (CatalogEntry | PinnedEntry)[] = [
         ...props.pinned.filter((entry) =>
             matchesSearch(entry, searchTerm, category),
@@ -60,6 +64,7 @@ export default function ChipPicker(props: ChipPickerProps) {
             query: searchTerm,
             category,
             attempt: catalogAttempt,
+            model: programmerModel,
         };
         const timer = window.setTimeout(
             async () => {
@@ -88,7 +93,7 @@ export default function ChipPicker(props: ChipPickerProps) {
             active = false;
             window.clearTimeout(timer);
         };
-    }, [searchTerm, category, catalogAttempt, demo]);
+    }, [searchTerm, category, catalogAttempt, demo, programmerModel]);
 
     function closePicker() {
         selection.current += 1;

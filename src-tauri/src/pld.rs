@@ -284,13 +284,13 @@ pub fn read(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::qualified_profiles::qualified_database;
-    use minipro_core::{database::find_device, device::ProgrammerModel};
+    use crate::qualified_profiles::{find, qualified_database};
+    use minipro_core::database::find_device;
 
     #[test]
     fn atf_package_profiles_report_fuses_even_when_direct_zif_jobs_are_unavailable() {
         let paths = qualified_database();
-        let model = ProgrammerModel::T48;
+        let model = crate::model_profile::ModelProfile::qualified().model();
         for (name, count, direct_zif) in [
             ("ATF16V8B", 2194, true),
             ("ATF16V8B@SOIC20", 2194, false),
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn atf16v8b_and_atf20v8b_use_their_own_matrix_and_control_rows() {
         for (name, count) in [("ATF16V8B", 32), ("ATF20V8B", 40)] {
-            let chip = find_device(&qualified_database(), name, ProgrammerModel::T48).unwrap();
+            let chip = find(name).unwrap();
             let mut image = vec![0; chip.code_memory_bytes()];
             image[count] = 1;
             image[count * 64] = 1;
@@ -332,7 +332,7 @@ mod tests {
 
     #[test]
     fn extended_profile_programs_power_down_only_when_disabled_in_image() {
-        let chip = find_device(&qualified_database(), "ATF16V8CEXT", ProgrammerModel::T48).unwrap();
+        let chip = find("ATF16V8CEXT").unwrap();
         let mut image = vec![0; chip.code_memory_bytes()];
         let disabled = rows(&chip, &image).unwrap();
         assert_eq!(disabled.len(), read_row_count(&chip).unwrap());
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn bundled_profiles_map_matrix_signature_and_control_bits() {
         for name in ["ATF22V10C", "ATF22V10C(UES)"] {
-            let chip = find_device(&qualified_database(), name, ProgrammerModel::T48).unwrap();
+            let chip = find(name).unwrap();
             assert!(
                 supported(&chip),
                 "unsupported bundled profile {name}: {chip:?}"

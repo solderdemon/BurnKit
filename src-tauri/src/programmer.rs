@@ -1,5 +1,6 @@
 use crate::chip_category::ChipCategory;
 use crate::jobs::{JobOperation, JobRejection};
+use crate::model_profile::{ConnectedModel, ModelProfile};
 use crate::qualified_profiles::{self, ZifPlacement, placement, supports_operation};
 use minipro_core::{
     MiniproHandle,
@@ -7,8 +8,9 @@ use minipro_core::{
     device::{ChipConfig, Device, ProgrammerModel},
 };
 use serde::Serialize;
+use std::collections::HashMap;
 use std::sync::{
-    Arc, OnceLock,
+    Arc, LazyLock, Mutex, PoisonError,
     atomic::{AtomicBool, Ordering},
 };
 
@@ -62,6 +64,7 @@ pub struct ProgrammerStatus {
     model: String,
     firmware: String,
     supported: bool,
+    socket_pins: usize,
 }
 
 #[derive(Clone, Serialize)]
@@ -79,11 +82,14 @@ struct IndexedChip {
 }
 
 const CATALOG_LIMIT: usize = 100;
-static BUNDLED_CATALOG: OnceLock<Result<Vec<IndexedChip>, String>> = OnceLock::new();
+type CatalogIndex = Arc<Result<Vec<IndexedChip>, String>>;
+static BUNDLED_CATALOGS: LazyLock<Mutex<HashMap<ProgrammerModel, CatalogIndex>>> =
+    LazyLock::new(Default::default);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChipDetail {
+    programmer_model: String,
     name: String,
     manufacturer: String,
     code_memory_bytes: usize,
@@ -157,17 +163,27 @@ struct ActionAvailability {
     reason: &'static str,
 }
 
-fn unvalidated() -> ActionAvailability {
+pub const UNQUALIFIED_MODEL: &str =
+    "Chip operations have not been validated on this programmer model.";
+
+fn unvalidated(profile: ModelProfile) -> ActionAvailability {
     ActionAvailability {
         available: false,
-        reason: "This chip and operation have not been validated on a T48.",
+        reason: if profile.runs_qualified_profiles() {
+            "This chip and operation have not been validated on a T48."
+        } else {
+            UNQUALIFIED_MODEL
+        },
     }
 }
 
 /// Detect programmer USB devices without opening or claiming their interfaces.
+/// A missing programmer returns the catalog to the default model profile.
 #[tauri::command]
-pub async fn programmer_present() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+pub async fn programmer_present(
+    connected: tauri::State<'_, ConnectedModel>,
+) -> Result<bool, String> {
+    let present = tauri::async_runtime::spawn_blocking(|| {
         nusb::list_devices()
             .map(|devices| {
                 devices
@@ -177,7 +193,11 @@ pub async fn programmer_present() -> Result<bool, String> {
             .map_err(|error| error.to_string())
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())??;
+    if !present {
+        connected.set(None);
+    }
+    Ok(present)
 }
 
 fn is_programmer_usb_id(vendor: u16, product: u16) -> bool {
@@ -188,24 +208,33 @@ fn is_programmer_usb_id(vendor: u16, product: u16) -> bool {
 }
 
 /// Opens the first supported programmer and reports its actual model and firmware.
+/// The reported model selects the model profile for the catalog and chip details.
 /// A successful interrogation of a freshly opened handle revalidates a session
 /// that a failed cleanup had invalidated.
 #[tauri::command]
 pub async fn check_programmer(
     lock: tauri::State<'_, HardwareLock>,
+    connected: tauri::State<'_, ConnectedModel>,
 ) -> Result<ProgrammerStatus, String> {
     let reservation = lock
         .reserve_for_check()
         .map_err(|reason| reason.to_string())?;
     let hardware = lock.inner().clone();
+    let connected = connected.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _reservation = reservation;
-        let handle = MiniproHandle::open().map_err(|error| error.to_string())?;
+        let handle = MiniproHandle::open().map_err(|error| {
+            connected.set(None);
+            error.to_string()
+        })?;
         hardware.revalidate();
+        connected.set(Some(handle.info.model));
+        let profile = ModelProfile::new(handle.info.model);
         Ok(ProgrammerStatus {
             model: handle.info.model.to_string(),
             firmware: handle.info.firmware_str.clone(),
-            supported: handle.info.model == ProgrammerModel::T48,
+            supported: profile.runs_qualified_profiles(),
+            socket_pins: profile.socket_pins(),
         })
     })
     .await
@@ -216,28 +245,45 @@ pub async fn check_programmer(
 pub async fn search_catalog(
     query: String,
     category: Option<ChipCategory>,
+    connected: tauri::State<'_, ConnectedModel>,
 ) -> Result<Vec<CatalogEntry>, String> {
+    let model = connected.profile().model();
     tauri::async_runtime::spawn_blocking(move || {
         let paths = DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
         if matches!(paths.infoic, DbSource::Embedded(_))
             && matches!(paths.logicic, DbSource::Embedded(_))
         {
-            let index = BUNDLED_CATALOG.get_or_init(|| load_catalog(&paths));
+            let index = bundled_catalog(&paths, model);
             return Ok(catalog_matches(
-                index.as_ref().map_err(Clone::clone)?,
+                index.as_ref().as_ref().map_err(Clone::clone)?,
                 &query,
                 category,
             ));
         }
-        Ok(catalog_matches(&load_catalog(&paths)?, &query, category))
+        Ok(catalog_matches(
+            &load_catalog(&paths, model)?,
+            &query,
+            category,
+        ))
     })
     .await
     .map_err(|error| error.to_string())?
 }
 
-fn load_catalog(paths: &DatabasePaths) -> Result<Vec<IndexedChip>, String> {
-    let mut entries = list_devices_for_model(paths, None, ProgrammerModel::T48)
-        .map_err(|error| error.to_string())?;
+fn bundled_catalog(paths: &DatabasePaths, model: ProgrammerModel) -> CatalogIndex {
+    let mut catalogs = BUNDLED_CATALOGS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    Arc::clone(
+        catalogs
+            .entry(model)
+            .or_insert_with(|| Arc::new(load_catalog(paths, model))),
+    )
+}
+
+fn load_catalog(paths: &DatabasePaths, model: ProgrammerModel) -> Result<Vec<IndexedChip>, String> {
+    let mut entries =
+        list_devices_for_model(paths, None, model).map_err(|error| error.to_string())?;
     entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     Ok(entries
         .into_iter()
@@ -302,10 +348,14 @@ fn catalog_matches(
 }
 
 #[tauri::command]
-pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
+pub async fn chip_detail(
+    name: String,
+    connected: tauri::State<'_, ConnectedModel>,
+) -> Result<ChipDetail, String> {
+    let profile = connected.profile();
     tauri::async_runtime::spawn_blocking(move || {
-        let model = ProgrammerModel::T48;
-        let bundled = qualified_profiles::is_candidate(&name);
+        let model = profile.model();
+        let bundled = profile.runs_qualified_profiles() && qualified_profiles::is_candidate(&name);
         let (chip, allow_jobs) = if bundled {
             match qualified_profiles::find(&name) {
                 Ok(chip) => (chip, true),
@@ -327,15 +377,15 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
                 false,
             )
         };
-        let placement = allow_jobs.then(|| placement(&chip)).flatten();
+        let placement = allow_jobs.then(|| placement(&chip, profile)).flatten();
         let action = |operation| {
-            if allow_jobs && supports_operation(&chip, operation) {
+            if allow_jobs && supports_operation(&chip, operation, profile) {
                 ActionAvailability {
                     available: true,
                     reason: "",
                 }
             } else {
-                unvalidated()
+                unvalidated(profile)
             }
         };
         let capabilities = ChipCapabilities {
@@ -354,6 +404,7 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
             verify: action(JobOperation::Verify),
         };
         Ok(ChipDetail {
+            programmer_model: model.to_string(),
             code_memory_bytes: chip.code_memory_bytes(),
             fuse_count: crate::pld::fuse_count(&chip),
             standard_fuse_count: crate::pld::standard_fuse_count(&chip),
@@ -430,11 +481,12 @@ mod tests {
     #[test]
     fn supported_profile_maps_the_dip_to_the_usb_end() {
         let paths = qualified_database();
-        let chip = find_device(&paths, QUALIFIED_CHIP, ProgrammerModel::T48).unwrap();
-        assert!(supports_operation(&chip, JobOperation::Program));
-        assert!(supports_operation(&chip, JobOperation::Erase));
-        assert!(supports_operation(&chip, JobOperation::Verify));
-        let placement = placement(&chip).unwrap();
+        let profile = ModelProfile::new(ProgrammerModel::T48);
+        let chip = find_device(&paths, QUALIFIED_CHIP, profile.model()).unwrap();
+        assert!(supports_operation(&chip, JobOperation::Program, profile));
+        assert!(supports_operation(&chip, JobOperation::Erase, profile));
+        assert!(supports_operation(&chip, JobOperation::Verify, profile));
+        let placement = placement(&chip, profile).unwrap();
         assert_eq!(placement.socket_pins, 40);
         assert_eq!(
             &placement.chip_pin_to_socket[..16],
@@ -459,7 +511,7 @@ mod tests {
     #[test]
     fn catalog_search_accepts_part_numbers_and_manufacturers() {
         let paths = qualified_database();
-        let index = load_catalog(&paths).unwrap();
+        let index = load_catalog(&paths, ProgrammerModel::T48).unwrap();
         let entries = catalog_matches(&index, " sst39sf040 ", None);
         let entry = &entries[0];
         assert_eq!(entry.name, "SST39SF040");
@@ -500,6 +552,23 @@ mod tests {
                 .all(|entry| entry.category == ChipCategory::Nand)
         );
         assert!(catalog_matches(&index, "sst39sf040", Some(ChipCategory::Mcu)).is_empty());
+    }
+
+    #[test]
+    fn catalog_and_unvalidated_reason_follow_the_model() {
+        let paths = qualified_database();
+        let t48 = load_catalog(&paths, ProgrammerModel::T48).unwrap();
+        let t56 = load_catalog(&paths, ProgrammerModel::T56).unwrap();
+        assert!(!t56.is_empty());
+        assert_ne!(t48.len(), t56.len());
+        assert_eq!(
+            unvalidated(ModelProfile::new(ProgrammerModel::T48)).reason,
+            "This chip and operation have not been validated on a T48."
+        );
+        assert_eq!(
+            unvalidated(ModelProfile::new(ProgrammerModel::T56)).reason,
+            UNQUALIFIED_MODEL
+        );
     }
 
     fn entries_category(index: &[IndexedChip], name: &str) -> ChipCategory {

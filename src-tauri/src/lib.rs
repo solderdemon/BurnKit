@@ -3,6 +3,7 @@ mod chip_category;
 mod chip_jobs;
 mod jedec;
 pub mod jobs;
+mod model_profile;
 mod pld;
 mod program_log;
 mod programmer;
@@ -77,6 +78,7 @@ pub fn run() {
         })
         .manage(Arc::new(buffers::BufferStore::default()))
         .manage(programmer::HardwareLock::default())
+        .manage(model_profile::ConnectedModel::default())
         .manage(Arc::new(chip_jobs::ChipJobs::default()))
         .invoke_handler(tauri::generate_handler![
             localize_file_menu,

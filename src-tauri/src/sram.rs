@@ -3,19 +3,14 @@ mod firmware;
 
 use std::sync::{Arc, atomic::Ordering};
 
-use minipro_core::{
-    MiniproHandle,
-    database::find_device,
-    device::{Device, ProgrammerModel},
-    error::Result as ProgrammerResult,
-    operations,
-};
+use minipro_core::{MiniproHandle, device::Device, error::Result as ProgrammerResult, operations};
 use serde::{Deserialize, Serialize};
 use tauri::{State, ipc::Channel};
 
 use crate::{
+    model_profile::ModelProfile,
     programmer::HardwareLock,
-    qualified_profiles::qualified_database,
+    qualified_profiles,
     transaction::{self, TransactionError},
 };
 
@@ -36,19 +31,15 @@ fn sram_profiles() -> Result<Vec<SramProfile>, String> {
     .map_err(|error| format!("Could not load the SRAM test profiles: {error}"))
 }
 
+// The SRAM profiles and firmware cell test were validated on the T48 only.
 fn resolve_profile(profile: &SramProfile) -> Result<Device, String> {
-    let chip = find_device(
-        &qualified_database(),
-        &profile.profile,
-        ProgrammerModel::T48,
-    )
-    .map_err(|error| error.to_string())?;
+    let chip = qualified_profiles::find(&profile.profile).map_err(|error| error.to_string())?;
     if !chip.is_volatile_sram()
         || chip.word_size() != 1
         || chip.code_memory_bytes() != profile.bytes
         || chip.package_details.pin_count != profile.pins
         || chip.package_details.adapter != 0
-        || operations::pin_check_gate_applies(ProgrammerModel::T48, false, &chip)
+        || ModelProfile::qualified().pin_check_gate_applies(&chip)
     {
         return Err(format!(
             "Unexpected settings for the {} SRAM profile.",
@@ -229,8 +220,13 @@ pub async fn test_sram(
             message: error.to_string(),
             requires_reconnect: error.is_usb_communication_error(),
         })?;
-        if handle.info.model != ProgrammerModel::T48 {
-            return Err(format!("Expected a T48; found {}.", handle.info.model).into());
+        if !ModelProfile::new(handle.info.model).runs_qualified_profiles() {
+            return Err(format!(
+                "Expected a {}; found {}.",
+                ModelProfile::qualified().model(),
+                handle.info.model
+            )
+            .into());
         }
         let firmware = handle.info.firmware_str.clone();
         let use_firmware_cell_test = profile.cell_test_firmware.as_deref() == Some(firmware.as_str());

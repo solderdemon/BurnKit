@@ -18,7 +18,11 @@ export default function PlacementDialog({
     return (
         <WorkspaceDialog titleId="placement-title" onClose={() => onClose()}>
             <div className="dialog-heading">
-                <h2 id="placement-title">{t("chips.t48SocketPlacement")}</h2>
+                <h2 id="placement-title">
+                    {t("chips.modelSocketPlacement", {
+                        model: chip.programmerModel,
+                    })}
+                </h2>
                 <button
                     type="button"
                     className="icon-button"

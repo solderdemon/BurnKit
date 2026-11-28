@@ -6,6 +6,7 @@
     "noActivityYet": "Подій ще немає.",
     "copied": "Скопійовано.",
     "couldNotCopyTheLog": "Не вдалося скопіювати журнал.",
+    "zifSocket": "ZIF, виводів: {{count}}",
     "firmware": "прошивка",
     "activity": "Журнал подій",
     "copy": "Копіювати",

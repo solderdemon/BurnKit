@@ -7,6 +7,7 @@
     "copied": "Copied.",
     "couldNotCopyTheLog": "Could not copy the log.",
     "firmware": "firmware",
+    "zifSocket": "{{count}}-pin ZIF",
     "activity": "Activity",
     "copy": "Copy",
     "clear": "Clear"

@@ -10,6 +10,7 @@ import ProgramDialog from "../features/chip-jobs/ProgramDialog";
 import ChipInspector from "../features/chips/ChipInspector";
 import ChipPicker from "../features/chips/ChipPicker";
 import PlacementDialog from "../features/chips/PlacementDialog";
+import { useModelChipRefresh } from "../features/chips/useModelChipRefresh";
 import {
     type SramEntry,
     sramEntries,
@@ -56,6 +57,8 @@ function App() {
         setConnectionMessage,
         resetConnection,
     } = useProgrammerConnection(demo, busy, setBusy, clearObservedId);
+    const programmerModel = programmer?.model ?? null;
+    useModelChipRefresh(demo, programmerModel, chip, setChip);
 
     function record(title: string, detail: string, state: Activity["state"]) {
         const entry: Activity = {
@@ -138,7 +141,12 @@ function App() {
         const connected = state === "ready" || state === "running";
         setProgrammer(
             connected
-                ? { model: "T48", firmware: "demo", supported: true }
+                ? {
+                      model: "T48",
+                      firmware: "demo",
+                      supported: true,
+                      socketPins: 40,
+                  }
                 : null,
         );
         if (!connected) setObservedId(null);
@@ -250,6 +258,7 @@ function App() {
                 selectedName={chip?.name ?? sram?.name}
                 open={pickerOpen}
                 demo={demo}
+                programmerModel={programmerModel}
                 pinned={sramEntries}
                 onClose={() => setPickerOpen(false)}
                 onSelectPinned={(entry) => {

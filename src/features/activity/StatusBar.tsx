@@ -71,6 +71,7 @@ export default function StatusBar({
                 {programmer && (
                     <span className="muted">
                         {programmer.model}
+                        {` · ${t("activity.zifSocket", { count: programmer.socketPins })}`}
                         {programmer.firmware &&
                             ` · ${t("activity.firmware")} ${programmer.firmware}`}
                     </span>

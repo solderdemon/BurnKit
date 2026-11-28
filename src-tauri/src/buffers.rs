@@ -375,29 +375,16 @@ pub async fn save_bin(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use minipro_core::{
-        database::{DatabasePaths, DbSource, find_device},
-        device::ProgrammerModel,
-    };
+    use crate::qualified_profiles::find;
 
     fn target() -> Device {
-        let paths = DatabasePaths {
-            infoic: DbSource::Embedded(include_bytes!(
-                "../vendor/minipro-core/embedded/infoic.xml.gz"
-            )),
-            logicic: DbSource::Embedded(include_bytes!(
-                "../vendor/minipro-core/embedded/logicic.xml.gz"
-            )),
-            algorithms: None,
-        };
-        find_device(&paths, "SST39SF040", ProgrammerModel::T48).unwrap()
+        find("SST39SF040").unwrap()
     }
 
     #[test]
     fn jedec_map_requires_the_matching_pld_profile() {
-        let paths = crate::qualified_profiles::qualified_database();
-        let chip = find_device(&paths, "ATF22V10C(UES)", ProgrammerModel::T48).unwrap();
-        let other = find_device(&paths, "ATF22V10C", ProgrammerModel::T48).unwrap();
+        let chip = find("ATF22V10C(UES)").unwrap();
+        let other = find("ATF22V10C").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("firmware.jed");
         std::fs::write(&file, b"\x02QF5892*F1*L0 0*\x03").unwrap();
@@ -424,11 +411,9 @@ mod tests {
 
     #[test]
     fn standard_atf16v8_jedec_survives_switching_to_the_fixed_powerdown_profile() {
-        let paths = crate::qualified_profiles::qualified_database();
-        let model = ProgrammerModel::T48;
-        let standard = find_device(&paths, "ATF16V8B", model).unwrap();
-        let fixed = find_device(&paths, "ATF16V8C", model).unwrap();
-        let extended = find_device(&paths, "ATF16V8CEXT", model).unwrap();
+        let standard = find("ATF16V8B").unwrap();
+        let fixed = find("ATF16V8C").unwrap();
+        let extended = find("ATF16V8CEXT").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("firmware.jed");
         std::fs::write(&file, b"\x02QF2194*F0*L0 1*\x03").unwrap();

@@ -5,11 +5,7 @@ use std::{
 };
 
 use minipro_core::{
-    MiniproHandle,
-    database::DatabasePaths,
-    device::{Device, ProgrammerModel},
-    error::MiniproError,
-    operations,
+    MiniproHandle, database::DatabasePaths, device::Device, error::MiniproError, operations,
 };
 use tauri::{State, ipc::Channel};
 
@@ -19,8 +15,9 @@ use crate::{
         ConnectionMethod, JobOperation, JobPhase, JobProgress, JobRejection, JobRequest, JobResult,
         JobStatus,
     },
+    model_profile::{ConnectedModel, ModelProfile},
     pld,
-    programmer::HardwareLock,
+    programmer::{HardwareLock, UNQUALIFIED_MODEL},
     qualified_profiles::{self, qualified_database, supports_operation},
     transaction::{self, TransactionError},
 };
@@ -98,7 +95,12 @@ impl JobUpdates {
     }
 }
 
-fn validate_request(request: &JobRequest) -> Result<(), JobRejection> {
+fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), JobRejection> {
+    if !profile.runs_qualified_profiles() {
+        return Err(JobRejection::Unavailable {
+            message: UNQUALIFIED_MODEL.into(),
+        });
+    }
     if request.connection != ConnectionMethod::Zif
         || !matches!(request.region.as_str(), "code" | "fuses")
     {
@@ -139,8 +141,10 @@ pub async fn start_job(
     hardware: State<'_, HardwareLock>,
     jobs: State<'_, Arc<ChipJobs>>,
     buffers: State<'_, Arc<BufferStore>>,
+    connected: State<'_, ConnectedModel>,
 ) -> Result<String, JobRejection> {
-    validate_request(&request)?;
+    let profile = connected.profile();
+    validate_request(&request, profile)?;
     let reservation = hardware.reserve()?;
     let paths = qualified_database();
     let chip = qualified_profiles::find(&request.chip_name).map_err(|error| {
@@ -148,7 +152,7 @@ pub async fn start_job(
             message: error.to_string(),
         }
     })?;
-    if !supports_operation(&chip, request.operation) {
+    if !supports_operation(&chip, request.operation, profile) {
         return Err(JobRejection::Unavailable {
             message: "The bundled chip profile does not support this operation.".into(),
         });
@@ -261,9 +265,13 @@ fn run(
         Ok(handle) => handle,
         Err(error) => return operation_error(error.to_string(), true, false, false),
     };
-    if handle.info.model != ProgrammerModel::T48 {
+    if !ModelProfile::new(handle.info.model).runs_qualified_profiles() {
         return operation_error(
-            format!("Expected a T48. Found {}.", handle.info.model),
+            format!(
+                "Expected a {}. Found {}.",
+                ModelProfile::qualified().model(),
+                handle.info.model
+            ),
             true,
             false,
             false,
@@ -555,9 +563,34 @@ fn operation_error(
 mod tests {
     use super::*;
     use crate::qualified_profiles::QUALIFIED_CHIP;
+    use minipro_core::device::ProgrammerModel;
+
+    #[test]
+    fn jobs_are_unavailable_on_unqualified_models() {
+        let request = JobRequest {
+            operation: JobOperation::Read,
+            chip_name: QUALIFIED_CHIP.into(),
+            connection: ConnectionMethod::Zif,
+            region: "code".into(),
+            image: None,
+            confirmed: false,
+        };
+        assert!(validate_request(&request, ModelProfile::new(ProgrammerModel::T48)).is_ok());
+        for model in [
+            ProgrammerModel::T56,
+            ProgrammerModel::T76,
+            ProgrammerModel::Tl866iiPlus,
+        ] {
+            assert!(matches!(
+                validate_request(&request, ModelProfile::new(model)),
+                Err(JobRejection::Unavailable { .. })
+            ));
+        }
+    }
 
     #[test]
     fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() {
+        let t48 = ModelProfile::new(ProgrammerModel::T48);
         let mut request = JobRequest {
             operation: JobOperation::Read,
             chip_name: QUALIFIED_CHIP.into(),
@@ -566,10 +599,10 @@ mod tests {
             image: None,
             confirmed: false,
         };
-        assert!(validate_request(&request).is_ok());
+        assert!(validate_request(&request, t48).is_ok());
         request.operation = JobOperation::Program;
         assert!(matches!(
-            validate_request(&request),
+            validate_request(&request, t48),
             Err(JobRejection::InvalidRequest { .. })
         ));
         request.image = Some(crate::jobs::BufferReference {
@@ -577,22 +610,22 @@ mod tests {
             revision: 1,
         });
         assert!(matches!(
-            validate_request(&request),
+            validate_request(&request, t48),
             Err(JobRejection::InvalidRequest { .. })
         ));
         request.confirmed = true;
-        assert!(validate_request(&request).is_ok());
+        assert!(validate_request(&request, t48).is_ok());
         request.image = None;
         request.operation = JobOperation::ReadId;
         request.chip_name = "SST39SF040@PLCC32".into();
         assert!(matches!(
-            validate_request(&request),
+            validate_request(&request, t48),
             Err(JobRejection::Unavailable { .. })
         ));
         request.chip_name = QUALIFIED_CHIP.into();
         request.connection = ConnectionMethod::Icsp;
         assert!(matches!(
-            validate_request(&request),
+            validate_request(&request, t48),
             Err(JobRejection::InvalidRequest { .. })
         ));
     }
