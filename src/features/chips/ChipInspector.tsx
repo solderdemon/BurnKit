@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "../../shared/i18n";
 import type {
     AdditionalRegion,
@@ -20,10 +21,13 @@ export default function ChipInspector({
     chip,
     observedId,
     onPlacement,
+    children,
 }: {
     chip: ChipDetail | null;
     observedId: Extract<JobResult, { kind: "chipId" }> | null;
     onPlacement: () => void;
+    /** Further panels shown below the chip, such as the byte inspector. */
+    children?: ReactNode;
 }) {
     const t = useTranslation();
     const supportNote = useSupportNote();
@@ -142,6 +146,7 @@ export default function ChipInspector({
                     )}
                 </p>
             )}
+            {children}
         </aside>
     );
 }

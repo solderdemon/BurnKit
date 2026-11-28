@@ -4,6 +4,7 @@ import ActivityPanel from "../features/activity/ActivityPanel";
 import StatusBar, { type Activity } from "../features/activity/StatusBar";
 import type { DemoImage } from "../features/buffers/bufferClient";
 import BufferWorkspace from "../features/buffers/BufferWorkspace";
+import ByteInspector from "../features/buffers/inspector/ByteInspector";
 import ConfirmationDialog from "../features/chip-jobs/ConfirmationDialog";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
 import { useChipJobWorkflow } from "../features/chip-jobs/useChipJobWorkflow";
@@ -46,6 +47,7 @@ function App() {
     });
     const [activeBuffer, setActiveBuffer] = useState<keyof BufferList>("image");
     const buffer = buffers[activeBuffer] ?? buffers.image ?? buffers.dump;
+    const [selection, setSelection] = useState<number | null>(null);
     const [observedId, setObservedId] = useState<Extract<
         JobResult,
         { kind: "chipId" }
@@ -228,6 +230,8 @@ function App() {
                         setBuffers={setBuffers}
                         buffer={buffer}
                         setActive={setActiveBuffer}
+                        selection={selection}
+                        setSelection={setSelection}
                     />
                 )}
                 {inspectorOpen && !sram && (
@@ -235,7 +239,15 @@ function App() {
                         chip={chip}
                         observedId={observedId}
                         onPlacement={() => setPlacementOpen(true)}
-                    />
+                    >
+                        {buffer && (
+                            <ByteInspector
+                                demo={demo}
+                                buffer={buffer}
+                                address={selection}
+                            />
+                        )}
+                    </ChipInspector>
                 )}
             </div>
             {drawerOpen && (

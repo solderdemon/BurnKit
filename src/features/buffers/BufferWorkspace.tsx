@@ -21,9 +21,12 @@ import type {
 import { bufferCompatibility, bufferPadding } from "../chip-jobs/chipJobs";
 import BufferHeader from "./BufferHeader";
 import { type DemoImage, listBuffers, listenFileActions } from "./bufferClient";
-import HexView from "./HexView";
+import CompareBar, { CompareButton } from "./compare/CompareBar";
+import { useComparison } from "./compare/useComparison";
+import HexView from "./hex/HexView";
 import ImportPreviewDialog from "./ImportPreviewDialog";
 import SaveImageDialog from "./SaveImageDialog";
+import { useBufferNavigation } from "./useBufferNavigation";
 import { useImageFiles } from "./useImageFiles";
 import "./buffers.css";
 
@@ -36,6 +39,8 @@ export default function BufferWorkspace({
     setBuffers,
     buffer,
     setActive,
+    selection,
+    setSelection,
 }: {
     chip: ChipDetail | null;
     demo: boolean;
@@ -45,6 +50,9 @@ export default function BufferWorkspace({
     setBuffers: Dispatch<SetStateAction<BufferList>>;
     buffer: BufferMetadata | null;
     setActive: (active: keyof BufferList) => void;
+    /** The selected address, kept when flipping between buffers. */
+    selection: number | null;
+    setSelection: (address: number | null) => void;
 }) {
     const t = useTranslation();
     const [ready, setReady] = useState(demo);
@@ -106,6 +114,18 @@ export default function BufferWorkspace({
 
     const blocked =
         !ready || pending || modalOpen || preview !== null || saving !== null;
+    const comparing = useComparison(demo, buffers, chip);
+    const comparison = comparing.comparison;
+    const navigation = useBufferNavigation({
+        buffers,
+        buffer,
+        setActive,
+        selection,
+        setSelection,
+        shortcutsEnabled:
+            comparison !== null && comparison.runs > 0 && !blocked,
+        jump: comparing.jump,
+    });
     const fuses = buffer?.region === "fuses";
     const compatibility =
         buffer && chip ? bufferCompatibility(buffer, chip, t) : null;
@@ -114,27 +134,35 @@ export default function BufferWorkspace({
     return (
         <section className="buffer" aria-label={t("buffers.memoryBuffer")}>
             <div className="buffer-toolbar">
-                <fieldset
-                    className="buffer-switch"
-                    aria-label={t("buffers.buffer")}
-                >
-                    <button
-                        type="button"
-                        aria-pressed={buffer?.id === "image"}
-                        disabled={!buffers.image}
-                        onClick={() => setActive("image")}
+                <div className="buffer-toolbar-start">
+                    <fieldset
+                        className="buffer-switch"
+                        aria-label={t("buffers.buffer")}
                     >
-                        {t("buffers.image")}
-                    </button>
-                    <button
-                        type="button"
-                        aria-pressed={buffer?.id === "dump"}
-                        disabled={!buffers.dump}
-                        onClick={() => setActive("dump")}
-                    >
-                        {t("buffers.chipDump")}
-                    </button>
-                </fieldset>
+                        <button
+                            type="button"
+                            aria-pressed={buffer?.id === "image"}
+                            disabled={!buffers.image}
+                            onClick={() => navigation.flip("image")}
+                        >
+                            {t("buffers.image")}
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={buffer?.id === "dump"}
+                            disabled={!buffers.dump}
+                            onClick={() => navigation.flip("dump")}
+                        >
+                            {t("buffers.chipDump")}
+                        </button>
+                    </fieldset>
+                    <CompareButton
+                        blockedReason={comparing.blockedReason}
+                        disabled={blocked}
+                        running={comparing.running}
+                        onCompare={() => void comparing.compare()}
+                    />
+                </div>
                 <div className="file-actions">
                     <button
                         type="button"
@@ -183,6 +211,18 @@ export default function BufferWorkspace({
                     {t(status.message)}
                 </p>
             )}
+            {comparing.error && (
+                <p className="buffer-warning" role="alert">
+                    <Warning size={14} aria-hidden="true" />
+                    {t(comparing.error)}
+                </p>
+            )}
+            {comparing.stale && (
+                <p className="buffer-message" role="status">
+                    <Info size={14} aria-hidden="true" />
+                    {t("buffers.compareStale")}
+                </p>
+            )}
             {buffer ? (
                 <>
                     <BufferHeader buffer={buffer} />
@@ -198,10 +238,25 @@ export default function BufferWorkspace({
                             {padding}
                         </p>
                     )}
+                    {comparison && (
+                        <CompareBar
+                            demo={demo}
+                            buffer={buffer}
+                            summary={comparison}
+                            selection={selection}
+                            notice={comparing.notice}
+                            onJump={(forward) => void navigation.step(forward)}
+                        />
+                    )}
                     <HexView
                         key={`${buffer.id}-${buffer.revision}`}
                         buffer={buffer}
                         demo={demo}
+                        comparison={comparison}
+                        selection={selection}
+                        reveal={navigation.reveal}
+                        onSelect={navigation.select}
+                        onTopAddress={navigation.onTopAddress}
                     />
                 </>
             ) : (

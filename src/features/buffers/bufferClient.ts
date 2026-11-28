@@ -8,9 +8,10 @@ import type {
     ImportPreview,
     OpenOutcome,
 } from "../../shared/contracts";
+import { demoByte } from "./demoBytes";
 import { rebase } from "./imageLayout";
 
-export const demoBlankCrc32 = "504BF849";
+export { demoBlankCrc32 } from "./demoBytes";
 
 export type DemoImage = "bin" | "basedHex";
 
@@ -130,14 +131,10 @@ export async function bufferRange(
     offset: number,
     length: number,
 ) {
-    const { id, revision, crc32 } = buffer;
+    const { id, revision } = buffer;
     if (demo) {
         return Uint8Array.from({ length }, (_, index) =>
-            id === "image"
-                ? (offset + index) & 255
-                : crc32 === demoBlankCrc32
-                  ? 255
-                  : 255 - ((offset + index) & 255),
+            demoByte(buffer, offset + index),
         );
     }
     return new Uint8Array(

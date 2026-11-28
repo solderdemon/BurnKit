@@ -1,0 +1,16 @@
+.byte-inspector {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+.byte-inspector dd {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    font-family: var(--mono);
+    font-size: 12px;
+}
+.byte-inspector dd small {
+    color: var(--muted-text);
+    font-size: 11px;
+}

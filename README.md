@@ -30,6 +30,16 @@ On a T48, select the base **SST39SF040** entry for the DIP-32 chip installed dir
 
 For the same chip, **Verify** compares the selected image or chip dump with the entire 512 KiB code region. **Program** erases the chip, checks that it is blank, writes the selected buffer, and verifies every byte. **Erase** in the operations menu erases the chip and checks that the region is blank. Program and Erase both require confirmation. These operations passed on a physical T48. The physical USB interruption test also passed, with no automatic retry after reconnection. See the [hardware validation record](docs/t48-integration.md#program-erase-and-verify-desktop-validation).
 
+## Comparing the image with a chip dump
+
+When both an image and a chip dump are loaded, **Compare** in the buffer toolbar compares them byte by byte; its tooltip says what is missing when it is unavailable. The summary shows whether they are identical or how many bytes differ in how many runs, with the first and last differing address. Differing bytes are highlighted in the hex view, and hovering one shows the other buffer's value. The comparison is discarded as soon as either buffer or the selected chip changes.
+
+The size rule matches Verify. When a chip is selected and the image fits in its code region, the image is padded with `0xFF` to the region size before comparing, so Compare reports the differences Verify would find. Without a chip, for a PLD fuse map, or when the image is larger than the region, the buffers are compared as they are; the bytes past the end of the shorter buffer are not compared, and the summary says which buffer is shorter and by how much.
+
+**Next difference** (⌘G) and **Previous difference** (⇧⌘G), or the arrow buttons next to the summary, select the start of the neighbouring run and scroll to it, wrapping around at the ends with a note. A difference past the end of the shorter buffer is shown in the other one. **Image** and **Chip dump** switch the view while keeping the same address at the top, so you can flip between them. Up to 65,536 runs are indexed for fast navigation; beyond that the totals stay exact and further runs are found by scanning.
+
+Click a byte to select it and move the selection with the arrow keys, Page Up, Page Down, Home, and End. The **Byte inspector** below the chip inspector shows the selected address in hex and decimal, the byte as hex, decimal, binary, and ASCII, and the 16- and 32-bit little- and big-endian values that start there.
+
 ## Development
 
 Install Rust, Bun and the platform prerequisites for Tauri 2, then run:
@@ -41,4 +51,4 @@ bun run start
 
 The programmer check requires a supported USB programmer and appropriate system permissions.
 
-The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). In the demo, choose **Ready**, select **SST39SF040**, and use **Open Image…** to load a matching sample image. The demo image selector also offers a based Intel HEX file with a gap, which opens the import preview. The demo chip response can simulate a blank chip, ID mismatch, missing contact, verification mismatch, or USB disconnect.
+The workspace can also be previewed without hardware by opening the development server with `?demo=1` (for example, `http://localhost:1420/?demo=1`). In the demo, choose **Ready**, select **SST39SF040**, and use **Open Image…** to load a matching sample image. The demo image selector also offers a based Intel HEX file with a gap, which opens the import preview. After a demo **Read**, **Compare** shows a dump that differs from the sample image in five runs, including the first and last bytes of the chip. The demo chip response can simulate a blank chip, ID mismatch, missing contact, verification mismatch, or USB disconnect.

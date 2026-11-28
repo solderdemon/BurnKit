@@ -2,6 +2,7 @@
 
 mod capture;
 pub mod commands;
+pub mod compare;
 mod import;
 #[cfg(test)]
 mod tests;
@@ -91,6 +92,27 @@ struct Buffers {
     dump: Option<Buffer>,
     pending: Option<PendingImport>,
     revision: u64,
+    /// The latest comparison, dropped whenever either buffer is replaced.
+    comparison: Option<Arc<compare::Comparison>>,
+    comparisons: u64,
+}
+
+impl Buffers {
+    fn is_current(&self, reference: &BufferReference) -> bool {
+        let buffer = match reference.id.as_str() {
+            "image" => &self.image,
+            "dump" => &self.dump,
+            _ => return false,
+        };
+        buffer
+            .as_ref()
+            .is_some_and(|buffer| &buffer.metadata.reference == reference)
+    }
+
+    fn next_comparison(&mut self) -> u64 {
+        self.comparisons += 1;
+        self.comparisons
+    }
 }
 
 #[derive(Serialize)]
@@ -126,6 +148,7 @@ impl BufferStore {
         let bytes = Arc::from(bytes);
         let mut buffers = self.lock()?;
         buffers.revision += 1;
+        buffers.comparison = None;
         let metadata = BufferMetadata {
             reference: BufferReference {
                 id: kind.id().into(),

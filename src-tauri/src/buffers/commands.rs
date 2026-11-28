@@ -1,9 +1,11 @@
 //! Tauri entry points for the buffers. File dialogs run on a blocking thread
 //! and the store does the work.
 
+use super::compare::{ComparisonSummary, Jump, Side};
 use super::{BufferList, BufferMetadata, BufferStore, OpenOutcome, import::file_name};
 use crate::image_format::{ImageFormat, OPEN_EXTENSIONS};
 use crate::jobs::BufferReference;
+use crate::model_profile::ConnectedModel;
 use std::{io::Write, path::Path, sync::Arc};
 use tauri::{State, WebviewWindow, ipc::Response};
 use tauri_plugin_dialog::DialogExt;
@@ -25,6 +27,51 @@ pub async fn buffer_range(
     length: usize,
 ) -> Result<Response, String> {
     store.range(&reference, offset, length).map(Response::new)
+}
+
+/// Compares the image with the dump, using `chip_name`'s code region for the size rule.
+#[tauri::command]
+pub async fn compare_buffers(
+    store: State<'_, Arc<BufferStore>>,
+    connected: State<'_, ConnectedModel>,
+    image: BufferReference,
+    dump: BufferReference,
+    chip_name: Option<String>,
+) -> Result<ComparisonSummary, String> {
+    let store = Arc::clone(&store);
+    let model = connected.profile().model();
+    tauri::async_runtime::spawn_blocking(move || {
+        let chip = chip_name
+            .map(|name| crate::support::find(&name, model).map_err(|error| error.to_string()))
+            .transpose()?;
+        store.compare(&image, &dump, chip.as_ref())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn jump_to_difference(
+    store: State<'_, Arc<BufferStore>>,
+    token: u64,
+    from: Option<usize>,
+    forward: bool,
+) -> Result<Option<Jump>, String> {
+    store.jump_to_difference(token, from, forward)
+}
+
+/// The other buffer's values for a window of the buffer on screen.
+#[tauri::command]
+pub async fn comparison_window(
+    store: State<'_, Arc<BufferStore>>,
+    token: u64,
+    viewed: Side,
+    offset: usize,
+    length: usize,
+) -> Result<Response, String> {
+    store
+        .comparison_window(token, viewed, offset, length)
+        .map(Response::new)
 }
 
 #[tauri::command]
