@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import { X } from "@phosphor-icons/react";
 import type { ChipDetail } from "../../shared/contracts";
 import { size } from "../../shared/format";
@@ -18,26 +19,32 @@ export default function ConfirmationDialog({
     onConfirmedChange: (confirmed: boolean) => void;
     onRun: (operation: "erase", image: null, confirmed: boolean) => void;
 }) {
+    const t = useTranslation();
     return (
         <WorkspaceDialog titleId="operation-title" onClose={onClose}>
             <div className="dialog-heading">
-                <h2 id="operation-title">Erase {chip.name}</h2>
+                <h2 id="operation-title">
+                    {t("operations.erase", { name: chip.name })}
+                </h2>
                 <button
                     type="button"
                     className="icon-button"
                     onClick={onClose}
-                    aria-label="Cancel operation"
+                    aria-label={t("operations.cancelOperation")}
                 >
                     <X size={16} aria-hidden="true" />
                 </button>
             </div>
             <p>
-                {chip.pinCount}-pin DIP · T48 ZIF · Code memory ·{" "}
-                {size(chip.codeMemoryBytes)}
+                {t("operations.eraseChipDetails", {
+                    count: chip.pinCount,
+                    size: size(chip.codeMemoryBytes, t("buffers.bytes")),
+                })}
             </p>
             <p className="notice">
-                BurnKit erases the entire chip and checks that code memory is
-                blank.
+                {t(
+                    "BurnKit erases the entire chip and checks that code memory is blank.",
+                )}
             </p>
             <label className="confirmation">
                 <input
@@ -47,12 +54,13 @@ export default function ConfirmationDialog({
                         onConfirmedChange(event.target.checked)
                     }
                 />
-                I confirm the chip and its placement and understand that its
-                current contents will be erased.
+                {t(
+                    "I confirm the chip and its placement and understand that its current contents will be erased.",
+                )}
             </label>
             <div className="dialog-actions">
                 <button type="button" className="secondary" onClick={onClose}>
-                    Cancel
+                    {t("operations.cancel")}
                 </button>
                 <button
                     type="button"
@@ -63,7 +71,7 @@ export default function ConfirmationDialog({
                         onRun("erase", null, destructiveConfirmed);
                     }}
                 >
-                    Erase chip
+                    {t("operations.eraseChip")}
                 </button>
             </div>
         </WorkspaceDialog>

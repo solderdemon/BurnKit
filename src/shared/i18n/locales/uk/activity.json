@@ -1,0 +1,13 @@
+{
+    "hideActivityLog": "Приховати журнал подій",
+    "showActivityLog": "Показати журнал подій",
+    "closeActivityLog": "Закрити журнал подій",
+    "operationProgress": "Перебіг операції",
+    "noActivityYet": "Подій ще немає.",
+    "copied": "Скопійовано.",
+    "couldNotCopyTheLog": "Не вдалося скопіювати журнал.",
+    "firmware": "прошивка",
+    "activity": "Журнал подій",
+    "copy": "Копіювати",
+    "clear": "Очистити"
+}

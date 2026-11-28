@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import { Check, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -25,6 +26,7 @@ type ChipPickerProps = {
 };
 
 export default function ChipPicker(props: ChipPickerProps) {
+    const t = useTranslation();
     const { demo, selectedName } = props;
     const [query, setQuery] = useState("");
     const searchTerm = query.trim().toLowerCase();
@@ -125,7 +127,10 @@ export default function ChipPicker(props: ChipPickerProps) {
             if (request !== selection.current) return;
             setLoadingChip(false);
             setSelectionError(
-                `Could not load ${entry.name}. ${String(reason)}`,
+                t("chips.couldNotLoad", {
+                    name: entry.name,
+                    error: t(String(reason)),
+                }),
             );
             if (resultsRef.current) resultsRef.current.scrollTop = 0;
         }
@@ -140,7 +145,7 @@ export default function ChipPicker(props: ChipPickerProps) {
         >
             <div className="chip-picker-header">
                 <h2 id="picker-title" className="chip-picker-title">
-                    Select a chip
+                    {t("chips.selectAChip")}
                 </h2>
                 <div className="chip-search-field">
                     <MagnifyingGlass size={16} aria-hidden="true" />
@@ -148,8 +153,8 @@ export default function ChipPicker(props: ChipPickerProps) {
                         ref={searchRef}
                         id="chip-search"
                         type="search"
-                        aria-label="Search by part number or manufacturer"
-                        placeholder="Search by part number or manufacturer"
+                        aria-label={t("chips.searchByPartNumberOr")}
+                        placeholder={t("chips.searchByPartNumberOr")}
                         value={query}
                         readOnly={loadingChip}
                         onChange={(event) =>
@@ -175,7 +180,7 @@ export default function ChipPicker(props: ChipPickerProps) {
                         <button
                             type="button"
                             className="icon-button"
-                            aria-label="Clear search"
+                            aria-label={t("chips.clearSearch")}
                             onClick={() => {
                                 changeChipQuery("");
                                 searchRef.current?.focus();
@@ -188,7 +193,7 @@ export default function ChipPicker(props: ChipPickerProps) {
                         type="button"
                         className="chip-picker-close"
                         onClick={closePicker}
-                        aria-label="Close chip picker"
+                        aria-label={t("chips.closeChipPicker")}
                     >
                         <kbd>Esc</kbd>
                     </button>
@@ -197,22 +202,23 @@ export default function ChipPicker(props: ChipPickerProps) {
                 <div
                     className="chip-filters"
                     role="group"
-                    aria-label="Chip type"
+                    aria-label={t("chips.chipType")}
                 >
-                    {[{ id: null, label: "All" }, ...chipCategories].map(
-                        ({ id, label }) => (
-                            <button
-                                type="button"
-                                key={id ?? "all"}
-                                className="chip-filter"
-                                aria-pressed={category === id}
-                                disabled={loadingChip}
-                                onClick={() => changeCategory(id)}
-                            >
-                                {label}
-                            </button>
-                        ),
-                    )}
+                    {[
+                        { id: null, label: t("chips.all") },
+                        ...chipCategories,
+                    ].map(({ id, label }) => (
+                        <button
+                            type="button"
+                            key={id ?? "all"}
+                            className="chip-filter"
+                            aria-pressed={category === id}
+                            disabled={loadingChip}
+                            onClick={() => changeCategory(id)}
+                        >
+                            {t(label)}
+                        </button>
+                    ))}
                 </div>
             </div>
             <div
@@ -230,15 +236,15 @@ export default function ChipPicker(props: ChipPickerProps) {
                         <div>
                             <strong>
                                 {catalogPending
-                                    ? "Loading catalog…"
+                                    ? t("chips.loadingCatalog")
                                     : catalog?.error
-                                      ? "Catalog unavailable"
-                                      : "No matching chips"}
+                                      ? t("chips.catalogUnavailable")
+                                      : t("chips.noMatchingChips")}
                             </strong>
                             {!catalogPending &&
                                 (catalog?.error ? (
                                     <>
-                                        <p>{catalog.error}</p>
+                                        <p>{t(catalog.error)}</p>
                                         <button
                                             type="button"
                                             className="secondary"
@@ -249,14 +255,18 @@ export default function ChipPicker(props: ChipPickerProps) {
                                                 );
                                             }}
                                         >
-                                            Retry
+                                            {t("operations.retry")}
                                         </button>
                                     </>
                                 ) : (
                                     <p>
                                         {category
-                                            ? "Try another chip type or a shorter part number."
-                                            : "Try a shorter part number or a manufacturer name."}
+                                            ? t(
+                                                  "Try another chip type or a shorter part number.",
+                                              )
+                                            : t(
+                                                  "Try a shorter part number or a manufacturer name.",
+                                              )}
                                     </p>
                                 ))}
                         </div>
@@ -305,15 +315,15 @@ export default function ChipPicker(props: ChipPickerProps) {
                             data-pinned={"badge" in entry || undefined}
                         >
                             {"badge" in entry
-                                ? entry.badge
-                                : chipCategoryTag(entry.category)}
+                                ? t(entry.badge)
+                                : t(chipCategoryTag(entry.category))}
                         </span>
                         <span className="chip-result-check">
                             {entry.name === selectedName && (
                                 <Check
                                     size={15}
                                     weight="bold"
-                                    aria-label="Selected"
+                                    aria-label={t("chips.selected")}
                                 />
                             )}
                         </span>
@@ -323,18 +333,25 @@ export default function ChipPicker(props: ChipPickerProps) {
             <footer className="chip-picker-footer">
                 <span role="status">
                     {loadingChip
-                        ? "Loading chip details…"
+                        ? t("chips.loadingChipDetails")
                         : catalogPending
-                          ? "Searching catalog…"
+                          ? t("chips.searchingCatalog")
                           : !catalog?.error &&
-                            `${entries.length} ${entries.length === 1 ? "match" : "matches"}${entries.length === 100 ? " shown" : ""}`}
+                            t(
+                                entries.length === 100
+                                    ? "{{count}} matches shown"
+                                    : "{{count}} matches",
+                                { count: entries.length },
+                            )}
                 </span>
                 <span className="chip-picker-keys">
                     <span>
-                        <kbd>↑↓</kbd>Navigate
+                        <kbd>↑↓</kbd>
+                        {t("chips.navigate")}
                     </span>
                     <span>
-                        <kbd>↵</kbd>Select
+                        <kbd>↵</kbd>
+                        {t("chips.select")}
                     </span>
                 </span>
             </footer>

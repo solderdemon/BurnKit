@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import { Play } from "@phosphor-icons/react";
 import { useState } from "react";
 import { hex, size } from "../../shared/format";
@@ -37,6 +38,7 @@ export default function SramWorkspace({
         progress: (percent: number | null) => void,
     ) => Promise<SramReport>;
 }) {
+    const t = useTranslation();
     const [selected, setSelected] = useState<SramTest[]>([
         "dataBus",
         "addressBus",
@@ -73,12 +75,13 @@ export default function SramWorkspace({
                         {profile.part}
                     </h2>
                     <p>
-                        SRAM · DIP-{profile.pins} · {size(profile.bytes)}
+                        SRAM · DIP-{profile.pins} ·{" "}
+                        {size(profile.bytes, t("buffers.bytes"))}
                     </p>
                 </header>
 
                 <fieldset className="sram-tests" disabled={busy}>
-                    <legend>Tests</legend>
+                    <legend>{t("diagnostics.tests")}</legend>
                     {available.map((id) => {
                         const scope =
                             id === "memoryCells" && firmwareCellTest
@@ -108,12 +111,12 @@ export default function SramWorkspace({
                                             )
                                         }
                                     />
-                                    <span>{sramTests[id].label}</span>
+                                    <span>{t(sramTests[id].label)}</span>
                                     <small
                                         aria-live="polite"
                                         data-result={status}
                                     >
-                                        {status ?? scope}
+                                        {t(status ?? scope)}
                                     </small>
                                 </label>
                                 {result?.failures.map((failure, index) => {
@@ -124,8 +127,15 @@ export default function SramWorkspace({
                                                 className="sram-mismatch selectable"
                                                 key={key}
                                             >
-                                                Cell failed at{" "}
-                                                {hex(failure.address, 6)}
+                                                {t(
+                                                    "Cell failed at {{address}}",
+                                                    {
+                                                        address: hex(
+                                                            failure.address,
+                                                            6,
+                                                        ),
+                                                    },
+                                                )}
                                             </p>
                                         );
                                     }
@@ -137,8 +147,19 @@ export default function SramWorkspace({
                                         >
                                             {pattern && `${pattern} · `}
                                             {hex(mismatch.address, 6)} ·
-                                            Expected {hex(mismatch.expected, 2)}
-                                            , read {hex(mismatch.actual, 2)}
+                                            {t(
+                                                "Expected {{expected}}, read {{actual}}",
+                                                {
+                                                    expected: hex(
+                                                        mismatch.expected,
+                                                        2,
+                                                    ),
+                                                    actual: hex(
+                                                        mismatch.actual,
+                                                        2,
+                                                    ),
+                                                },
+                                            )}
                                             {id !== "addressBus" &&
                                                 ` · ${differingBits(mismatch.expected, mismatch.actual)}`}
                                         </p>
@@ -151,8 +172,10 @@ export default function SramWorkspace({
 
                 <footer className="sram-footer">
                     <span role="status">
-                        {connectionMessage ??
-                            "Running tests overwrites SRAM data."}
+                        {t(
+                            connectionMessage ??
+                                "Running tests overwrites SRAM data.",
+                        )}
                     </span>
                     <button
                         type="button"
@@ -163,13 +186,15 @@ export default function SramWorkspace({
                         onClick={() => void test()}
                     >
                         <Play size={13} weight="fill" aria-hidden="true" />
-                        {running ? "Testing…" : "Run Tests"}
+                        {running
+                            ? t("diagnostics.testing")
+                            : t("diagnostics.runTests")}
                     </button>
                 </footer>
                 {running && (
                     <div className="sram-progress">
                         <progress
-                            aria-label="SRAM test progress"
+                            aria-label={t("diagnostics.sramTestProgress")}
                             max={100}
                             value={progress ?? undefined}
                         />
@@ -178,11 +203,15 @@ export default function SramWorkspace({
                 )}
                 {error && (
                     <p className="sram-error" role="alert">
-                        <strong>Test interrupted.</strong> {error}
+                        <strong>{t("diagnostics.testInterrupted")}</strong>{" "}
+                        {t(error)}
                     </p>
                 )}
             </div>
-            <aside className="sram-socket" aria-label="Socket placement">
+            <aside
+                className="sram-socket"
+                aria-label={t("chips.socketPlacement")}
+            >
                 <SocketDiagram
                     placement={sramPlacement(profile)}
                     badPins={[]}

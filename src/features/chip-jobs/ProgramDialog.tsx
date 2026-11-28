@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { BufferMetadata, ChipDetail } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
@@ -34,25 +35,26 @@ export default function ProgramDialog({
     onNext: () => void;
     nextBlocked: string | null;
 }) {
+    const t = useTranslation();
     const { enabled, setEnabled, prepareSound } = useProgramSound(state);
     const [saving, setSaving] = useState(false);
     const [saveMessage, setSaveMessage] = useState("");
     const programButton = useRef<HTMLButtonElement>(null);
     const fuseNotice =
-        image.region === "fuses" ? bufferPadding(image, chip) : null;
+        image.region === "fuses" ? bufferPadding(image, chip, t) : null;
     const status = running
-        ? "Programming…"
+        ? t("operations.programming")
         : state === "success"
-          ? "Verified"
+          ? t("operations.verified")
           : state === "error"
-            ? "Programming failed"
-            : "Ready";
+            ? t("operations.programmingFailed")
+            : t("app.ready");
     const actionLabel =
         state === "success"
-            ? "Program next"
+            ? t("operations.programNext")
             : state === "error"
-              ? "Retry"
-              : "Program";
+              ? t("operations.retry")
+              : t("operations.program");
 
     useEffect(() => {
         const button = programButton.current;
@@ -96,10 +98,17 @@ export default function ProgramDialog({
         setSaving(true);
         setSaveMessage("");
         try {
-            const saved = await saveProgramLog(demo, contents);
-            if (saved) setSaveMessage("Log saved.");
+            const saved = await saveProgramLog(
+                demo,
+                contents,
+                t("app.saveLogTitle"),
+                t("app.programmingLog"),
+            );
+            if (saved) setSaveMessage(t("operations.logSaved"));
         } catch (error) {
-            setSaveMessage(`Could not save log. ${String(error)}`);
+            setSaveMessage(
+                t("operations.couldNotSaveLog", { error: t(String(error)) }),
+            );
         } finally {
             setSaving(false);
         }
@@ -127,19 +136,21 @@ export default function ProgramDialog({
                     </div>
                     {fuseNotice && <p className="notice">{fuseNotice}</p>}
                     {chip.fuseCount !== null && (
-                        <p className="notice">Experimental T48 PLD support.</p>
+                        <p className="notice">
+                            {t("operations.experimentalT48PldSupport")}
+                        </p>
                     )}
                     {running && (
                         <progress
                             className="program-progress"
-                            aria-label="Current stage progress"
+                            aria-label={t("operations.currentStageProgress")}
                             max={100}
                             value={progress ?? undefined}
                         />
                     )}
                     {!running && log.length > 0 && (
                         <details className="program-details">
-                            <summary>Log</summary>
+                            <summary>{t("operations.log")}</summary>
                             <pre className="program-log selectable">
                                 {log.join("\n")}
                             </pre>
@@ -149,7 +160,7 @@ export default function ProgramDialog({
                                 disabled={saving}
                                 onClick={() => void saveLog()}
                             >
-                                Save log…
+                                {t("operations.saveLog")}
                             </button>
                             {saveMessage && (
                                 <span role="status">{saveMessage}</span>
@@ -160,7 +171,7 @@ export default function ProgramDialog({
 
                 <aside
                     className="program-side"
-                    aria-label="Socket and batch counter"
+                    aria-label={t("operations.socketAndBatchCounter")}
                 >
                     {chip.placement && (
                         <SocketDiagram
@@ -170,7 +181,7 @@ export default function ProgramDialog({
                         />
                     )}
                     <div className="program-counter">
-                        <span>Chips verified</span>
+                        <span>{t("operations.chipsVerified")}</span>
                         <strong>{count.toLocaleString()}</strong>
                     </div>
                 </aside>
@@ -179,8 +190,8 @@ export default function ProgramDialog({
             <footer className="program-footer">
                 <span>
                     {running
-                        ? "Keep the chip in the socket."
-                        : "Programming erases the chip."}
+                        ? t("operations.keepChipInSocket")
+                        : t("operations.programmingErasesTheChip")}
                 </span>
                 <label className="program-beep">
                     <input
@@ -189,7 +200,7 @@ export default function ProgramDialog({
                         disabled={running}
                         onChange={(event) => setEnabled(event.target.checked)}
                     />
-                    Beep
+                    {t("operations.beep")}
                 </label>
                 <div className="program-actions">
                     <button
@@ -198,7 +209,7 @@ export default function ProgramDialog({
                         disabled={running || saving}
                         onClick={onClose}
                     >
-                        Close
+                        {t("operations.close")}
                     </button>
                     <button
                         ref={programButton}
@@ -213,7 +224,7 @@ export default function ProgramDialog({
                             onNext();
                         }}
                     >
-                        {actionLabel} <kbd>Space</kbd>
+                        {actionLabel} <kbd>{t("app.spaceKey")}</kbd>
                     </button>
                 </div>
             </footer>

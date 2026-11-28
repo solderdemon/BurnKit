@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import { Copy, Trash, X } from "@phosphor-icons/react";
 import { useState } from "react";
 import { type Activity, ActivityIcon } from "./StatusBar";
@@ -13,12 +14,13 @@ export default function ActivityPanel({
     onClear: () => void;
     onClose: () => void;
 }) {
+    const t = useTranslation();
     const [copied, setCopied] = useState<{ id?: number; message: string }>();
     const latest = entries[entries.length - 1];
     const copyMessage = copied?.id === latest?.id ? copied?.message : "";
 
     async function copyLog() {
-        let message = "Copied.";
+        let message = t("activity.copied");
         try {
             await navigator.clipboard.writeText(
                 entries
@@ -29,15 +31,15 @@ export default function ActivityPanel({
                     .join("\n"),
             );
         } catch {
-            message = "Could not copy the log.";
+            message = t("activity.couldNotCopyTheLog");
         }
         setCopied({ id: latest?.id, message });
     }
 
     return (
-        <section className="activity" aria-label="Activity">
+        <section className="activity" aria-label={t("activity.activity")}>
             <div className="activity-heading">
-                <h2>Activity</h2>
+                <h2>{t("activity.activity")}</h2>
                 <span role="status">{copyMessage}</span>
                 <button
                     type="button"
@@ -45,7 +47,7 @@ export default function ActivityPanel({
                     disabled={!entries.length}
                     onClick={() => void copyLog()}
                 >
-                    <Copy size={14} aria-hidden="true" /> Copy
+                    <Copy size={14} aria-hidden="true" /> {t("activity.copy")}
                 </button>
                 <button
                     type="button"
@@ -53,12 +55,12 @@ export default function ActivityPanel({
                     disabled={!entries.length || latest?.state === "running"}
                     onClick={onClear}
                 >
-                    <Trash size={14} aria-hidden="true" /> Clear
+                    <Trash size={14} aria-hidden="true" /> {t("activity.clear")}
                 </button>
                 <button
                     type="button"
                     className="icon-button"
-                    aria-label="Close activity log"
+                    aria-label={t("activity.closeActivityLog")}
                     onClick={onClose}
                 >
                     <X size={14} aria-hidden="true" />
@@ -91,7 +93,9 @@ export default function ActivityPanel({
                                         progress !== null && (
                                             <div className="activity-progress">
                                                 <progress
-                                                    aria-label="Operation progress"
+                                                    aria-label={t(
+                                                        "Operation progress",
+                                                    )}
                                                     value={progress}
                                                     max={100}
                                                 />
@@ -104,7 +108,7 @@ export default function ActivityPanel({
                         .reverse()}
                 </ol>
             ) : (
-                <p className="activity-empty">No activity yet.</p>
+                <p className="activity-empty">{t("activity.noActivityYet")}</p>
             )}
         </section>
     );

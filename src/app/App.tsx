@@ -1,3 +1,4 @@
+import { useTranslation } from "../shared/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ActivityPanel from "../features/activity/ActivityPanel";
 import StatusBar, { type Activity } from "../features/activity/StatusBar";
@@ -25,6 +26,7 @@ const demo = new URLSearchParams(window.location.search).get("demo") === "1";
 const activityLimit = 200;
 
 function App() {
+    const t = useTranslation();
     const [busy, setBusy] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [chip, setChip] = useState<ChipDetail | null>(null);
@@ -151,8 +153,8 @@ function App() {
                     "Simulated disconnection.",
                     "error",
                 ],
-                ready: ["Connection check", "T48 · firmware demo", "success"],
-                running: ["Simulated read", "Transfer · 42%", "running"],
+                ready: ["Connection check", t("app.demoFirmware"), "success"],
+                running: ["Simulated read", t("app.demoTransfer"), "running"],
                 failed: [
                     "Simulated read failed",
                     "Programmer disconnected during transfer.",
@@ -160,7 +162,7 @@ function App() {
                 ],
             } as const
         )[state];
-        record(title, detail, result);
+        record(t(title), t(detail), result);
     }
 
     return (

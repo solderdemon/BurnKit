@@ -1,0 +1,5 @@
+{
+    "unsupportedProgrammer": "Unsupported programmer",
+    "programmerNotResponding": "Programmer not responding",
+    "connectionLostReconnectTheProgrammer": "Connection lost — reconnect the programmer"
+}

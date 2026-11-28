@@ -32,6 +32,35 @@ fn file_menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     Ok(menu)
 }
 
+#[tauri::command]
+fn localize_file_menu(
+    app: tauri::AppHandle,
+    file: String,
+    open: String,
+    save: String,
+) -> Result<(), String> {
+    let Some(menu) = app.menu() else {
+        return Ok(());
+    };
+    for item in menu.items().map_err(|error| error.to_string())? {
+        if let MenuItemKind::Submenu(submenu) = item
+            && let Some(MenuItemKind::MenuItem(open_item)) = submenu.get("open-bin")
+        {
+            open_item
+                .set_text(&open)
+                .map_err(|error| error.to_string())?;
+            if let Some(MenuItemKind::MenuItem(save_item)) = submenu.get("save-bin") {
+                save_item
+                    .set_text(&save)
+                    .map_err(|error| error.to_string())?;
+            }
+            submenu.set_text(&file).map_err(|error| error.to_string())?;
+            break;
+        }
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -50,6 +79,7 @@ pub fn run() {
         .manage(programmer::HardwareLock::default())
         .manage(Arc::new(chip_jobs::ChipJobs::default()))
         .invoke_handler(tauri::generate_handler![
+            localize_file_menu,
             programmer::check_programmer,
             programmer::programmer_present,
             programmer::search_catalog,

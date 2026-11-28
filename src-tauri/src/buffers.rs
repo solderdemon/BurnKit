@@ -305,6 +305,8 @@ pub async fn buffer_range(
 pub async fn open_bin(
     window: WebviewWindow,
     store: State<'_, Arc<BufferStore>>,
+    title: String,
+    filter: String,
 ) -> Result<Option<BufferMetadata>, String> {
     let store = Arc::clone(&store);
     tauri::async_runtime::spawn_blocking(move || {
@@ -316,8 +318,8 @@ pub async fn open_bin(
             .dialog()
             .file()
             .set_parent(&window)
-            .set_title("Open Image")
-            .add_filter("Firmware images", &["bin", "rom", "jed"])
+            .set_title(title)
+            .add_filter(filter, &["bin", "rom", "jed"])
             .blocking_pick_file()
         else {
             return Ok(None);
@@ -334,6 +336,8 @@ pub async fn save_bin(
     window: WebviewWindow,
     store: State<'_, Arc<BufferStore>>,
     reference: BufferReference,
+    title: String,
+    filter: String,
 ) -> Result<Option<String>, String> {
     let store = Arc::clone(&store);
     tauri::async_runtime::spawn_blocking(move || {
@@ -353,9 +357,9 @@ pub async fn save_bin(
             .dialog()
             .file()
             .set_parent(&window)
-            .set_title("Save BIN As")
+            .set_title(title)
             .set_file_name(format!("{stem}.bin"))
-            .add_filter("Raw binary", &["bin"])
+            .add_filter(filter, &["bin"])
             .blocking_save_file()
         else {
             return Ok(None);

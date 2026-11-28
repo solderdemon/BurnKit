@@ -1,3 +1,4 @@
+import { useTranslation } from "../shared/i18n";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
 
 export type DemoState = "disconnected" | "ready" | "running" | "failed";
@@ -20,9 +21,10 @@ export default function DemoControls({
     onState: (state: DemoState) => void;
     onScenario: (scenario: DemoResponse) => void;
 }) {
+    const t = useTranslation();
     return (
         <div className="demo-controls">
-            <strong>Demo</strong>
+            <strong>{t("app.demoLabel")}</strong>
             {states.map(([state, label]) => (
                 <button
                     key={state}
@@ -30,23 +32,25 @@ export default function DemoControls({
                     disabled={disabled}
                     onClick={() => onState(state)}
                 >
-                    {label}
+                    {t(label)}
                 </button>
             ))}
             <select
-                aria-label="Demo chip response"
+                aria-label={t("app.demoChipResponse")}
                 value={scenario}
                 disabled={disabled}
                 onChange={(event) =>
                     onScenario(event.target.value as DemoResponse)
                 }
             >
-                <option value="normal">Used chip</option>
-                <option value="blank">Blank chip</option>
-                <option value="wrongId">ID mismatch</option>
-                <option value="badContact">Missing contact</option>
-                <option value="mismatch">Verification mismatch</option>
-                <option value="disconnect">USB disconnect</option>
+                <option value="normal">{t("app.usedChip")}</option>
+                <option value="blank">{t("app.blankChip")}</option>
+                <option value="wrongId">{t("app.idMismatch")}</option>
+                <option value="badContact">{t("app.missingContact")}</option>
+                <option value="mismatch">
+                    {t("app.verificationMismatch")}
+                </option>
+                <option value="disconnect">{t("app.usbDisconnect")}</option>
             </select>
         </div>
     );

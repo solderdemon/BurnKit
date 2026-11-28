@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import type { Activity } from "../activity/StatusBar";
 import type { DemoResponse } from "../chip-jobs/chipJobs";
 import {
@@ -15,6 +16,7 @@ export function useSramWorkflow(
     record: (title: string, detail: string, state: Activity["state"]) => void,
     resetConnection: () => void,
 ) {
+    const t = useTranslation();
     return async function testSram(
         profile: SramProfile,
         tests: SramTest[],
@@ -24,8 +26,8 @@ export function useSramWorkflow(
         setBusy(true);
         setProgress(0);
         record(
-            "SRAM test",
-            `${profile.part} · Running selected tests…`,
+            t("diagnostics.sramTest"),
+            t("diagnostics.runningSelectedTests", { part: profile.part }),
             "running",
         );
         try {
@@ -43,8 +45,17 @@ export function useSramWorkflow(
             ).length;
             const seconds = ((performance.now() - started) / 1000).toFixed(1);
             record(
-                "SRAM test complete",
-                `${profile.part} · ${passed} / ${result.tests.length} tests passed · ${seconds} s · T48 firmware ${result.firmware}`,
+                t("diagnostics.sramTestComplete"),
+                t(
+                    "{{part}} · {{passed}} / {{total}} tests passed · {{seconds}} s · T48 firmware {{firmware}}",
+                    {
+                        part: profile.part,
+                        passed,
+                        total: result.tests.length,
+                        seconds,
+                        firmware: result.firmware,
+                    },
+                ),
                 passed === result.tests.length ? "success" : "error",
             );
             return result;
@@ -53,8 +64,15 @@ export function useSramWorkflow(
                 resetConnection();
             }
             record(
-                "SRAM test interrupted",
-                `${profile.part} · ${reason instanceof Error ? reason.message : String(reason)}`,
+                t("diagnostics.sramTestInterrupted"),
+                t("diagnostics.message", {
+                    part: profile.part,
+                    error: t(
+                        reason instanceof Error
+                            ? reason.message
+                            : String(reason),
+                    ),
+                }),
                 "error",
             );
             throw reason;

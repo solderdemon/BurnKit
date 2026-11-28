@@ -33,43 +33,76 @@ function delay(ms: number) {
     return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 }
 
-export function bufferCompatibility(buffer: BufferMetadata, chip: ChipDetail) {
+type Translate = (
+    key: string,
+    values?: Record<string, string | number>,
+) => string;
+
+export function bufferCompatibility(
+    buffer: BufferMetadata,
+    chip: ChipDetail,
+    t: Translate,
+) {
     if (chip.fuseCount !== null) {
-        if (buffer.region !== "fuses")
-            return "Select a JEDEC fuse map for this PLD.";
+        if (buffer.region !== "fuses") return t("operations.jedecRequired");
         const compatibleImage =
             buffer.id === "image" &&
             (buffer.size === chip.omittedSignature?.fullFuseCount ||
                 buffer.size === chip.standardFuseCount);
         if (buffer.size !== chip.fuseCount && !compatibleImage)
-            return `This JEDEC file contains ${buffer.size.toLocaleString()} fuses; ${chip.name} requires ${chip.fuseCount.toLocaleString()}.`;
+            return t(
+                "This JEDEC file contains {{count}} fuses; {{chip}} requires {{required}}.",
+                {
+                    count: buffer.size.toLocaleString(),
+                    chip: chip.name,
+                    required: chip.fuseCount.toLocaleString(),
+                },
+            );
         if (buffer.chipName && buffer.chipName !== chip.name)
-            return `This dump belongs to ${buffer.chipName}.`;
+            return t("operations.thisDumpBelongsTo", {
+                chip: buffer.chipName,
+            });
         return null;
     }
-    if (buffer.region !== "code") return "Select a BIN image for this chip.";
-    if (buffer.size === 0) return "The image is empty.";
+    if (buffer.region !== "code") return t("operations.binRequired");
+    if (buffer.size === 0) return t("operations.theImageIsEmpty");
     if (buffer.size > chip.codeMemoryBytes) {
-        return `This image has ${buffer.size.toLocaleString()} bytes. ${chip.name} holds ${chip.codeMemoryBytes.toLocaleString()} bytes.`;
+        return t(
+            "This image has {{count}} bytes. {{chip}} holds {{capacity}} bytes.",
+            {
+                count: buffer.size.toLocaleString(),
+                chip: chip.name,
+                capacity: chip.codeMemoryBytes.toLocaleString(),
+            },
+        );
     }
     if (buffer.chipName && buffer.chipName !== chip.name) {
-        return `This dump belongs to ${buffer.chipName}.`;
+        return t("operations.thisDumpBelongsTo", { chip: buffer.chipName });
     }
     return null;
 }
 
-export function bufferPadding(buffer: BufferMetadata, chip: ChipDetail) {
+export function bufferPadding(
+    buffer: BufferMetadata,
+    chip: ChipDetail,
+    t: Translate,
+) {
     if (buffer.region === "fuses") {
         const signature = chip.omittedSignature;
         if (buffer.id === "image" && buffer.size === signature?.fullFuseCount) {
-            return `This profile clears the signature. Select ${signature.profile} to preserve and verify it.`;
+            return t(
+                "This profile clears the signature. Select {{profile}} to preserve and verify it.",
+                { profile: signature.profile },
+            );
         }
         return null;
     }
     if (chip.fuseCount !== null || buffer.size >= chip.codeMemoryBytes) {
         return null;
     }
-    return `The remaining ${(chip.codeMemoryBytes - buffer.size).toLocaleString()} bytes will be programmed as 0xFF.`;
+    return t("operations.theRemainingBytesWillBe", {
+        count: (chip.codeMemoryBytes - buffer.size).toLocaleString(),
+    });
 }
 
 export async function runChipJob(

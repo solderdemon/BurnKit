@@ -26,18 +26,31 @@ export function listenFileActions(handler: (action: string) => void) {
     return listen<string>("file-action", ({ payload }) => handler(payload));
 }
 
-export async function openImage(demo: boolean, chip: ChipDetail | null) {
+export async function openImage(
+    demo: boolean,
+    chip: ChipDetail | null,
+    title: string,
+    filter: string,
+) {
     if (demo) {
         return chip?.name === "SST39SF040"
             ? { ...demoImage, size: 524288, crc32: "D743A794" }
             : demoImage;
     }
-    return invoke<BufferMetadata | null>("open_bin");
+    return invoke<BufferMetadata | null>("open_bin", { title, filter });
 }
 
-export function saveBuffer(buffer: BufferMetadata) {
+export function saveBuffer(
+    buffer: BufferMetadata,
+    title: string,
+    filter: string,
+) {
     const { id, revision } = buffer;
-    return invoke<string | null>("save_bin", { reference: { id, revision } });
+    return invoke<string | null>("save_bin", {
+        reference: { id, revision },
+        title,
+        filter,
+    });
 }
 
 export async function bufferRange(

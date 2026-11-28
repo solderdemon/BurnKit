@@ -1,3 +1,4 @@
+import { useTranslation } from "../shared/i18n";
 import {
     CaretDown,
     Checks,
@@ -12,6 +13,7 @@ import {
     SidebarSimple,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import LanguageSettings from "./LanguageSettings";
 import burnKitLogo from "../../src-tauri/icons/128x128.png";
 import { operationLabels } from "../features/chip-jobs/chipJobs";
 import { chipNameParts } from "../features/chips/chipNames";
@@ -54,6 +56,7 @@ export default function Toolbar({
     onOperation: (operation: JobOperation) => void;
     onToggleInspector: () => void;
 }) {
+    const t = useTranslation();
     const [menuOpen, setMenuOpen] = useState(false);
     const [fullscreen, setFullscreen] = useState(isFullscreen);
     const menu = useRef<HTMLDivElement>(null);
@@ -90,7 +93,7 @@ export default function Toolbar({
     }, [menuOpen]);
 
     function operationButton(operation: JobOperation, className: string) {
-        const label = operationLabels[operation];
+        const label = t(operationLabels[operation]);
         const reason = blockedReason(operation);
         const OperationIcon = operationIcons[operation];
         const inMenu = className === "menu-item";
@@ -132,7 +135,7 @@ export default function Toolbar({
             <div
                 className="toolbar"
                 role="toolbar"
-                aria-label="Chip operations"
+                aria-label={t("app.chipOperations")}
                 data-tauri-drag-region
             >
                 <button
@@ -143,8 +146,8 @@ export default function Toolbar({
                     aria-haspopup="dialog"
                     title={
                         chipName
-                            ? `${chipName} — change chip (⌘F)`
-                            : "Select a chip (⌘F)"
+                            ? `${chipName} — ${t("app.changeChipF")}`
+                            : t("app.selectAChipF")
                     }
                 >
                     <Cpu size={16} aria-hidden="true" />
@@ -152,7 +155,7 @@ export default function Toolbar({
                         className="chip-button-label"
                         data-empty={!chip || undefined}
                     >
-                        {chip ? chip.partNumber : "Select a chip…"}
+                        {chip ? chip.partNumber : t("app.selectAChip")}
                         {chip?.packageName && <small>{chip.packageName}</small>}
                     </span>
                     <CaretDown size={12} aria-hidden="true" />
@@ -168,10 +171,10 @@ export default function Toolbar({
                                 ref={menuButton}
                                 type="button"
                                 className="tool-button icon-only"
-                                aria-label="More operations"
+                                aria-label={t("app.moreOperations")}
                                 aria-haspopup="menu"
                                 aria-expanded={menuOpen}
-                                title="More operations"
+                                title={t("app.moreOperations")}
                                 onClick={() => setMenuOpen(!menuOpen)}
                             >
                                 <DotsThree
@@ -192,12 +195,12 @@ export default function Toolbar({
                         <button
                             type="button"
                             className="tool-button icon-only"
-                            aria-label="Chip inspector"
+                            aria-label={t("app.chipInspector")}
                             aria-pressed={inspectorOpen}
                             title={
                                 inspectorOpen
-                                    ? "Hide inspector"
-                                    : "Show inspector"
+                                    ? t("app.hideInspector")
+                                    : t("app.showInspector")
                             }
                             onClick={onToggleInspector}
                         >
@@ -210,6 +213,7 @@ export default function Toolbar({
                         </button>
                     </>
                 )}
+                <LanguageSettings />
             </div>
         </header>
     );

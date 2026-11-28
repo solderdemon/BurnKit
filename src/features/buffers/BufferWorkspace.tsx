@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import {
     FileDashed,
     FloppyDisk,
@@ -44,6 +45,7 @@ export default function BufferWorkspace({
     buffer: BufferMetadata | null;
     setActive: (active: keyof BufferList) => void;
 }) {
+    const t = useTranslation();
     const [ready, setReady] = useState(demo);
     const [pending, setPending] = useState(false);
     const [status, setStatus] = useState<{ error: boolean; message: string }>();
@@ -103,7 +105,12 @@ export default function BufferWorkspace({
 
     function openImage() {
         void runFileAction(async () => {
-            const image = await openBufferImage(demo, chip);
+            const image = await openBufferImage(
+                demo,
+                chip,
+                t("app.openImageTitle"),
+                t("app.firmwareImages"),
+            );
             if (!image) return;
             setBuffers((current) => ({ ...current, image }));
             setActive("image");
@@ -113,27 +120,38 @@ export default function BufferWorkspace({
     function saveBuffer() {
         if (!buffer) return;
         void runFileAction(async () => {
-            const name = await saveBufferFile(buffer);
-            if (name) setStatus({ error: false, message: `Saved ${name}.` });
+            const name = await saveBufferFile(
+                buffer,
+                t("app.saveBinTitle"),
+                t("app.rawBinary"),
+            );
+            if (name)
+                setStatus({
+                    error: false,
+                    message: t("buffers.saved", { name }),
+                });
         });
     }
 
     const blocked = !ready || pending || modalOpen;
     const compatibility =
-        buffer && chip ? bufferCompatibility(buffer, chip) : null;
-    const padding = buffer && chip ? bufferPadding(buffer, chip) : null;
+        buffer && chip ? bufferCompatibility(buffer, chip, t) : null;
+    const padding = buffer && chip ? bufferPadding(buffer, chip, t) : null;
 
     return (
-        <section className="buffer" aria-label="Memory buffer">
+        <section className="buffer" aria-label={t("buffers.memoryBuffer")}>
             <div className="buffer-toolbar">
-                <fieldset className="buffer-switch" aria-label="Buffer">
+                <fieldset
+                    className="buffer-switch"
+                    aria-label={t("buffers.buffer")}
+                >
                     <button
                         type="button"
                         aria-pressed={buffer?.id === "image"}
                         disabled={!buffers.image}
                         onClick={() => setActive("image")}
                     >
-                        Image
+                        {t("buffers.image")}
                     </button>
                     <button
                         type="button"
@@ -141,7 +159,7 @@ export default function BufferWorkspace({
                         disabled={!buffers.dump}
                         onClick={() => setActive("dump")}
                     >
-                        Chip dump
+                        {t("buffers.chipDump")}
                     </button>
                 </fieldset>
                 <div className="file-actions">
@@ -150,11 +168,11 @@ export default function BufferWorkspace({
                         className="secondary"
                         ref={openButton}
                         disabled={blocked}
-                        title="Open a BIN or JEDEC file (⌘O)"
+                        title={t("buffers.openImageShortcut")}
                         onClick={openImage}
                     >
                         <FolderOpen size={15} aria-hidden="true" />
-                        Open Image…
+                        {t("buffers.openImage")}
                     </button>
                     <button
                         type="button"
@@ -164,21 +182,23 @@ export default function BufferWorkspace({
                             blocked ||
                             demo ||
                             !buffer ||
-                            buffer.region === "fuses"
+                            buffer.region === t("buffers.fuses")
                         }
                         title={
                             demo
-                                ? "Save is available in the desktop app."
+                                ? t("buffers.saveIsAvailableInThe")
                                 : !buffer
-                                  ? "Open an image first."
-                                  : buffer.region === "fuses"
-                                    ? "Fuse maps cannot be saved as BIN files."
-                                    : "Save the buffer as a BIN file (⌘S)"
+                                  ? t("buffers.openAnImageFirst")
+                                  : buffer.region === t("buffers.fuses")
+                                    ? t(
+                                          "Fuse maps cannot be saved as BIN files.",
+                                      )
+                                    : t("buffers.saveTheBufferAsA")
                         }
                         onClick={saveBuffer}
                     >
                         <FloppyDisk size={15} aria-hidden="true" />
-                        Save As…
+                        {t("buffers.saveAs")}
                     </button>
                 </div>
             </div>
@@ -194,7 +214,7 @@ export default function BufferWorkspace({
                     ) : (
                         <Info size={14} aria-hidden="true" />
                     )}
-                    {status.message}
+                    {t(status.message)}
                 </p>
             )}
             {buffer ? (
@@ -203,12 +223,14 @@ export default function BufferWorkspace({
                         <strong title={buffer.source}>{buffer.source}</strong>
                         <span>
                             {buffer.size.toLocaleString()}{" "}
-                            {buffer.region === "fuses" ? "fuses" : "bytes"}
+                            {buffer.region === t("buffers.fuses")
+                                ? t("buffers.fuses")
+                                : t("buffers.bytes")}
                         </span>
                         <span>
                             {buffer.region === "code"
-                                ? "Code"
-                                : "JEDEC fuse map (one bit per byte)"}
+                                ? t("buffers.code")
+                                : t("buffers.jedecFuseMapOneBit")}
                         </span>
                         <span>
                             CRC-32 <code>{buffer.crc32}</code>
@@ -241,10 +263,11 @@ export default function BufferWorkspace({
                                 weight="thin"
                                 aria-hidden="true"
                             />
-                            <strong>No image loaded</strong>
+                            <strong>{t("buffers.noImageLoaded")}</strong>
                             <p>
-                                Open a BIN or JEDEC file, or read a chip to view
-                                its contents.
+                                {t(
+                                    "Open a BIN or JEDEC file, or read a chip to view its contents.",
+                                )}
                             </p>
                             <button
                                 type="button"
@@ -252,11 +275,11 @@ export default function BufferWorkspace({
                                 disabled={blocked}
                                 onClick={openImage}
                             >
-                                Open Image…
+                                {t("buffers.openImage")}
                             </button>
                         </>
                     ) : (
-                        <p>Loading buffers…</p>
+                        <p>{t("buffers.loadingBuffers")}</p>
                     )}
                 </div>
             )}

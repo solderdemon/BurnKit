@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import type { Activity } from "../activity/StatusBar";
 import { unavailable } from "../chips/demoCatalog";
@@ -56,6 +57,7 @@ export function useChipJobWorkflow({
     resetConnection: () => void;
     record: (title: string, detail: string, state: Activity["state"]) => void;
 }) {
+    const t = useTranslation();
     const [eraseOpen, setEraseOpen] = useState(false);
     const [destructiveConfirmed, setDestructiveConfirmed] = useState(false);
     const [placementOpen, setPlacementOpen] = useState(false);
@@ -71,11 +73,11 @@ export function useChipJobWorkflow({
     const [programLog, setProgramLog] = useState<string[]>([]);
     const [programCount, setProgramCount] = useState(0);
     const blockedReason = busy
-        ? "The programmer is busy."
+        ? t("operations.theProgrammerIsBusy")
         : !chip
-          ? "Select a chip first."
+          ? t("operations.selectAChipFirst")
           : !programmer?.supported
-            ? "Connect a supported T48 first."
+            ? t("operations.connectASupportedT48First")
             : null;
     function operationBlock(
         operation: JobOperation,
@@ -84,11 +86,11 @@ export function useChipJobWorkflow({
         const capability = chip?.capabilities[operation];
         if (blockedReason) return blockedReason;
         if (!chip || !capability?.available)
-            return capability?.reason ?? unavailable.reason;
+            return t(capability?.reason ?? unavailable.reason);
         if (operation === "program" || operation === "verify") {
             return image
-                ? bufferCompatibility(image, chip)
-                : "Open a firmware image or select a chip dump first.";
+                ? bufferCompatibility(image, chip, t)
+                : t("operations.imageRequired");
         }
         return null;
     }
@@ -109,13 +111,13 @@ export function useChipJobWorkflow({
         };
         const destructive = operation === "program" || operation === "erase";
         const programming = operation === "program";
-        const preflight = "Checking programmer and chip…";
+        const preflight = t("operations.checkingProgrammerAndChip");
         if (programming) setProgramLog([preflight]);
         setBusy(true);
         setChipJobActive(true);
         setProgress(null);
         setPlacementIssue(undefined);
-        const title = operationLabels[operation];
+        const title = t(operationLabels[operation]);
         const started = performance.now();
         record(title, preflight, "running");
 
@@ -130,17 +132,17 @@ export function useChipJobWorkflow({
             );
             const detail = {
                 preflight,
-                erase: "Erasing code memory…",
+                erase: t("operations.erasingCodeMemory"),
                 transfer:
                     operation === "program"
-                        ? "Writing code memory…"
+                        ? t("operations.writingCodeMemory")
                         : operation === "blankCheck"
-                          ? "Checking for programmed bytes…"
-                          : "Reading code memory…",
+                          ? t("operations.checkingForProgrammedBytes")
+                          : t("operations.readingCodeMemory"),
                 verification: !checkingBlank
-                    ? "Verifying code memory against the buffer…"
-                    : "Checking erased code memory…",
-                cleanup: "Ending programmer transaction…",
+                    ? t("operations.verifyingBuffer")
+                    : t("operations.checkingErasedCodeMemory"),
+                cleanup: t("operations.endingProgrammerTransaction"),
             }[phase];
             if (programming) {
                 setProgramLog((current) =>
@@ -159,7 +161,7 @@ export function useChipJobWorkflow({
 
         const finish = (detail: string, state: Activity["state"]) => {
             const seconds = ((performance.now() - started) / 1000).toFixed(1);
-            const summary = `${detail} · ${seconds} s`;
+            const summary = `${detail} · ${seconds} ${t("app.seconds")}`;
             if (programming) setProgramLog((current) => [...current, summary]);
             else if (state === "error") setDrawerOpen(true);
             record(title, summary, state);
@@ -182,13 +184,25 @@ export function useChipJobWorkflow({
                     }));
                     setActiveBuffer("dump");
                     finish(
-                        `Read ${result.buffer.size.toLocaleString()} bytes from ${chip.name}.`,
+                        t("operations.readBytesFrom", {
+                            count: result.buffer.size.toLocaleString(),
+                            chip: chip.name,
+                        }),
                         "success",
                     );
                     break;
                 case "chipId": {
                     setObservedId(result);
-                    const detail = `${result.matches ? "ID matches." : "ID mismatch."} Expected ${hex(result.expected, 4)}, observed ${hex(result.observed, 4)}.`;
+                    const detail = t(
+                        "{{result}} Expected {{expected}}, observed {{observed}}.",
+                        {
+                            result: t(
+                                result.matches ? "ID matches." : "ID mismatch.",
+                            ),
+                            expected: hex(result.expected, 4),
+                            observed: hex(result.observed, 4),
+                        },
+                    );
                     finish(detail, result.matches ? "success" : "error");
                     if (!result.matches) showPlacement(detail);
                     break;
@@ -196,33 +210,73 @@ export function useChipJobWorkflow({
                 case "blankCheck":
                     finish(
                         result.firstNonBlankAddress === null
-                            ? `Code memory is blank (${hex(result.blankValue, 2)}).`
-                            : `Code memory is non-blank. First non-blank byte at ${hex(result.firstNonBlankAddress, 8)}.`,
+                            ? t("operations.codeMemoryIsBlank", {
+                                  value: hex(result.blankValue, 2),
+                              })
+                            : t(
+                                  "Code memory is non-blank. First non-blank byte at {{address}}.",
+                                  {
+                                      address: hex(
+                                          result.firstNonBlankAddress,
+                                          8,
+                                      ),
+                                  },
+                              ),
                         "success",
                     );
                     break;
                 case "pinContact": {
                     setObservedId(null);
-                    const detail = `Missing contact on chip pin${result.badPins.length === 1 ? "" : "s"} ${result.badPins.join(", ")}.`;
+                    const detail = t("operations.missingContactOnChipPins", {
+                        pins: result.badPins.join(", "),
+                    });
                     finish(detail, "error");
                     showPlacement(detail, result.badPins);
                     break;
                 }
-                case "success":
+                case "success": {
                     if (programming) setProgramCount((count) => count + 1);
-                    finish(result.message, "success");
+                    const bytes = result.message.match(
+                        /^(Programmed and verified|Verified) all (\d+) bytes\.$/,
+                    );
+                    finish(
+                        bytes
+                            ? t(
+                                  bytes[1] === "Verified"
+                                      ? "Verified all {{count}} bytes."
+                                      : "Programmed and verified all {{count}} bytes.",
+                                  { count: bytes[2] },
+                              )
+                            : t(result.message),
+                        "success",
+                    );
                     break;
+                }
                 case "verificationMismatch": {
                     const address =
                         result.address === null
                             ? ""
-                            : ` at ${hex(result.address, 8)}`;
+                            : t("operations.atAddress", {
+                                  address: hex(result.address, 8),
+                              });
                     const bytes =
                         result.expected === null || result.actual === null
                             ? ""
-                            : ` Expected ${hex(result.expected, 2)}, read ${hex(result.actual, 2)}.`;
+                            : t("operations.expectedAndRead", {
+                                  expected: hex(result.expected, 2),
+                                  actual: hex(result.actual, 2),
+                              });
                     finish(
-                        `Verification mismatch${address}.${bytes}${destructive ? " Chip contents may have changed." : ""}`,
+                        t(
+                            "Verification mismatch{{address}}.{{bytes}}{{warning}}",
+                            {
+                                address,
+                                bytes,
+                                warning: destructive
+                                    ? t("operations.chipContentsMayHaveChanged")
+                                    : "",
+                            },
+                        ),
                         "error",
                     );
                     break;
@@ -231,7 +285,7 @@ export function useChipJobWorkflow({
                     if (result.requiresReconnect) resetConnection();
                     if (result.checkPlacement) showPlacement(result.message);
                     finish(
-                        `${result.targetMayHaveChanged ? "Chip contents may have changed. " : ""}${result.message}`,
+                        `${result.targetMayHaveChanged ? `${t("operations.chipContentsMayHaveChanged").trim()} ` : ""}${t(result.message)}`,
                         "error",
                     );
                     break;
@@ -246,7 +300,7 @@ export function useChipJobWorkflow({
                 );
             if (unknownOutcome) resetConnection();
             finish(
-                `${chipJobError(reason)}${unknownOutcome ? " The job outcome is unknown. Chip contents may have changed." : ""}`,
+                `${t(chipJobError(reason))}${unknownOutcome ? t("operations.theJobOutcomeIsUnknown") : ""}`,
                 "error",
             );
         } finally {

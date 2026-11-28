@@ -1,0 +1,13 @@
+{
+    "hideActivityLog": "Hide activity log",
+    "showActivityLog": "Show activity log",
+    "closeActivityLog": "Close activity log",
+    "operationProgress": "Operation progress",
+    "noActivityYet": "No activity yet.",
+    "copied": "Copied.",
+    "couldNotCopyTheLog": "Could not copy the log.",
+    "firmware": "firmware",
+    "activity": "Activity",
+    "copy": "Copy",
+    "clear": "Clear"
+}

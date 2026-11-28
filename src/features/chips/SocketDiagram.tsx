@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import type { ZifPlacement } from "../../shared/contracts";
 import "./chips.css";
 
@@ -16,6 +17,7 @@ export default function SocketDiagram({
     badPins: number[];
     compact?: boolean;
 }) {
+    const t = useTranslation();
     const half = placement.socketPins / 2;
     const firstSocketPin = placement.chipPinToSocket[0];
     const lastChipRow = placement.chipPinToSocket.length / 2;
@@ -51,7 +53,7 @@ export default function SocketDiagram({
                     role="presentation"
                 >
                     <text className="zif-label" x={center} y={11}>
-                        USB end
+                        {t("chips.usbEnd")}
                     </text>
                     <rect
                         className="zif-body"
@@ -97,7 +99,7 @@ export default function SocketDiagram({
                         x={98}
                         y={bodyBottom + 28}
                     >
-                        Lever
+                        {t("chips.lever")}
                     </text>
                     {contacts.map(({ socketPin, chipPin, left, row }) => {
                         const state = badPins.includes(chipPin)
@@ -179,13 +181,14 @@ export default function SocketDiagram({
                 </svg>
             </div>
             <figcaption>
-                <strong>Pin 1 → ZIF {firstSocketPin}</strong>
+                <strong>{t("chips.pin1Zif", { pin: firstSocketPin })}</strong>
                 <p>
-                    Place the notch and pin 1 toward the USB end. Insert the
-                    chip directly in the socket, leaving {unusedRows} rows open
-                    at the lever end.
+                    {t(
+                        "Place the notch and pin 1 toward the USB end. Insert the chip directly in the socket, leaving {{count}} rows open at the lever end.",
+                        { count: unusedRows },
+                    )}
                 </p>
-                <p>Close the lever after seating the chip.</p>
+                <p>{t("chips.closeTheLeverAfterSeating")}</p>
             </figcaption>
         </figure>
     );

@@ -1,7 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export async function saveProgramLog(demo: boolean, contents: string) {
-    if (!demo) return invoke<boolean>("save_program_log", { contents });
+export async function saveProgramLog(
+    demo: boolean,
+    contents: string,
+    title: string,
+    filter: string,
+) {
+    if (!demo)
+        return invoke<boolean>("save_program_log", { contents, title, filter });
 
     const url = URL.createObjectURL(
         new Blob([contents], { type: "text/plain" }),

@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import type { ChipIdentity } from "../../shared/contracts";
 
 export function chipNameParts(fullName: string) {
@@ -23,8 +24,12 @@ export function chipNameParts(fullName: string) {
 
 // Part number and maker on the left, package in its own aligned column.
 export function ChipResultLabel({ entry }: { entry: ChipIdentity }) {
+    const t = useTranslation();
     const { partNumber, packageName, variants } = chipNameParts(entry.name);
-    const metadata = [entry.manufacturer || "Manufacturer unknown", ...variants]
+    const metadata = [
+        entry.manufacturer || t("chips.manufacturerUnknown"),
+        ...variants,
+    ]
         .filter(Boolean)
         .join(" · ");
 

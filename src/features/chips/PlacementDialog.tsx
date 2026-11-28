@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import { X } from "@phosphor-icons/react";
 import type { ChipDetail, ZifPlacement } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
@@ -13,15 +14,16 @@ export default function PlacementDialog({
     placementIssue?: { message: string; badPins: number[] };
     onClose: () => void;
 }) {
+    const t = useTranslation();
     return (
         <WorkspaceDialog titleId="placement-title" onClose={() => onClose()}>
             <div className="dialog-heading">
-                <h2 id="placement-title">T48 socket placement</h2>
+                <h2 id="placement-title">{t("chips.t48SocketPlacement")}</h2>
                 <button
                     type="button"
                     className="icon-button"
                     onClick={() => onClose()}
-                    aria-label="Close socket placement"
+                    aria-label={t("chips.closeSocketPlacement")}
                 >
                     <X size={16} aria-hidden="true" />
                 </button>
@@ -31,7 +33,7 @@ export default function PlacementDialog({
             </p>
             {placementIssue && (
                 <p role="alert" className="notice">
-                    {placementIssue.message}
+                    {t(placementIssue.message)}
                 </p>
             )}
             <SocketDiagram

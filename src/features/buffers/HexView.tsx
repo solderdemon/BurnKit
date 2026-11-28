@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { BufferMetadata } from "../../shared/contracts";
 import { bufferRange } from "./bufferClient";
@@ -31,6 +32,7 @@ function HexPage({
     demo: boolean;
     page: number;
 }) {
+    const t = useTranslation();
     const scroller = useRef<HTMLElement>(null);
     const [scrollTop, setScrollTop] = useState(0);
     const [height, setHeight] = useState(0);
@@ -94,13 +96,13 @@ function HexPage({
         <>
             {error && (
                 <p className="buffer-warning" role="alert">
-                    {error}
+                    {t(error)}
                 </p>
             )}
             <section
                 ref={scroller}
                 className="hex-scroll"
-                aria-label="Hex view"
+                aria-label={t("buffers.hexView")}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll area needs keyboard focus.
                 tabIndex={0}
                 onScroll={(event) =>
@@ -110,8 +112,11 @@ function HexPage({
                 <table className="hex-table selectable">
                     <thead>
                         <tr>
-                            <th scope="col">Address</th>
-                            <th scope="col" aria-label="Bytes">
+                            <th scope="col">{t("buffers.address")}</th>
+                            <th
+                                scope="col"
+                                aria-label={t("buffers.byteColumn")}
+                            >
                                 {columnHeader}
                             </th>
                             <th scope="col">ASCII</th>
@@ -193,6 +198,7 @@ export default function HexView({
     buffer: BufferMetadata;
     demo: boolean;
 }) {
+    const t = useTranslation();
     const [page, setPage] = useState(0);
     const pageBytes = rowsPerPage * bytesPerRow;
     const pageCount = Math.ceil(buffer.size / pageBytes);
@@ -200,7 +206,10 @@ export default function HexView({
         <>
             <HexPage key={page} buffer={buffer} demo={demo} page={page} />
             {pageCount > 1 && (
-                <nav className="hex-pages" aria-label="Hex view address ranges">
+                <nav
+                    className="hex-pages"
+                    aria-label={t("buffers.hexViewAddressRanges")}
+                >
                     <button
                         type="button"
                         className="secondary"

@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import type {
     AdditionalRegion,
     ChipDetail,
@@ -23,75 +24,84 @@ export default function ChipInspector({
     observedId: Extract<JobResult, { kind: "chipId" }> | null;
     onPlacement: () => void;
 }) {
+    const t = useTranslation();
     return (
         <aside className="inspector" aria-labelledby="inspector-title">
-            <h2 id="inspector-title">Chip inspector</h2>
+            <h2 id="inspector-title">{t("app.chipInspector")}</h2>
             {chip ? (
                 <>
                     <h3 className="selectable">{chip.name}</h3>
                     <p className="inspector-subtitle">
-                        {chip.manufacturer || "Manufacturer unknown"}
+                        {chip.manufacturer || t("chips.manufacturerUnknown")}
                     </p>
                     <dl className="selectable">
                         <div>
                             <dt>
                                 {chip.fuseCount !== null
-                                    ? "Fuse map"
-                                    : "Memory"}
+                                    ? t("chips.fuseMap")
+                                    : t("chips.memory")}
                             </dt>
                             <dd>
                                 {chip.fuseCount !== null
-                                    ? `${chip.fuseCount.toLocaleString()} fuses`
-                                    : size(chip.codeMemoryBytes)}
+                                    ? `${chip.fuseCount.toLocaleString()} ${t("buffers.fuses")}`
+                                    : size(
+                                          chip.codeMemoryBytes,
+                                          t("buffers.bytes"),
+                                      )}
                             </dd>
                         </div>
                         {chip.additionalRegions.length > 0 && (
                             <div>
-                                <dt>Unavailable to program</dt>
+                                <dt>{t("chips.unavailableToProgram")}</dt>
                                 <dd>
                                     {chip.additionalRegions
-                                        .map((region) => regionLabels[region])
+                                        .map((region) =>
+                                            t(regionLabels[region]),
+                                        )
                                         .join(", ")}
                                 </dd>
                             </div>
                         )}
                         <div>
-                            <dt>Package pins</dt>
-                            <dd>{chip.pinCount || "Unknown"}</dd>
+                            <dt>{t("chips.packagePins")}</dt>
+                            <dd>{chip.pinCount || t("chips.unknown")}</dd>
                         </div>
                         <div>
-                            <dt>Connection</dt>
-                            <dd>ZIF socket</dd>
+                            <dt>{t("chips.connection")}</dt>
+                            <dd>{t("chips.zifSocket")}</dd>
                         </div>
                         <div>
-                            <dt>Expected ID</dt>
+                            <dt>{t("chips.expectedId")}</dt>
                             <dd>
                                 {chip.expectedId === null
-                                    ? "Not available"
+                                    ? t("chips.notAvailable")
                                     : hex(chip.expectedId, 4)}
                             </dd>
                         </div>
                         {observedId && (
                             <div>
-                                <dt>Observed ID</dt>
+                                <dt>{t("chips.observedId")}</dt>
                                 <dd data-match={observedId.matches}>
                                     {hex(observedId.observed, 4)} ·{" "}
-                                    {observedId.matches ? "Match" : "Mismatch"}
+                                    {observedId.matches
+                                        ? t("chips.match")
+                                        : t("chips.mismatch")}
                                 </dd>
                             </div>
                         )}
                         <div>
-                            <dt>Adapter</dt>
+                            <dt>{t("chips.adapter")}</dt>
                             <dd>
                                 {chip.placement
-                                    ? "None"
-                                    : chip.adapterCode || "Not specified"}
+                                    ? t("chips.none")
+                                    : chip.adapterCode ||
+                                      t("chips.notSpecified")}
                             </dd>
                         </div>
                     </dl>
                     {chip.placement ? (
                         <>
-                            <h2>Socket placement</h2>
+                            <h2>{t("chips.socketPlacement")}</h2>
                             <SocketDiagram
                                 placement={chip.placement}
                                 badPins={[]}
@@ -102,19 +112,22 @@ export default function ChipInspector({
                                 className="secondary"
                                 onClick={() => onPlacement()}
                             >
-                                Placement details…
+                                {t("chips.placementDetails")}
                             </button>
                         </>
                     ) : (
                         <p className="notice">
-                            Socket placement is unverified for this package.
+                            {t(
+                                "Socket placement is unverified for this package.",
+                            )}
                         </p>
                     )}
                 </>
             ) : (
                 <p className="inspector-empty">
-                    Select a chip to see its memory, package and socket
-                    placement.
+                    {t(
+                        "Select a chip to see its memory, package and socket placement.",
+                    )}
                 </p>
             )}
         </aside>

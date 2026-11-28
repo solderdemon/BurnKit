@@ -1,3 +1,4 @@
+import { useTranslation } from "../../shared/i18n";
 import {
     CaretDown,
     CaretUp,
@@ -50,6 +51,7 @@ export default function StatusBar({
     drawerOpen: boolean;
     onToggleDrawer: () => void;
 }) {
+    const t = useTranslation();
     const running = activity?.state === "running";
     const Caret = drawerOpen ? CaretDown : CaretUp;
     return (
@@ -65,12 +67,12 @@ export default function StatusBar({
                               : undefined
                     }
                 />
-                <strong role="status">{connectionMessage}</strong>
+                <strong role="status">{t(connectionMessage)}</strong>
                 {programmer && (
                     <span className="muted">
                         {programmer.model}
                         {programmer.firmware &&
-                            ` · firmware ${programmer.firmware}`}
+                            ` · ${t("activity.firmware")} ${programmer.firmware}`}
                     </span>
                 )}
             </div>
@@ -79,7 +81,9 @@ export default function StatusBar({
                 className="status-activity"
                 aria-expanded={drawerOpen}
                 aria-label={
-                    drawerOpen ? "Hide activity log" : "Show activity log"
+                    drawerOpen
+                        ? t("activity.hideActivityLog")
+                        : t("activity.showActivityLog")
                 }
                 data-state={activity?.state}
                 title={
@@ -93,11 +97,11 @@ export default function StatusBar({
                 <span className="status-summary">
                     {activity
                         ? `${activity.title} · ${activity.detail}`
-                        : "Activity"}
+                        : t("activity.activity")}
                 </span>
                 {running && progress !== null && (
                     <progress
-                        aria-label="Operation progress"
+                        aria-label={t("activity.operationProgress")}
                         value={progress}
                         max={100}
                     />
