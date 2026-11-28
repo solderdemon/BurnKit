@@ -115,6 +115,7 @@ fn run(transport: &ScriptedTransport, chip: Device, operation: JobOperation) -> 
         operation,
         passes: None,
         model: ProgrammerModel::T48,
+        library_write_sequence: false,
     };
     let handle = MiniproHandle::open_with_transport(transport.boxed(), TL866II_PID).unwrap();
     let mut changed = false;
@@ -274,6 +275,7 @@ fn check_request(chip_name: &str) -> JobRequest {
         region: "code".into(),
         image: None,
         confirmed: false,
+        unvalidated_acknowledged: false,
         passes: None,
     }
 }
@@ -285,7 +287,7 @@ fn the_standalone_check_is_refused_where_the_tiers_allow_nothing() {
     assert!(admit(&request, t48()).is_ok());
 
     // Unavailable entries on the T48.
-    for name in ["AT28C256", "W25Q64JV"] {
+    for name in ["AM27C1024@DIP40", "628512"] {
         let request = check_request(name);
         assert!(
             matches!(

@@ -12,7 +12,7 @@ export function useSupportNote() {
     const t = useTranslation();
     return (support: SupportSummary, model: string, reason = "") =>
         support.tier === "unavailable"
-            ? t("chips.viewOnly", { reason: t(reason) })
+            ? t("chips.viewOnly", { reason: t(reason || support.reason || "") })
             : support.evidence
               ? t("chips.verifiedEvidence", {
                     model,
@@ -21,7 +21,9 @@ export function useSupportNote() {
                     firmware: support.evidence.firmware,
                     date: support.evidence.date,
                 })
-              : t("chips.experimentalNote", { model });
+              : support.acknowledgeDestructive
+                ? t("chips.familyDefaultNote", { model })
+                : t("chips.experimentalNote", { model });
 }
 
 export default function SupportBadge({

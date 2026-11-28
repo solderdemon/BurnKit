@@ -2,9 +2,11 @@ import { useTranslation } from "../../shared/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { BufferMetadata, ChipDetail } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
+import AdapterNotice from "../chips/AdapterNotice";
 import SocketDiagram from "../chips/SocketDiagram";
 import { bufferPadding } from "./chipJobs";
 import { saveProgramLog } from "./programLogClient";
+import UnvalidatedAcknowledgement from "./UnvalidatedAcknowledgement";
 import { useProgramSound } from "./useProgramSound";
 import "./ProgramDialog.css";
 
@@ -32,10 +34,13 @@ export default function ProgramDialog({
     badPins?: number[];
     count: number;
     onClose: () => void;
-    onNext: () => void;
+    /** Starts Program, with the acknowledgement that the part is unvalidated. */
+    onNext: (acknowledged: boolean) => void;
     nextBlocked: string | null;
 }) {
     const t = useTranslation();
+    const needsAcknowledgement = chip.support.acknowledgeDestructive;
+    const [acknowledged, setAcknowledged] = useState(false);
     const { enabled, setEnabled, prepareSound } = useProgramSound(state);
     const [saving, setSaving] = useState(false);
     const [saveMessage, setSaveMessage] = useState("");
@@ -135,12 +140,21 @@ export default function ProgramDialog({
                         {!running && nextBlocked && <span>{nextBlocked}</span>}
                     </div>
                     {fuseNotice && <p className="notice">{fuseNotice}</p>}
-                    {chip.support.tier === "experimental" && (
-                        <p className="notice">
-                            {t("chips.experimentalNote", {
-                                model: chip.programmerModel,
-                            })}
-                        </p>
+                    {needsAcknowledgement ? (
+                        <UnvalidatedAcknowledgement
+                            chip={chip}
+                            acknowledged={acknowledged}
+                            disabled={running}
+                            onChange={setAcknowledged}
+                        />
+                    ) : (
+                        chip.support.tier === "experimental" && (
+                            <p className="notice">
+                                {t("chips.experimentalNote", {
+                                    model: chip.programmerModel,
+                                })}
+                            </p>
+                        )
                     )}
                     {running && (
                         <progress
@@ -175,12 +189,16 @@ export default function ProgramDialog({
                     className="program-side"
                     aria-label={t("operations.socketAndBatchCounter")}
                 >
-                    {chip.placement && (
+                    {chip.placement ? (
                         <SocketDiagram
                             placement={chip.placement}
                             badPins={badPins}
                             compact
                         />
+                    ) : (
+                        chip.adapterPackage && (
+                            <AdapterNotice name={chip.adapterPackage} />
+                        )
                     )}
                     <div className="program-counter">
                         <span>{t("operations.chipsVerified")}</span>
@@ -219,11 +237,16 @@ export default function ProgramDialog({
                         className="primary"
                         aria-label={actionLabel}
                         aria-keyshortcuts="Space"
-                        disabled={running || saving || nextBlocked !== null}
+                        disabled={
+                            running ||
+                            saving ||
+                            nextBlocked !== null ||
+                            (needsAcknowledgement && !acknowledged)
+                        }
                         onClick={() => {
                             setSaveMessage("");
                             prepareSound();
-                            onNext();
+                            onNext(acknowledged);
                         }}
                     >
                         {actionLabel} <kbd>{t("app.spaceKey")}</kbd>

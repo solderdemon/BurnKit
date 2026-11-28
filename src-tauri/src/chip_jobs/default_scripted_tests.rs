@@ -1,0 +1,227 @@
+//! Jobs on entries opened by the T48 memory family default, through the
+//! whole job path on a scripted T48.
+//!
+//! The host side of these jobs is the same command set as for the
+//! SST39SF040: the T48 firmware runs the chip's algorithm from the catalog
+//! fields sent in `begin_transaction`. The scripted replies follow the
+//! protocol code, not hardware captures, so they show what BurnKit sends,
+//! not that a chip would be read or erased.
+
+use std::sync::Arc;
+
+use minipro_core::{
+    MiniproHandle,
+    device::{Device, ProgrammerModel},
+    operations,
+    scripted_usb::{EP_CMD_IN, EP_CMD_OUT, EP_DATA2_IN, ScriptedTransport},
+    usb::TL866II_PID,
+};
+use tauri::ipc::Channel;
+
+use super::{ChipJobs, ChipTarget, execute, updates::JobUpdates};
+use crate::{
+    buffers::BufferStore,
+    jobs::{JobOperation, JobResult},
+    programmer::HardwareLock,
+    support,
+    trace::JobTraces,
+};
+
+const BEGIN_TRANSACTION: u8 = 0x03;
+const END_TRANSACTION: u8 = 0x04;
+const READ_CHIP_ID: u8 = 0x05;
+const ERASE: u8 = 0x0E;
+
+fn chip(name: &str) -> Device {
+    support::find(name, ProgrammerModel::T48).unwrap()
+}
+
+/// A T48 on firmware 00.1.39, in the layout `get_system_info` parses.
+fn t48_system_info() -> Vec<u8> {
+    let mut reply = vec![0u8; 64];
+    reply[4] = 39;
+    reply[5] = 1;
+    reply[6] = 7;
+    reply
+}
+
+fn queue_overcurrent_status(transport: &ScriptedTransport) {
+    // No error, no overcurrent.
+    transport.queue(EP_CMD_IN, vec![0u8; 32]);
+}
+
+/// A fake T48 holding `chip`, up to the start of the job's transfer:
+/// system info, the status after `begin_transaction`, a passing pin
+/// detect, and the chip's own ID where it has one. Memory reads return
+/// `byte(address)`.
+fn fake_t48(chip: &Device, byte: fn(usize) -> u8) -> ScriptedTransport {
+    let transport = ScriptedTransport::new();
+    transport.queue(EP_CMD_IN, t48_system_info());
+    queue_overcurrent_status(&transport);
+    if operations::pin_check_gate_applies(ProgrammerModel::T48, false, chip) {
+        let mut pins = vec![0u8; 16];
+        pins[0] = 0x3E;
+        pins[8..13].fill(0xFF);
+        transport.queue(EP_CMD_IN, pins);
+    }
+    if chip.flags.has_chip_id {
+        let id_len = chip.chip_id_bytes_count as usize;
+        let mut id_reply = vec![0u8; 32];
+        id_reply[0] = 1;
+        id_reply[2..2 + id_len].copy_from_slice(&chip.chip_id.to_be_bytes()[4 - id_len..]);
+        transport.queue(EP_CMD_IN, id_reply);
+    }
+    let mut served = 0usize;
+    transport.respond_with(move |request, _| {
+        if request.endpoint != EP_DATA2_IN {
+            return None;
+        }
+        let reply = (served..served + request.len).map(byte).collect();
+        served += request.len;
+        Some(reply)
+    });
+    transport
+}
+
+fn run(
+    transport: &ScriptedTransport,
+    chip: Device,
+    operation: JobOperation,
+    buffers: &BufferStore,
+) -> (JobResult, bool) {
+    let updates = JobUpdates::new(
+        Arc::new(ChipJobs::default()),
+        "1".into(),
+        Channel::new(|_| Ok(())),
+        Arc::new(JobTraces::default()).begin_chip_job("1", &operation, &chip.name),
+    );
+    let target = ChipTarget {
+        chip: Arc::new(chip),
+        paths: support::bundled_database(),
+        image: None,
+        operation,
+        passes: None,
+        model: ProgrammerModel::T48,
+        library_write_sequence: true,
+    };
+    let handle = MiniproHandle::open_with_transport(transport.boxed(), TL866II_PID).unwrap();
+    let mut changed = false;
+    let result = execute(
+        handle,
+        &target,
+        &updates,
+        &HardwareLock::default(),
+        buffers,
+        &mut changed,
+    );
+    (result, changed)
+}
+
+fn commands(transport: &ScriptedTransport) -> Vec<u8> {
+    transport
+        .sent_on(EP_CMD_OUT)
+        .iter()
+        .filter_map(|packet| packet.first().copied())
+        .collect()
+}
+
+/// The catalog fields the T48 runs the chip's algorithm from.
+fn assert_begin_carries_the_catalog_entry(transport: &ScriptedTransport, chip: &Device) {
+    let sent = transport.sent_on(EP_CMD_OUT);
+    let begin = sent
+        .iter()
+        .find(|packet| packet.first() == Some(&BEGIN_TRANSACTION))
+        .expect("a begin_transaction packet");
+    assert_eq!(begin[1], chip.protocol_id, "{}", chip.name);
+    let mut voltages = chip.voltages.clone();
+    voltages.pack();
+    assert_eq!(
+        u16::from_le_bytes([begin[4], begin[5]]),
+        (voltages.raw & 0xffff) as u16,
+        "{}",
+        chip.name
+    );
+    assert_eq!(
+        u32::from_le_bytes(begin[16..20].try_into().unwrap()),
+        chip.code_memory_size,
+        "{}",
+        chip.name
+    );
+}
+
+#[test]
+fn newly_opened_families_read_through_the_same_job_path() {
+    let byte = |address: usize| (address % 253) as u8;
+    // A 28-series parallel EEPROM and an I²C EEPROM, neither with an ID.
+    for name in ["AT28C256", "AT24C256"] {
+        let part = chip(name);
+        assert!(!part.flags.has_chip_id, "{name}");
+        let size = part.code_memory_bytes();
+        let buffers = BufferStore::default();
+        let transport = fake_t48(&part, byte);
+        let (result, changed) = run(&transport, part.clone(), JobOperation::Read, &buffers);
+        let JobResult::ReadComplete { buffer } = result else {
+            panic!("{name}: expected a complete read, got {result:?}");
+        };
+        assert!(!changed, "{name}");
+        let bytes = buffers
+            .capture_for_job(buffer.reference(), &part, "code")
+            .unwrap();
+        assert_eq!(bytes.len(), size, "{name}");
+        assert!(
+            bytes.iter().enumerate().all(|(a, &b)| b == byte(a)),
+            "{name}"
+        );
+        // A chip without an ID is never sent the ID command.
+        assert!(!commands(&transport).contains(&READ_CHIP_ID), "{name}");
+        assert_begin_carries_the_catalog_entry(&transport, &part);
+        assert!(transport.failures().is_empty(), "{name}");
+        assert_eq!(transport.pending(), 0, "{name}");
+    }
+}
+
+#[test]
+fn a_chip_id_mismatch_stops_a_default_entry_before_any_write() {
+    let part = chip("SST39SF010A");
+    let mut other = part.clone();
+    // The socket holds a chip that answers with another ID.
+    other.chip_id ^= 0x01;
+    let transport = fake_t48(&other, |_| 0xFF);
+    let (result, changed) = run(
+        &transport,
+        part,
+        JobOperation::Erase,
+        &BufferStore::default(),
+    );
+    assert!(
+        matches!(result, JobResult::ChipId { matches: false, .. }),
+        "{result:?}"
+    );
+    assert!(!changed);
+    assert!(!commands(&transport).contains(&ERASE));
+}
+
+#[test]
+fn a_default_entry_erase_restarts_the_transaction_before_the_blank_check() {
+    let part = chip("SST39SF010A");
+    let transport = fake_t48(&part, |_| 0xFF);
+    // The erase reply, then the status after the restarted transaction.
+    transport.queue(EP_CMD_IN, vec![0u8; 64]);
+    queue_overcurrent_status(&transport);
+    let (result, changed) = run(
+        &transport,
+        part,
+        JobOperation::Erase,
+        &BufferStore::default(),
+    );
+    assert!(matches!(result, JobResult::Success { .. }), "{result:?}");
+    assert!(changed);
+    let commands = commands(&transport);
+    let erase = commands.iter().position(|&op| op == ERASE).unwrap();
+    assert_eq!(
+        commands[erase + 1..erase + 3],
+        [END_TRANSACTION, BEGIN_TRANSACTION]
+    );
+    assert!(transport.failures().is_empty());
+    assert_eq!(transport.pending(), 0);
+}

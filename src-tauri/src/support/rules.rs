@@ -67,6 +67,11 @@ pub struct Rule {
     pub operations: Vec<Operation>,
     #[serde(default)]
     pub evidence: Option<Evidence>,
+    /// A protocol-family default: it applies only where no other rule
+    /// matches, its writes follow the library's write sequence, and its
+    /// destructive operations need the unvalidated-part acknowledgement.
+    #[serde(default)]
+    pub family_default: bool,
 }
 
 impl Rule {
@@ -215,6 +220,14 @@ fn validate(rule: &Rule) -> Result<(), String> {
     }
     if rule.operations.is_empty() {
         return Err("list at least one operation".into());
+    }
+    if rule.family_default
+        && (rule.tier != SupportTier::Experimental
+            || rule.evidence.is_some()
+            || matcher.part.is_some()
+            || !matcher.name_prefixes.is_empty())
+    {
+        return Err("a family default is an experimental protocol-family rule".into());
     }
     match (rule.tier, &rule.evidence) {
         (SupportTier::Unavailable, _) => Err("entries without a rule are unavailable".into()),

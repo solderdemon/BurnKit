@@ -299,8 +299,12 @@
     margin-right: 3px;
 }
 
+.adapter-notice p,
 .placement-notice p {
     margin: 0;
+}
+.adapter-notice p + p {
+    margin-top: 4px;
 }
 .placement-notice p:first-child {
     color: var(--text);

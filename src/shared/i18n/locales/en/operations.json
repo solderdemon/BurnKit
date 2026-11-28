@@ -92,5 +92,8 @@
     "contactHint": "Reseat the chip as shown and close the lever, then try again.",
     "emptySocket": "No tested pin makes contact. The socket looks empty, or the lever is open.",
     "emptySocketHint": "Insert the chip as shown and close the lever, then try again.",
-    "contactsNotAvailable": "The pin contact check is not available for this chip. Nothing was measured."
+    "contactsNotAvailable": "The pin contact check is not available for this chip. Nothing was measured.",
+    "unvalidatedRisk": "BurnKit has not validated {{name}} on hardware. Its algorithm and voltages come from the chip catalog, and a wrong algorithm can damage the chip or its data.",
+    "acknowledgeUnvalidated": "I understand that this part has not been validated on hardware by BurnKit and that a wrong algorithm can damage the chip or its data.",
+    "eraseChipDetailsAdapter": "{{package}} on an adapter · {{model}} ZIF · Code memory · {{size}}"
 }

@@ -1,8 +1,10 @@
 use super::*;
-use minipro_core::database::list_devices_for_model;
+use crate::{jobs::JobOperation, model_profile::ModelProfile};
+use chip::CHIP_OPERATIONS;
+use minipro_core::{database::list_devices_for_model, device::ChipType};
 use std::path::Path;
 
-const OTHER_MODELS: [ProgrammerModel; 5] = [
+pub(super) const OTHER_MODELS: [ProgrammerModel; 5] = [
     ProgrammerModel::Tl866a,
     ProgrammerModel::Tl866cs,
     ProgrammerModel::Tl866iiPlus,
@@ -10,11 +12,11 @@ const OTHER_MODELS: [ProgrammerModel; 5] = [
     ProgrammerModel::T76,
 ];
 
-fn t48() -> ModelProfile {
+pub(super) fn t48() -> ModelProfile {
     ModelProfile::new(ProgrammerModel::T48)
 }
 
-fn enabled(name: &str, profile: ModelProfile) -> Vec<JobOperation> {
+pub(super) fn enabled(name: &str, profile: ModelProfile) -> Vec<JobOperation> {
     let chip = find(name, ProgrammerModel::T48).unwrap();
     let support = ChipSupport::resolve(&chip, profile);
     CHIP_OPERATIONS
@@ -88,20 +90,14 @@ fn malformed_rules_are_rejected() {
 }
 
 #[test]
-fn enabled_operations_match_the_previous_allowlist() {
+fn explicit_rules_keep_their_operations() {
     use JobOperation::*;
     assert_eq!(
         enabled("SST39SF040", t48()),
         [ReadId, Read, BlankCheck, Verify, Program, Erase]
     );
     assert_eq!(enabled("ATF22V10C", t48()), [Read, Verify, Program, Erase]);
-    for name in [
-        "AT28C256",
-        "W25Q64FV",
-        "SST39SF040@PLCC32",
-        "ATF750C-TEST",
-        "628512",
-    ] {
+    for name in ["ATF750C-TEST", "ATF16V8B@SOIC20", "628512"] {
         assert!(enabled(name, t48()).is_empty(), "{name}");
     }
     for model in OTHER_MODELS {
@@ -137,12 +133,10 @@ fn tiers_and_reasons_follow_the_rules() {
         support.reason(&variant, JobOperation::Read),
         UNVALIDATED_PACKAGE
     );
-    let other = chip("AT28C256");
+    let other = chip("ATMEGA328P@DIP28");
     let support = ChipSupport::resolve(&other, t48());
-    assert_eq!(
-        support.reason(&other, JobOperation::Read),
-        UNSUPPORTED_FAMILY
-    );
+    assert_eq!(support.reason(&other, JobOperation::Read), exclusions::MCU);
+    assert_eq!(support.summary().reason(), Some(exclusions::MCU));
     let support = ChipSupport::resolve(&flash, ModelProfile::new(ProgrammerModel::T56));
     assert_eq!(support.summary().tier(), SupportTier::Unavailable);
     assert_eq!(
@@ -185,7 +179,8 @@ fn sram_test_tiers_follow_the_hardware_records() {
     }
 }
 
-/// The allowlist that the tier data replaced, kept verbatim as the oracle.
+/// The allowlist that the tier data replaced, kept verbatim as the oracle
+/// for the entries it covered.
 fn previous_allowlist(chip: &Device, operation: JobOperation) -> bool {
     let profile = t48();
     let qualified_flash = chip.name == "SST39SF040"
@@ -210,29 +205,26 @@ fn previous_allowlist(chip: &Device, operation: JobOperation) -> bool {
                 && profile.pin_check_gate_applies(chip)))
 }
 
-#[test]
-fn no_t48_catalog_entry_gains_or_loses_an_operation() {
-    let catalog = list_devices_for_model(&bundled_database(), None, ProgrammerModel::T48).unwrap();
-    let mut supported = 0;
-    for entry in &catalog {
-        let previous_candidate = entry.name == "SST39SF040"
-            || entry
+/// Whether the entry was covered by the previous allowlist.
+fn previous_candidate(entry: &DeviceListItem) -> bool {
+    let pld = ChipType::try_from(entry.chip_type) == Ok(ChipType::Pld);
+    entry.name == "SST39SF040"
+        || (pld
+            && entry
                 .name
                 .get(..3)
-                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ATF"));
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ATF")))
+}
+
+#[test]
+fn explicit_rule_entries_keep_the_previous_allowlist() {
+    let catalog = list_devices_for_model(&bundled_database(), None, ProgrammerModel::T48).unwrap();
+    let mut supported = 0;
+    for entry in catalog.iter().filter(|entry| previous_candidate(entry)) {
         let tier = catalog_support(ProgrammerModel::T48, entry).tier();
-        if !previous_candidate {
-            // Every operation was disabled for these entries.
-            assert_eq!(tier, SupportTier::Unavailable, "{}", entry.name);
-            assert!(
-                !may_support(ProgrammerModel::T48, &entry.name),
-                "{}",
-                entry.name
-            );
-            continue;
-        }
         let chip = find(&entry.name, ProgrammerModel::T48).unwrap();
         let support = ChipSupport::resolve(&chip, t48());
+        assert!(!support.family_default(), "{}", entry.name);
         for op in CHIP_OPERATIONS {
             assert_eq!(
                 support.allows(op),
@@ -240,6 +232,7 @@ fn no_t48_catalog_entry_gains_or_loses_an_operation() {
                 "{} {op:?}",
                 entry.name
             );
+            assert!(!support.needs_acknowledgement(op), "{} {op:?}", entry.name);
         }
         let any = CHIP_OPERATIONS.into_iter().any(|op| support.allows(op));
         assert_eq!(

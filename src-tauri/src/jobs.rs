@@ -45,6 +45,10 @@ pub struct JobRequest {
     pub image: Option<BufferReference>,
     #[serde(default)]
     pub confirmed: bool,
+    /// For Erase and Program on a family-default entry: the user has
+    /// acknowledged that BurnKit has not validated the part on hardware.
+    #[serde(default)]
+    pub unvalidated_acknowledged: bool,
     /// Set for a stable read: Read the region this many times and accept
     /// it only when every pass agrees. `None` is a single read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -207,6 +211,7 @@ mod tests {
                 revision: 42,
             }),
             confirmed: true,
+            unvalidated_acknowledged: true,
             passes: None,
         };
         let json = serde_json::to_value(&request).unwrap();

@@ -24,6 +24,9 @@ pub struct ChipDetail {
     additional_regions: Vec<AdditionalRegion>,
     pin_count: u8,
     adapter_code: u8,
+    /// The package as the catalog names it, when the chip needs an adapter
+    /// and so has no direct placement.
+    adapter_package: Option<String>,
     expected_id: Option<u32>,
     placement: Option<ZifPlacement>,
     support: SupportSummary,
@@ -140,6 +143,7 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         additional_regions: additional_regions(&chip),
         pin_count: chip.package_details.pin_count,
         adapter_code: chip.package_details.adapter,
+        adapter_package: support::adapter_package(&chip, profile),
         expected_id: (chip.chip_id_bytes_count > 0).then_some(chip.chip_id),
         placement: support.placement(&chip, profile),
         support: support.summary(),
@@ -220,10 +224,31 @@ mod tests {
             UNQUALIFIED_MODEL
         );
 
-        let (chip, support) = resolve_chip("AT28C256", t48).unwrap();
-        let other = detail(chip, &support, t48);
-        assert!(!other.capabilities.read.available);
-        assert_eq!(other.capabilities.read.reason, UNSUPPORTED_FAMILY);
-        assert_eq!(other.capabilities.check_contacts.reason, UNSUPPORTED_FAMILY);
+        let (chip, support) = resolve_chip("ATMEGA328P@DIP28", t48).unwrap();
+        let mcu = detail(chip, &support, t48);
+        assert!(!mcu.capabilities.read.available);
+        assert_ne!(mcu.capabilities.read.reason, UNSUPPORTED_FAMILY);
+        assert_eq!(
+            mcu.capabilities.check_contacts.reason,
+            mcu.capabilities.read.reason
+        );
+        assert_eq!(mcu.support.tier(), SupportTier::Unavailable);
+    }
+
+    #[test]
+    fn adapter_packages_name_the_adapter_instead_of_a_placement() {
+        let t48 = ModelProfile::new(ProgrammerModel::T48);
+        let (chip, support) = resolve_chip("W25Q64FV@SOIC8", t48).unwrap();
+        let spi = detail(chip, &support, t48);
+        assert_eq!(spi.support.tier(), SupportTier::Experimental);
+        assert!(spi.capabilities.read.available);
+        assert!(!spi.capabilities.erase.available);
+        assert!(spi.placement.is_none());
+        assert_eq!(spi.adapter_package.as_deref(), Some("SOIC8"));
+
+        let (chip, support) = resolve_chip("SST39SF040", t48).unwrap();
+        let direct = detail(chip, &support, t48);
+        assert!(direct.placement.is_some());
+        assert_eq!(direct.adapter_package, None);
     }
 }

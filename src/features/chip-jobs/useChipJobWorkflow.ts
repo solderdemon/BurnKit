@@ -28,6 +28,15 @@ import type { PlacementIssue } from "../chips/PlacementDialog";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
+export interface RunOptions {
+    /** The destructive confirmation. */
+    confirmed?: boolean;
+    /** The acknowledgement that the part is unvalidated on hardware. */
+    acknowledged?: boolean;
+    /** Set for a stable read. */
+    passes?: number;
+}
+
 export function useChipJobWorkflow({
     chip,
     buffer,
@@ -100,10 +109,10 @@ export function useChipJobWorkflow({
     async function runOperation(
         operation: JobOperation,
         image: BufferMetadata | null,
-        confirmed = false,
-        passes?: number,
+        { confirmed = false, acknowledged = false, passes }: RunOptions = {},
     ) {
         if (!chip || operationBlock(operation, image)) return;
+        const destructive = operation === "program" || operation === "erase";
         const request: JobRequest = {
             operation,
             chipName: chip.name,
@@ -111,9 +120,9 @@ export function useChipJobWorkflow({
             region: chip.fuseCount !== null ? "fuses" : "code",
             image: image && { id: image.id, revision: image.revision },
             confirmed,
+            unvalidatedAcknowledged: destructive && acknowledged,
             ...(passes ? { passes } : {}),
         };
-        const destructive = operation === "program" || operation === "erase";
         const programming = operation === "program";
         const preflight = preflightDetail(operation, t);
         if (programming) setProgramLog([preflight]);
@@ -165,7 +174,12 @@ export function useChipJobWorkflow({
 
         try {
             const result = demo
-                ? await simulateChipJob(request, scenario, progressChanged)
+                ? await simulateChipJob(
+                      request,
+                      scenario,
+                      progressChanged,
+                      chip.support.acknowledgeDestructive,
+                  )
                 : await runChipJob(request, progressChanged);
             switch (result.kind) {
                 case "readComplete":

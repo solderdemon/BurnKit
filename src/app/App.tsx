@@ -328,7 +328,7 @@ function App() {
                     blocked={operationBlock("read", null)}
                     onClose={() => setStableReadOpen(false)}
                     onRun={(passes) =>
-                        void runOperation("read", null, false, passes)
+                        void runOperation("read", null, { passes })
                     }
                 />
             )}
@@ -345,8 +345,11 @@ function App() {
                     count={programCount}
                     onClose={() => setProgramDialog(null)}
                     nextBlocked={operationBlock("program", programDialog.image)}
-                    onNext={() =>
-                        void runOperation("program", programDialog.image, true)
+                    onNext={(acknowledged) =>
+                        void runOperation("program", programDialog.image, {
+                            confirmed: true,
+                            acknowledged,
+                        })
                     }
                 />
             )}

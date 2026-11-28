@@ -319,15 +319,13 @@ export default function ChipPicker(props: ChipPickerProps) {
                     >
                         <ChipResultLabel entry={entry} />
                         <span>
-                            {entry.support.tier !== "unavailable" && (
-                                <SupportBadge
-                                    support={entry.support}
-                                    title={supportNote(
-                                        entry.support,
-                                        programmerModel ?? defaultModel,
-                                    )}
-                                />
-                            )}
+                            <SupportBadge
+                                support={entry.support}
+                                title={supportNote(
+                                    entry.support,
+                                    programmerModel ?? defaultModel,
+                                )}
+                            />
                         </span>
                         <span
                             className="chip-result-type"

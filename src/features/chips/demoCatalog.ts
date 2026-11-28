@@ -1,87 +1,218 @@
-import type { CatalogEntry, ChipDetail } from "../../shared/contracts";
+import type {
+    ActionAvailability,
+    CatalogEntry,
+    ChipDetail,
+    SupportSummary,
+} from "../../shared/contracts";
 import {
     defaultModel as demoModel,
     partSupport,
 } from "../../shared/supportTiers";
 
-const entries: Omit<CatalogEntry, "support">[] = [
-    { name: "SST39SF040", manufacturer: "Microchip", category: "norFlash" },
-    { name: "W25Q64FV@SOIC8", manufacturer: "Winbond", category: "spi" },
+// Backend reasons, in the backend's wording, so they translate the same way.
+const reasons = {
+    noChipId: "This chip has no electronic ID.",
+    writeProtection:
+        "This chip uses write protection, which BurnKit cannot clear yet. Erase and Program are disabled.",
+    noErase:
+        "This chip has no electrical erase. Erasing and programming it are not supported yet.",
+    package: "This package has not been validated for this chip family.",
+    nand: "NAND flash needs bad-block handling, which BurnKit does not have yet.",
+    mcu: "Microcontrollers need fuse and lock-bit handling, which BurnKit does not have yet.",
+    logic: "Logic IC tests are not supported yet.",
+};
+
+/** A demo part: its catalog facts and what its tier allows. */
+interface DemoPart extends Omit<CatalogEntry, "support"> {
+    /** Opened by the T48 memory family default, not by an exact-part rule. */
+    familyDefault?: boolean;
+    unavailableReason?: string;
+    bytes: number;
+    pins: number;
+    adapterPackage?: string;
+    expectedId?: number;
+    /** Why Erase and Program are disabled on an enabled part. */
+    noWrite?: string;
+}
+
+const parts: DemoPart[] = [
+    {
+        name: "SST39SF040",
+        manufacturer: "Microchip",
+        category: "norFlash",
+        bytes: 524288,
+        pins: 32,
+        expectedId: 0xbfb7,
+    },
+    {
+        name: "SST39SF010A",
+        manufacturer: "Microchip",
+        category: "norFlash",
+        familyDefault: true,
+        bytes: 131072,
+        pins: 32,
+        expectedId: 0xbfb5,
+    },
+    {
+        name: "W25Q64FV@SOIC8",
+        manufacturer: "Winbond",
+        category: "spi",
+        familyDefault: true,
+        bytes: 8388608,
+        pins: 8,
+        adapterPackage: "SOIC8",
+        expectedId: 0xef4017,
+        noWrite: reasons.writeProtection,
+    },
     {
         name: "AT28C256@DIP28",
         manufacturer: "Microchip",
         category: "parallelRom",
+        familyDefault: true,
+        bytes: 32768,
+        pins: 28,
+        noWrite: reasons.writeProtection,
     },
-    { name: "M27C256B@DIP28", manufacturer: "ST", category: "parallelRom" },
+    {
+        name: "M27C256B@DIP28",
+        manufacturer: "ST",
+        category: "parallelRom",
+        familyDefault: true,
+        bytes: 32768,
+        pins: 28,
+        expectedId: 0x208d,
+        noWrite: reasons.noErase,
+    },
     {
         name: "AT24C256@SOIC8",
         manufacturer: "Microchip",
         category: "serialEeprom",
+        familyDefault: true,
+        bytes: 32768,
+        pins: 8,
+        adapterPackage: "SOIC8",
+        noWrite: reasons.noErase,
     },
     {
         name: "DS35M1GA(x1+ISP)@SOP16",
         manufacturer: "DOSILICON",
         category: "nand",
+        unavailableReason: reasons.nand,
+        bytes: 138412032,
+        pins: 16,
+        adapterPackage: "SOP16",
     },
-    { name: "ATMEGA328P@DIP28", manufacturer: "Microchip", category: "mcu" },
-    { name: "ATF22V10C@DIP24", manufacturer: "Microchip", category: "pld" },
-    { name: "7400", manufacturer: "Logic Ic", category: "logic" },
+    {
+        name: "ATMEGA328P@DIP28",
+        manufacturer: "Microchip",
+        category: "mcu",
+        unavailableReason: reasons.mcu,
+        bytes: 32768,
+        pins: 28,
+    },
+    {
+        name: "ATF22V10C@DIP24",
+        manufacturer: "Microchip",
+        category: "pld",
+        unavailableReason: reasons.package,
+        bytes: 732,
+        pins: 24,
+    },
+    {
+        name: "7400",
+        manufacturer: "Logic Ic",
+        category: "logic",
+        unavailableReason: reasons.logic,
+        bytes: 0,
+        pins: 14,
+    },
 ];
 
-// Demo tiers come from the same rules as the backend, by exact part.
-export const demoEntries: CatalogEntry[] = entries.map((entry) => ({
-    ...entry,
-    support: partSupport(demoModel, entry.name, "read"),
+function demoSupport(part: DemoPart): SupportSummary {
+    if (part.unavailableReason)
+        return {
+            tier: "unavailable",
+            evidence: null,
+            reason: part.unavailableReason,
+            acknowledgeDestructive: false,
+        };
+    if (part.familyDefault)
+        return {
+            tier: "experimental",
+            evidence: null,
+            reason: null,
+            acknowledgeDestructive: true,
+        };
+    return partSupport(demoModel, part.name, "read");
+}
+
+// Demo tiers mirror the backend: exact parts from the same rules, and the
+// T48 memory family default for the rest.
+export const demoEntries: CatalogEntry[] = parts.map((part) => ({
+    name: part.name,
+    manufacturer: part.manufacturer,
+    category: part.category,
+    support: demoSupport(part),
 }));
+
 export const unavailable = {
     available: false,
     reason: "This chip and operation have not been validated on a T48.",
 };
-const unsupportedFamily = {
-    available: false,
-    reason: "This chip family is not yet supported.",
-};
+
+const enabled: ActionAvailability = { available: true, reason: "" };
+
+function directPlacement(pins: number) {
+    return {
+        socketPins: 40,
+        chipPinToSocket: Array.from({ length: pins }, (_, index) =>
+            index < pins / 2 ? index + 1 : index + 1 + 40 - pins,
+        ),
+    };
+}
+
 export function demoChip({
     name,
     manufacturer,
     support,
 }: CatalogEntry): ChipDetail {
-    const entry = { name, manufacturer };
+    const part = parts.find((candidate) => candidate.name === name);
+    const pins = part?.pins ?? 0;
     const supported = support.tier !== "unavailable";
+    const blocked = (reason: string) => ({ available: false, reason });
     const read = supported
-        ? { available: true, reason: "" }
-        : unsupportedFamily;
+        ? enabled
+        : blocked(support.reason ?? unavailable.reason);
+    const write = !supported
+        ? read
+        : part?.noWrite
+          ? blocked(part.noWrite)
+          : enabled;
+    const adapterPackage = part?.adapterPackage ?? null;
     return {
-        ...entry,
+        name,
+        manufacturer,
         programmerModel: demoModel,
         support,
-        codeMemoryBytes: supported
-            ? 524288
-            : entry.name.startsWith("W25")
-              ? 8388608
-              : 32768,
+        codeMemoryBytes: part?.bytes ?? 0,
         fuseCount: null,
         standardFuseCount: null,
         omittedSignature: null,
         additionalRegions: [],
-        pinCount: supported ? 32 : entry.name.startsWith("W25") ? 8 : 28,
+        pinCount: pins,
         adapterCode: 0,
-        expectedId: supported ? 0xbfb7 : null,
-        placement: supported
-            ? {
-                  socketPins: 40,
-                  chipPinToSocket: Array.from(
-                      { length: 32 },
-                      (_, index) => index + (index < 16 ? 1 : 9),
-                  ),
-              }
-            : null,
+        adapterPackage,
+        expectedId: part?.expectedId ?? null,
+        placement: supported && !adapterPackage ? directPlacement(pins) : null,
         capabilities: {
             read,
-            readId: read,
+            readId:
+                supported && part?.expectedId === undefined
+                    ? blocked(reasons.noChipId)
+                    : read,
             blankCheck: read,
-            program: read,
-            erase: read,
+            program: write,
+            erase: write,
             verify: read,
             checkContacts: read,
         },

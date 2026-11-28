@@ -6,6 +6,7 @@ import type {
     JobResult,
 } from "../../shared/contracts";
 import { hex, size } from "../../shared/format";
+import AdapterNotice from "./AdapterNotice";
 import SocketDiagram from "./SocketDiagram";
 import SupportBadge, { useSupportNote } from "./SupportBadge";
 import "./chips.css";
@@ -108,10 +109,11 @@ export default function ChipInspector({
                         <div>
                             <dt>{t("chips.adapter")}</dt>
                             <dd>
-                                {chip.placement
-                                    ? t("chips.none")
-                                    : chip.adapterCode ||
-                                      t("chips.notSpecified")}
+                                {chip.adapterPackage ??
+                                    (chip.placement
+                                        ? t("chips.none")
+                                        : chip.adapterCode ||
+                                          t("chips.notSpecified"))}
                             </dd>
                         </div>
                     </dl>
@@ -131,6 +133,8 @@ export default function ChipInspector({
                                 {t("chips.placementDetails")}
                             </button>
                         </>
+                    ) : chip.adapterPackage ? (
+                        <AdapterNotice name={chip.adapterPackage} />
                     ) : (
                         <p className="notice">
                             {t(

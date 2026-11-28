@@ -203,7 +203,8 @@ mod tests {
         };
         assert_eq!(tier(&t48, "SST39SF040"), SupportTier::Verified);
         assert_eq!(tier(&t48, "ATF22V10C"), SupportTier::Experimental);
-        assert_eq!(tier(&t48, "SST39SF040@PLCC32"), SupportTier::Unavailable);
+        assert_eq!(tier(&t48, "SST39SF040@PLCC32"), SupportTier::Experimental);
+        assert_eq!(tier(&t48, "ATMEGA328P@DIP28"), SupportTier::Unavailable);
         assert_eq!(tier(&t56, "SST39SF040"), SupportTier::Unavailable);
     }
 

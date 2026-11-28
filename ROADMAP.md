@@ -11,7 +11,7 @@ BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `mini
 | Area | State |
 | --- | --- |
 | Programmer | T48 only, detected automatically. Firmware `00.1.39` is the tested version. |
-| Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF PLD profiles. |
+| Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF PLD profiles. On the T48, 8-bit memories in 16 protocol families (parallel and SPI flash, EPROM, EEPROM) are Experimental by a family default: read-only operations everywhere, Erase and Program only where the chip has an electrical erase, no write protection, and a pin contact map, and only after acknowledging that the part is unvalidated. None of these has been run on hardware. |
 | Diagnostics | SRAM tests for three AS6C parts. The AS6C4008-55PCN is validated on hardware; the two smaller parts are pending. |
 | Files | BIN, Intel HEX, and S-Record open and save, with an address and gap preview, and JEDEC for PLDs. |
 | Workspace | Chip picker with type filters, hex view with byte selection, image-versus-dump comparison, byte inspector, chip inspector, socket placement diagram, activity panel, and a hardware-free demo mode. |
@@ -33,7 +33,9 @@ Most of the remaining XGPro coverage is exposure and qualification work, because
 ### What limits BurnKit today
 
 - The programmer model now comes from the connected device, but every chip operation stays disabled off the T48 until that model is qualified.
-- The [support tier data](src-tauri/src/support/tiers.json) enables operations for the SST39SF040 and the DIP ATF profiles on the T48 only. Every other catalog entry is Unavailable.
+- The [support tier data](src-tauri/src/support/tiers.json) enables the SST39SF040 and the DIP ATF profiles by exact rules, and 8-bit T48 memories by a protocol-family default that no hardware run has confirmed. MCUs, NAND, eMMC, logic ICs, other PLDs, SRAM outside the test profiles, 16-bit memories, and memories over 128 MiB stay Unavailable, each with a reason.
+- BurnKit cannot clear or set write protection, so chips that the catalog marks as protected (most SPI flash, many parallel EEPROMs) are read-only. Chips without an electrical erase (I²C EEPROMs, UV EPROMs) are read-only too, because Program erases and checks blank first.
+- Chips that need an adapter show the catalog package instead of a placement diagram; the placement on the adapter is not shown yet.
 - No T56 or T76 hardware is available, so neither model has been run.
 - Jobs can run against a scripted fake programmer in tests, but its responses come from reading the protocol code, not from hardware captures.
 - The changes on the `roadmap-milestone-1` branch (model profile, support tiers, USB observation hook, image formats, comparison) have not been run in the packaged app or on a T48.
@@ -78,7 +80,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 
 ### 3. Full T48 catalog
 
-- [ ] Open the whole T48 catalog as Experimental: read-only operations by default, destructive operations behind confirmation.
+- [ ] Open the whole T48 catalog as Experimental: read-only operations by default, destructive operations behind confirmation. In: 8-bit memories in 16 protocol families are Experimental by a family default, with Erase and Program behind an acknowledgement that the backend enforces, and adapter packages named instead of drawn. Pending: writing write-protected chips and chips without electrical erase, 16-bit memories, memories over 128 MiB, and the excluded device types, which have their own items.
 - [ ] MCU support: Flash and EEPROM regions first, then named fuses, lock bits, and user IDs, showing observed values beside proposed changes. Require confirmation before any setting that can disable programming access.
 - [ ] ICSP mode with a wiring diagram for each device class.
 - [ ] PLD and GAL parts beyond the ATF profiles.

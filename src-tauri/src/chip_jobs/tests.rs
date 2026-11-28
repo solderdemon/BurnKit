@@ -1,5 +1,6 @@
 //! Request validation and result mapping.
 
+use super::transfer::{blank_check_result, verification_result};
 use super::*;
 
 const QUALIFIED_CHIP: &str = "SST39SF040";
@@ -13,6 +14,7 @@ fn jobs_are_unavailable_on_unqualified_models() {
         region: "code".into(),
         image: None,
         confirmed: false,
+        unvalidated_acknowledged: false,
         passes: None,
     };
     assert!(validate_request(&request, ModelProfile::new(ProgrammerModel::T48)).is_ok());
@@ -38,6 +40,7 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
         region: "code".into(),
         image: None,
         confirmed: false,
+        unvalidated_acknowledged: false,
         passes: None,
     };
     assert!(validate_request(&request, t48).is_ok());
@@ -58,9 +61,9 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
     assert!(validate_request(&request, t48).is_ok());
     request.image = None;
     request.operation = JobOperation::ReadId;
-    request.chip_name = "SST39SF040@PLCC32".into();
+    request.chip_name = "ATMEGA328P@DIP28".into();
     assert!(matches!(
-        validate_request(&request, t48),
+        validate_request(&request, t48).and_then(|()| admit(&request, t48).map(|_| ())),
         Err(JobRejection::Unavailable { .. })
     ));
     request.chip_name = QUALIFIED_CHIP.into();
@@ -120,4 +123,90 @@ fn blank_nonblank_and_operation_error_are_distinct() {
         blank_check_result(Err(MiniproError::NoProgrammerFound), 0xFF),
         Err(MiniproError::NoProgrammerFound)
     ));
+}
+
+fn request(chip_name: &str, operation: JobOperation, region: &str) -> JobRequest {
+    JobRequest {
+        operation,
+        chip_name: chip_name.into(),
+        connection: ConnectionMethod::Zif,
+        region: region.into(),
+        image: operation
+            .uses_image()
+            .then(|| crate::jobs::BufferReference {
+                id: "image".into(),
+                revision: 1,
+            }),
+        confirmed: operation.is_destructive(),
+        unvalidated_acknowledged: false,
+        passes: None,
+    }
+}
+
+fn admitted(request: &JobRequest) -> Result<(), JobRejection> {
+    let t48 = ModelProfile::new(ProgrammerModel::T48);
+    validate_request(request, t48)?;
+    admit(request, t48).map(|_| ())
+}
+
+#[test]
+fn destructive_jobs_on_family_default_entries_need_the_acknowledgement() {
+    for operation in [JobOperation::Erase, JobOperation::Program] {
+        let mut request = request("SST39SF010A", operation, "code");
+        match admitted(&request) {
+            Err(JobRejection::InvalidRequest { message }) => assert_eq!(message, UNACKNOWLEDGED),
+            other => panic!("expected the acknowledgement rejection, got {other:?}"),
+        }
+        request.unvalidated_acknowledged = true;
+        assert!(admitted(&request).is_ok(), "{operation:?}");
+        // The acknowledgement never replaces the destructive confirmation.
+        request.confirmed = false;
+        assert!(matches!(
+            admitted(&request),
+            Err(JobRejection::InvalidRequest { .. })
+        ));
+    }
+    // Read-only jobs need no acknowledgement.
+    for operation in [
+        JobOperation::Read,
+        JobOperation::ReadId,
+        JobOperation::BlankCheck,
+        JobOperation::Verify,
+        JobOperation::CheckContacts,
+    ] {
+        assert!(
+            admitted(&request("SST39SF010A", operation, "code")).is_ok(),
+            "{operation:?}"
+        );
+    }
+    let admitted_default = admit(
+        &request("SST39SF010A", JobOperation::Read, "code"),
+        ModelProfile::new(ProgrammerModel::T48),
+    )
+    .unwrap();
+    assert!(admitted_default.library_write_sequence);
+}
+
+#[test]
+fn explicit_rules_need_no_acknowledgement() {
+    let erase = request(QUALIFIED_CHIP, JobOperation::Erase, "code");
+    let Admitted {
+        library_write_sequence,
+        ..
+    } = admit(&erase, ModelProfile::new(ProgrammerModel::T48)).unwrap();
+    assert!(!library_write_sequence);
+    assert!(admitted(&erase).is_ok());
+    assert!(admitted(&request("ATF22V10C", JobOperation::Erase, "fuses")).is_ok());
+}
+
+#[test]
+fn acknowledged_writes_are_still_refused_where_the_chip_cannot_be_written() {
+    for name in ["W25Q64FV", "AT24C256"] {
+        let mut erase = request(name, JobOperation::Erase, "code");
+        erase.unvalidated_acknowledged = true;
+        assert!(
+            matches!(admitted(&erase), Err(JobRejection::Unavailable { .. })),
+            "{name}"
+        );
+    }
 }

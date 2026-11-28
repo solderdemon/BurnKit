@@ -1,9 +1,12 @@
 //! Chip jobs: validation, the programmer transaction, and the result.
 
 mod contacts;
+#[cfg(test)]
+mod default_scripted_tests;
 mod stable;
 #[cfg(test)]
 mod tests;
+mod transfer;
 mod updates;
 
 use std::{
@@ -16,7 +19,6 @@ use minipro_core::{
     database::DatabasePaths,
     device::{Device, ProgrammerModel},
     error::MiniproError,
-    operations,
 };
 use tauri::{State, ipc::Channel};
 
@@ -29,10 +31,11 @@ use crate::{
     model_profile::{ConnectedModel, ModelProfile},
     pld,
     programmer::HardwareLock,
-    support::{self, ChipSupport, UNQUALIFIED_MODEL},
+    support::{self, ChipSupport, UNACKNOWLEDGED, UNQUALIFIED_MODEL},
     trace::JobTraces,
     transaction::{self, TransactionError},
 };
+use transfer::transfer;
 use updates::{JobHistory, JobUpdates};
 
 #[derive(Default)]
@@ -74,19 +77,31 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
     Ok(())
 }
 
+/// A chip admitted for a job, and whether its writes follow the library's
+/// write sequence.
+struct Admitted {
+    chip: Device,
+    library_write_sequence: bool,
+}
+
 /// The bundled chip for a validated request, if its support tier allows
 /// the operation. A stable read is a Read, so it is admitted exactly where
-/// Read is.
-fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Device, JobRejection> {
+/// Read is. Erase and Program on a family-default entry also need the
+/// acknowledgement that the part is unvalidated.
+fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRejection> {
     let chip = support::find(&request.chip_name, profile.model()).map_err(|error| {
         JobRejection::Unavailable {
             message: error.to_string(),
         }
     })?;
-    if !ChipSupport::resolve(&chip, profile).allows(request.operation) {
+    let support = ChipSupport::resolve(&chip, profile);
+    if !support.allows(request.operation) {
         return Err(JobRejection::Unavailable {
             message: "The bundled chip profile does not support this operation.".into(),
         });
+    }
+    if support.needs_acknowledgement(request.operation) && !request.unvalidated_acknowledged {
+        return Err(invalid_request(UNACKNOWLEDGED));
     }
     if request.region
         != if pld::fuse_count(&chip).is_some() {
@@ -99,7 +114,10 @@ fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Device, JobRejec
             "The selected memory region does not match the chip.",
         ));
     }
-    Ok(chip)
+    Ok(Admitted {
+        library_write_sequence: support.family_default(),
+        chip,
+    })
 }
 
 fn invalid_request(message: impl Into<String>) -> JobRejection {
@@ -122,7 +140,10 @@ pub async fn start_job(
     validate_request(&request, profile)?;
     let reservation = hardware.reserve()?;
     let paths = support::bundled_database();
-    let chip = admit(&request, profile)?;
+    let Admitted {
+        chip,
+        library_write_sequence,
+    } = admit(&request, profile)?;
     let image = request
         .image
         .as_ref()
@@ -157,6 +178,7 @@ pub async fn start_job(
         operation: request.operation,
         passes: request.passes,
         model: profile.model(),
+        library_write_sequence,
     };
     tauri::async_runtime::spawn_blocking(move || {
         let mut target_may_have_changed = false;
@@ -219,6 +241,10 @@ struct ChipTarget {
     passes: Option<u8>,
     /// The model the request was validated for.
     model: ProgrammerModel,
+    /// Restart the transaction after the erase and before the verification
+    /// of a write, as the library's batch write does. The SST39SF040 was
+    /// validated without these restarts, so explicit rules keep that path.
+    library_write_sequence: bool,
 }
 
 fn run(
@@ -324,201 +350,6 @@ fn execute(
             )
         }
     }
-}
-
-fn transfer(
-    handle: &mut MiniproHandle,
-    target: &ChipTarget,
-    updates: &JobUpdates,
-    hardware: &HardwareLock,
-    target_may_have_changed: &mut bool,
-) -> minipro_core::error::Result<ChipOutcome> {
-    let ChipTarget {
-        chip,
-        paths,
-        operation,
-        image,
-        ..
-    } = target;
-    if *operation == JobOperation::CheckContacts {
-        return contacts::check(handle, chip, paths).map(ChipOutcome::Report);
-    }
-    if pld::supported(chip) {
-        return transfer_pld(handle, target, updates, hardware, target_may_have_changed);
-    }
-    if let Some(stop) = contacts::gate(handle, chip, paths, *operation)? {
-        return Ok(ChipOutcome::Report(stop));
-    }
-    let id = operations::chip_id_info(handle)?;
-    if *operation == JobOperation::ReadId || !id.is_match {
-        return Ok(ChipOutcome::Report(JobResult::ChipId {
-            expected: id.expected,
-            observed: id.id,
-            matches: id.is_match,
-        }));
-    }
-
-    match operation {
-        JobOperation::Read => stable::read_region(
-            updates,
-            target.passes,
-            chip.code_memory_bytes(),
-            |progress| operations::read_chip_buffer(handle, 0, Some(progress)),
-        ),
-        JobOperation::BlankCheck => {
-            updates.progress(JobPhase::Transfer, None);
-            blank_check_result(operations::blank_check(handle), chip.blank_value as u8)
-                .map(ChipOutcome::Report)
-        }
-        JobOperation::Erase => {
-            updates.progress(JobPhase::Erase, None);
-            *target_may_have_changed = true;
-            operations::erase_chip(handle)?;
-            updates.progress(JobPhase::Verification, None);
-            operations::blank_check(handle)?;
-            Ok(ChipOutcome::Report(JobResult::Success {
-                message: "Code memory erased and checked blank.".into(),
-            }))
-        }
-        JobOperation::Program | JobOperation::Verify => {
-            let image = image.as_deref().ok_or(MiniproError::UnsupportedOperation)?;
-            if *operation == JobOperation::Program {
-                updates.progress(JobPhase::Erase, None);
-                *target_may_have_changed = true;
-                operations::erase_chip(handle)?;
-                updates.progress(JobPhase::Verification, None);
-                operations::blank_check(handle)?;
-                let mut progress = updates.byte_progress(JobPhase::Transfer, image.len());
-                operations::write_chip_bytes(
-                    handle,
-                    image.to_vec(),
-                    0,
-                    operations::SizeMismatch::Error,
-                    true,
-                    Some(&mut progress),
-                )?;
-            }
-            let mut progress = updates.byte_progress(JobPhase::Verification, image.len());
-            let result =
-                operations::verify_chip_bytes(handle, image.to_vec(), 0, Some(&mut progress));
-            verification_result(result, *operation, image.len()).map(ChipOutcome::Report)
-        }
-        _ => Err(MiniproError::UnsupportedOperation),
-    }
-}
-
-fn transfer_pld(
-    handle: &mut MiniproHandle,
-    target: &ChipTarget,
-    updates: &JobUpdates,
-    hardware: &HardwareLock,
-    changed: &mut bool,
-) -> minipro_core::error::Result<ChipOutcome> {
-    let chip = &target.chip;
-    let restart = |handle: &mut MiniproHandle| {
-        if let Err(error) = handle.end_transaction() {
-            hardware.invalid.store(true, Ordering::Release);
-            return Err(error);
-        }
-        handle.begin_transaction(Arc::clone(chip))
-    };
-    if target.operation == JobOperation::Erase || target.operation == JobOperation::Program {
-        updates.progress(JobPhase::Erase, None);
-        operations::check_ovc(handle)?;
-        *changed = true;
-        operations::erase_chip(handle)?;
-        operations::check_ovc(handle)?;
-        if target.operation == JobOperation::Erase {
-            return Ok(ChipOutcome::Report(JobResult::Success {
-                message: "PLD erased.".into(),
-            }));
-        }
-        let image = target
-            .image
-            .as_deref()
-            .ok_or(MiniproError::UnsupportedOperation)?;
-        restart(handle)?;
-        let mut progress =
-            updates.byte_progress(JobPhase::Transfer, pld::write_row_count(chip, image)?);
-        pld::write(handle, chip, image, &mut progress)?;
-        restart(handle)?;
-    }
-    let rows = pld::read_row_count(chip)?;
-    if target.operation == JobOperation::Read {
-        return stable::read_region(updates, target.passes, rows, |progress| {
-            pld::read(handle, chip, progress)
-        });
-    }
-    let mut progress = updates.byte_progress(JobPhase::Verification, rows);
-    let actual = pld::read(handle, chip, &mut progress)?;
-    let image = target
-        .image
-        .as_deref()
-        .ok_or(MiniproError::UnsupportedOperation)?;
-    if let Some((address, (&expected, &observed))) = image
-        .iter()
-        .zip(&actual)
-        .enumerate()
-        .find(|(_, (a, b))| a != b)
-    {
-        return Ok(ChipOutcome::Report(JobResult::VerificationMismatch {
-            address: Some(address as u64),
-            expected: Some(expected),
-            actual: Some(observed),
-        }));
-    }
-    Ok(ChipOutcome::Report(JobResult::Success {
-        message: format!(
-            "{} all {} fuses.",
-            if target.operation == JobOperation::Program {
-                "Programmed and verified"
-            } else {
-                "Verified"
-            },
-            image.len()
-        ),
-    }))
-}
-
-fn verification_result(
-    result: minipro_core::error::Result<()>,
-    operation: JobOperation,
-    bytes: usize,
-) -> minipro_core::error::Result<JobResult> {
-    match result {
-        Ok(()) => Ok(JobResult::Success {
-            message: if operation == JobOperation::Program {
-                format!("Programmed and verified all {bytes} bytes.")
-            } else {
-                format!("Verified all {bytes} bytes.")
-            },
-        }),
-        Err(MiniproError::VerifyFailed {
-            address,
-            expected,
-            actual,
-        }) => Ok(JobResult::VerificationMismatch {
-            address: Some(u64::from(address)),
-            expected: Some(expected),
-            actual: Some(actual),
-        }),
-        Err(error) => Err(error),
-    }
-}
-
-fn blank_check_result(
-    result: minipro_core::error::Result<()>,
-    blank_value: u8,
-) -> minipro_core::error::Result<JobResult> {
-    let first_non_blank_address = match result {
-        Ok(()) => None,
-        Err(MiniproError::NotBlank { address }) => Some(address),
-        Err(error) => return Err(error),
-    };
-    Ok(JobResult::BlankCheck {
-        blank_value,
-        first_non_blank_address,
-    })
 }
 
 fn operation_error(

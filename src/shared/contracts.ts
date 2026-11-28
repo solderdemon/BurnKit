@@ -28,6 +28,11 @@ export interface JobRequest {
     region: string;
     image: BufferReference | null;
     confirmed: boolean;
+    /**
+     * For Erase and Program where the support tier asks for it: the user
+     * acknowledged that BurnKit has not validated the part on hardware.
+     */
+    unvalidatedAcknowledged: boolean;
     /** Set for a stable read: the number of passes that must agree. */
     passes?: number;
 }
@@ -136,6 +141,13 @@ export interface SupportEvidence {
 export interface SupportSummary {
     tier: SupportTier;
     evidence: SupportEvidence | null;
+    /** Why an Unavailable entry is unavailable. */
+    reason: string | null;
+    /**
+     * Erase and Program need the acknowledgement that BurnKit has not
+     * validated this part on hardware (a protocol-family default).
+     */
+    acknowledgeDestructive: boolean;
 }
 
 export interface CatalogEntry extends ChipIdentity {
@@ -168,6 +180,8 @@ export interface ChipDetail extends ChipIdentity {
     additionalRegions: AdditionalRegion[];
     pinCount: number;
     adapterCode: number;
+    /** The catalog package of a chip that needs an adapter. */
+    adapterPackage: string | null;
     expectedId: number | null;
     placement: ZifPlacement | null;
     support: SupportSummary;
