@@ -14,7 +14,6 @@ fn jobs_are_unavailable_on_unqualified_models() {
         region: "code".into(),
         image: None,
         confirmed: false,
-        unvalidated_acknowledged: false,
         passes: None,
     };
     assert!(validate_request(&request, ModelProfile::new(ProgrammerModel::T48)).is_ok());
@@ -40,7 +39,6 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
         region: "code".into(),
         image: None,
         confirmed: false,
-        unvalidated_acknowledged: false,
         passes: None,
     };
     assert!(validate_request(&request, t48).is_ok());
@@ -138,7 +136,6 @@ fn request(chip_name: &str, operation: JobOperation, region: &str) -> JobRequest
                 revision: 1,
             }),
         confirmed: operation.is_destructive(),
-        unvalidated_acknowledged: false,
         passes: None,
     }
 }
@@ -150,23 +147,16 @@ fn admitted(request: &JobRequest) -> Result<(), JobRejection> {
 }
 
 #[test]
-fn destructive_jobs_on_family_default_entries_need_the_acknowledgement() {
+fn destructive_jobs_on_family_default_entries_need_only_the_confirmation() {
     for operation in [JobOperation::Erase, JobOperation::Program] {
         let mut request = request("SST39SF010A", operation, "code");
-        match admitted(&request) {
-            Err(JobRejection::InvalidRequest { message }) => assert_eq!(message, UNACKNOWLEDGED),
-            other => panic!("expected the acknowledgement rejection, got {other:?}"),
-        }
-        request.unvalidated_acknowledged = true;
         assert!(admitted(&request).is_ok(), "{operation:?}");
-        // The acknowledgement never replaces the destructive confirmation.
         request.confirmed = false;
         assert!(matches!(
             admitted(&request),
             Err(JobRejection::InvalidRequest { .. })
         ));
     }
-    // Read-only jobs need no acknowledgement.
     for operation in [
         JobOperation::Read,
         JobOperation::ReadId,
@@ -188,7 +178,7 @@ fn destructive_jobs_on_family_default_entries_need_the_acknowledgement() {
 }
 
 #[test]
-fn explicit_rules_need_no_acknowledgement() {
+fn explicit_rules_keep_their_own_write_sequence() {
     let erase = request(QUALIFIED_CHIP, JobOperation::Erase, "code");
     let Admitted {
         library_write_sequence,
@@ -200,10 +190,9 @@ fn explicit_rules_need_no_acknowledgement() {
 }
 
 #[test]
-fn acknowledged_writes_are_still_refused_where_the_chip_cannot_be_written() {
+fn confirmed_writes_are_still_refused_where_the_chip_cannot_be_written() {
     for name in ["W25Q64FV", "AT24C256"] {
-        let mut erase = request(name, JobOperation::Erase, "code");
-        erase.unvalidated_acknowledged = true;
+        let erase = request(name, JobOperation::Erase, "code");
         assert!(
             matches!(admitted(&erase), Err(JobRejection::Unavailable { .. })),
             "{name}"

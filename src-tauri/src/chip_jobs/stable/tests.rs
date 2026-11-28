@@ -122,7 +122,6 @@ fn request(chip: &str, operation: JobOperation, passes: Option<u8>) -> JobReques
         .into(),
         image: None,
         confirmed: false,
-        unvalidated_acknowledged: false,
         passes,
     }
 }

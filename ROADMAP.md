@@ -11,7 +11,7 @@ BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `mini
 | Area | State |
 | --- | --- |
 | Programmer | T48 only, detected automatically. Firmware `00.1.39` is the tested version. |
-| Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF PLD profiles. On the T48, 8-bit memories in 16 protocol families (parallel and SPI flash, EPROM, EEPROM) are Experimental by a family default: read-only operations everywhere, Erase and Program only where the chip has an electrical erase, no write protection, and a pin contact map, and only after acknowledging that the part is unvalidated. None of these has been run on hardware. |
+| Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF PLD profiles. On the T48, 8-bit memories in 16 protocol families (parallel and SPI flash, EPROM, EEPROM) are enabled by a family default: read-only operations everywhere, Erase and Program only where the chip has an electrical erase, no write protection, and a pin contact map, behind the same confirmation as every other write. None of these has been run on hardware. |
 | Diagnostics | SRAM tests for three AS6C parts. The AS6C4008-55PCN is validated on hardware; the two smaller parts are pending. Logic IC tests for the 261 catalog logic parts on the T48 are Experimental, with per-vector and per-pin results and auto-find for unmarked parts; none has been run on hardware. A Diagnostics dialog, opened from the status bar without selecting a chip, shows the connected programmer and runs the T48 self-test with an empty socket, reporting each test and pin driver; it has not been run on hardware. |
 | Files | BIN, Intel HEX, and S-Record open and save, with an address and gap preview, and JEDEC for PLDs. |
 | Workspace | Chip picker with type filters, hex view with byte selection, image-versus-dump comparison, byte inspector, chip inspector, socket placement diagram, adapter guidance, activity panel, and a hardware-free demo mode. |
@@ -45,7 +45,7 @@ Most of the remaining XGPro coverage is exposure and qualification work, because
 
 1. **Hardware evidence decides what is "Verified".** A chip family is Verified only after a real chip passes the full cycle on a real programmer, with the model, firmware, part, package, and adapter recorded.
 2. **Qualify by protocol family.** One protocol covers hundreds of parts. Validate one or two representative chips per family and package, then mark the family.
-3. **Show the support tier in the interface.** Every catalog entry is Verified, Experimental, or Unavailable. Experimental entries allow read-only operations first; destructive operations need an explicit confirmation that names the risk.
+3. **Explain what cannot run, and publish the rest.** The interface shows only why a chip or an operation is unavailable, next to the disabled control. The tier data decides what can run; what has been confirmed on hardware and what has not lives in the README, and later in a public support-status page generated from that data. A one-time notice on the first launch points there. Every write needs an explicit confirmation.
 4. **Never guess with voltages.** Programming voltage, pin mapping, and adapter come only from the catalog entry. A chip ID mismatch blocks writing.
 5. **Do not ship Xgecu's proprietary files.** Algorithm files and firmware are fetched from the official installer on the user's machine.
 6. **Keep hardware-free tests honest.** Emulation proves that BurnKit sends the right commands. It does not prove that a chip was programmed.
@@ -58,7 +58,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 
 - [x] Replace the T48 constants with a model profile taken from the connected programmer: socket size, catalog section, and capabilities. Algorithm requirements follow in milestones 4 and 5.
 - [x] Replace the named-chip allowlist with support tiers keyed by programmer model, protocol family, and package. Record the evidence for each Verified entry in one data file.
-- [x] Show the tier in the chip picker and inspector, and explain why an action is disabled.
+- [x] Explain in the chip picker, the inspector, and the disabled actions why a chip or an operation cannot run, and describe the support status in the README instead of in the app, with a one-time notice on the first launch.
 - [x] Add a transport seam to the vendored USB layer so jobs can run against a scripted fake programmer.
 - [ ] Record the command stream of every job in a form that can be saved, replayed in tests, and attached to a bug report. The code and replay tests are in; saving a trace from a real T48 job is still to be confirmed.
 - [ ] Run `bun run check` and the Rust tests in CI on every change. The workflow is added; its first run on GitHub is pending.
@@ -81,7 +81,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 
 ### 3. Full T48 catalog
 
-- [ ] Open the whole T48 catalog as Experimental: read-only operations by default, destructive operations behind confirmation. In: 8-bit memories in 16 protocol families are Experimental by a family default, with Erase and Program behind an acknowledgement that the backend enforces, and adapter packages named instead of drawn. Pending: writing write-protected chips and chips without electrical erase, 16-bit memories, memories over 128 MiB, and the excluded device types, which have their own items.
+- [ ] Open the whole T48 catalog as Experimental: read-only operations by default, destructive operations behind confirmation. In: 8-bit memories in 16 protocol families are Experimental by a family default, with Erase and Program behind the destructive confirmation that the backend enforces, and adapter packages named instead of drawn. Pending: writing write-protected chips and chips without electrical erase, 16-bit memories, memories over 128 MiB, and the excluded device types, which have their own items.
 - [ ] MCU support: Flash and EEPROM regions first, then named fuses, lock bits, and user IDs, showing observed values beside proposed changes. Require confirmation before any setting that can disable programming access.
 - [ ] ICSP mode with a wiring diagram for each device class.
 - [ ] PLD and GAL parts beyond the ATF profiles.

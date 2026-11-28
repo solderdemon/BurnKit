@@ -1,5 +1,7 @@
 //! Support tiers: whether a catalog entry is Verified, Experimental, or
 //! Unavailable on a programmer model, and which operations it allows.
+//! The tiers decide what can run; the interface shows only why an entry or
+//! an operation cannot.
 //!
 //! Qualification lives in `tiers.json`. The checks in `chip` and
 //! `exclusions` are about the chip itself and apply to every tier.
@@ -22,7 +24,7 @@ use std::{collections::HashMap, sync::LazyLock};
 
 pub use chip::ChipSupport;
 pub use package::{ZifPlacement, adapter_package, socket_position};
-pub use rules::{Evidence, SupportTier};
+pub use rules::SupportTier;
 
 /// The rules in file order, with family defaults after every other rule so
 /// that a more specific rule always takes precedence.
@@ -34,44 +36,37 @@ static RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
 });
 
 pub const UNQUALIFIED_MODEL: &str =
-    "Chip operations have not been validated on this programmer model.";
+    "Chip operations are not supported on this programmer model yet.";
 pub const UNSUPPORTED_FAMILY: &str = "This chip family is not yet supported.";
-pub const UNVALIDATED_PACKAGE: &str = "This package has not been validated for this chip family.";
-pub const UNVALIDATED_OPERATION: &str = "This chip and operation have not been validated on a T48.";
+pub const UNSUPPORTED_PACKAGE: &str = "This package is not supported for this chip family yet.";
+pub const UNSUPPORTED_OPERATION: &str = "This operation is not supported for this chip yet.";
 pub const NO_CHIP_ID: &str = "This chip has no electronic ID.";
 pub const NO_CONTACT_CHECK: &str =
     "This programmer has no pin contact check for this chip in the ZIF socket.";
-pub const UNACKNOWLEDGED: &str = "Acknowledge that this part has not been validated on hardware before erasing or programming it.";
 
-/// The tier and, for Verified entries, the hardware record behind it.
+/// The tier of an entry. The interface receives only why an Unavailable
+/// entry cannot run; the tier itself stays internal.
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportSummary {
+    #[serde(skip)]
     tier: SupportTier,
-    evidence: Option<&'static Evidence>,
-    /// Why an Unavailable entry is unavailable.
+    /// Why an Unavailable entry is unavailable; `None` where it can run.
     reason: Option<&'static str>,
-    /// Whether Erase and Program need the acknowledgement that BurnKit has
-    /// not validated this part on hardware.
-    acknowledge_destructive: bool,
 }
 
 impl SupportSummary {
     fn unavailable(reason: &'static str) -> Self {
         Self {
             tier: SupportTier::Unavailable,
-            evidence: None,
             reason: Some(reason),
-            acknowledge_destructive: false,
         }
     }
 
     fn of(rule: &'static Rule) -> Self {
         Self {
             tier: rule.tier,
-            evidence: rule.evidence.as_ref(),
             reason: None,
-            acknowledge_destructive: rule.family_default,
         }
     }
 
@@ -82,11 +77,6 @@ impl SupportSummary {
     #[cfg(test)]
     pub fn reason(self) -> Option<&'static str> {
         self.reason
-    }
-
-    #[cfg(test)]
-    pub fn acknowledge_destructive(self) -> bool {
-        self.acknowledge_destructive
     }
 }
 

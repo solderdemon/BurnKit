@@ -9,7 +9,6 @@ import { hex, size } from "../../shared/format";
 import AdapterNotice from "./AdapterNotice";
 import { packageLabel } from "./adapterGuide";
 import SocketDiagram from "./SocketDiagram";
-import SupportBadge, { useSupportNote } from "./SupportBadge";
 import "./chips.css";
 
 const regionLabels: Record<AdditionalRegion, string> = {
@@ -18,6 +17,15 @@ const regionLabels: Record<AdditionalRegion, string> = {
     configuration: "Configuration",
     lockBits: "Lock bits",
 };
+
+// Why the chip cannot run, or, for a memory that can be read, why it
+// cannot be written; nothing where everything runs.
+function unavailableNote(chip: ChipDetail) {
+    if (chip.support.reason)
+        return chip.capabilities.read.reason || chip.support.reason;
+    const write = chip.capabilities.program;
+    return chip.logic || write.available ? null : write.reason;
+}
 
 export default function ChipInspector({
     chip,
@@ -32,7 +40,7 @@ export default function ChipInspector({
     children?: ReactNode;
 }) {
     const t = useTranslation();
-    const supportNote = useSupportNote();
+    const note = chip && unavailableNote(chip);
     return (
         <aside className="inspector" aria-labelledby="inspector-title">
             <h2 id="inspector-title">{t("app.chipInspector")}</h2>
@@ -42,16 +50,7 @@ export default function ChipInspector({
                     <p className="inspector-subtitle">
                         {chip.manufacturer || t("chips.manufacturerUnknown")}
                     </p>
-                    <div className="inspector-support">
-                        <SupportBadge support={chip.support} />
-                        <p>
-                            {supportNote(
-                                chip.support,
-                                chip.programmerModel,
-                                chip.capabilities.read.reason,
-                            )}
-                        </p>
-                    </div>
+                    {note && <p className="inspector-support">{t(note)}</p>}
                     <dl className="selectable">
                         {chip.logic ? (
                             <>
@@ -95,7 +94,7 @@ export default function ChipInspector({
                         )}
                         {chip.additionalRegions.length > 0 && (
                             <div>
-                                <dt>{t("chips.unavailableToProgram")}</dt>
+                                <dt>{t("chips.notWrittenYet")}</dt>
                                 <dd>
                                     {chip.additionalRegions
                                         .map((region) =>

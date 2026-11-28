@@ -3,7 +3,7 @@ import { partSupport } from "../../shared/supportTiers";
 import profiles from "./sramProfiles.json";
 import type { SramProfile } from "./sramTest";
 
-// The tier of each test profile on the given programmer model.
+// Whether each test profile runs on the given programmer model.
 export function sramEntries(model: string) {
     return profiles.map((profile) => ({
         name: `${profile.part}@DIP-${profile.pins}`,

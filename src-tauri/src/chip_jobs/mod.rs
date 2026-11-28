@@ -33,7 +33,7 @@ use crate::{
     model_profile::{ConnectedModel, ModelProfile},
     pld,
     programmer::{HardwareLock, HardwareReservation},
-    support::{self, ChipSupport, UNACKNOWLEDGED, UNQUALIFIED_MODEL},
+    support::{self, ChipSupport, UNQUALIFIED_MODEL},
     trace::{JobTrace, JobTraces},
     transaction::{self, TransactionError},
 };
@@ -75,7 +75,7 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
     }
     if !support::may_support(profile.model(), &request.chip_name) {
         return Err(JobRejection::Unavailable {
-            message: "This chip and operation are unavailable on the T48.".into(),
+            message: "This operation is not supported for this chip on the T48 yet.".into(),
         });
     }
     Ok(())
@@ -90,8 +90,7 @@ struct Admitted {
 
 /// The bundled chip for a validated request, if its support tier allows
 /// the operation. A stable read is a Read, so it is admitted exactly where
-/// Read is. Erase and Program on a family-default entry also need the
-/// acknowledgement that the part is unvalidated.
+/// Read is.
 fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRejection> {
     let chip = support::find(&request.chip_name, profile.model()).map_err(|error| {
         JobRejection::Unavailable {
@@ -103,9 +102,6 @@ fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRej
         return Err(JobRejection::Unavailable {
             message: "The bundled chip profile does not support this operation.".into(),
         });
-    }
-    if support.needs_acknowledgement(request.operation) && !request.unvalidated_acknowledged {
-        return Err(invalid_request(UNACKNOWLEDGED));
     }
     if request.region
         != if pld::fuse_count(&chip).is_some() {

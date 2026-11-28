@@ -6,7 +6,6 @@ import AdapterNotice from "../chips/AdapterNotice";
 import SocketDiagram from "../chips/SocketDiagram";
 import { bufferPadding } from "./chipJobs";
 import { saveProgramLog } from "./programLogClient";
-import UnvalidatedAcknowledgement from "./UnvalidatedAcknowledgement";
 import { useProgramSound } from "./useProgramSound";
 import "./ProgramDialog.css";
 
@@ -34,13 +33,10 @@ export default function ProgramDialog({
     badPins?: number[];
     count: number;
     onClose: () => void;
-    /** Starts Program, with the acknowledgement that the part is unvalidated. */
-    onNext: (acknowledged: boolean) => void;
+    onNext: () => void;
     nextBlocked: string | null;
 }) {
     const t = useTranslation();
-    const needsAcknowledgement = chip.support.acknowledgeDestructive;
-    const [acknowledged, setAcknowledged] = useState(false);
     const { enabled, setEnabled, prepareSound } = useProgramSound(state);
     const [saving, setSaving] = useState(false);
     const [saveMessage, setSaveMessage] = useState("");
@@ -140,22 +136,6 @@ export default function ProgramDialog({
                         {!running && nextBlocked && <span>{nextBlocked}</span>}
                     </div>
                     {fuseNotice && <p className="notice">{fuseNotice}</p>}
-                    {needsAcknowledgement ? (
-                        <UnvalidatedAcknowledgement
-                            chip={chip}
-                            acknowledged={acknowledged}
-                            disabled={running}
-                            onChange={setAcknowledged}
-                        />
-                    ) : (
-                        chip.support.tier === "experimental" && (
-                            <p className="notice">
-                                {t("chips.experimentalNote", {
-                                    model: chip.programmerModel,
-                                })}
-                            </p>
-                        )
-                    )}
                     {running && (
                         <progress
                             className="program-progress"
@@ -237,16 +217,11 @@ export default function ProgramDialog({
                         className="primary"
                         aria-label={actionLabel}
                         aria-keyshortcuts="Space"
-                        disabled={
-                            running ||
-                            saving ||
-                            nextBlocked !== null ||
-                            (needsAcknowledgement && !acknowledged)
-                        }
+                        disabled={running || saving || nextBlocked !== null}
                         onClick={() => {
                             setSaveMessage("");
                             prepareSound();
-                            onNext(acknowledged);
+                            onNext();
                         }}
                     >
                         {actionLabel} <kbd>{t("app.spaceKey")}</kbd>

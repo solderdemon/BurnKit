@@ -163,23 +163,11 @@ export async function simulateChipJob(
     request: JobRequest,
     scenario: DemoResponse,
     onProgress: (progress: JobProgress) => void,
-    acknowledgementRequired: boolean,
 ): Promise<JobResult> {
     const { operation, image } = request;
     const jobId = "demo";
     const total = 524288;
     const destructive = operation === "program" || operation === "erase";
-    // The backend refuses an unacknowledged write to an unvalidated part.
-    if (
-        destructive &&
-        acknowledgementRequired &&
-        !request.unvalidatedAcknowledged
-    )
-        throw {
-            reason: "invalidRequest",
-            message:
-                "Acknowledge that this part has not been validated on hardware before erasing or programming it.",
-        } satisfies JobRejection;
     onProgress({
         jobId,
         phase: "preflight",

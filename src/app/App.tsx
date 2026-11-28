@@ -25,6 +25,11 @@ import DiagnosticsDialog from "../features/self-test/DiagnosticsDialog";
 import { useSelfTest } from "../features/self-test/useSelfTest";
 import { useProgrammerConnection } from "../features/programmer/useProgrammerConnection";
 import { useSramWorkflow } from "../features/diagnostics/useSramWorkflow";
+import FirstLaunchNotice from "../features/welcome/FirstLaunchNotice";
+import {
+    firstLaunchDismissed,
+    rememberFirstLaunchDismissed,
+} from "../features/welcome/firstLaunch";
 import type { BufferList, ChipDetail, JobResult } from "../shared/contracts";
 import { defaultModel } from "../shared/supportTiers";
 import DemoControls from "./DemoControls";
@@ -38,6 +43,10 @@ const activityLimit = 200;
 function App() {
     const [busy, setBusy] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
+    // Demo mode shows the notice only when its demo control asks for it.
+    const [welcomeOpen, setWelcomeOpen] = useState(
+        () => !demo && !firstLaunchDismissed(),
+    );
     const [chip, setChip] = useState<ChipDetail | null>(null);
     const [sram, setSram] = useState<SramEntry | null>(null);
     const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -230,6 +239,7 @@ function App() {
                     onState={simulateDemoState}
                     onScenario={setScenario}
                     onImage={setDemoImage}
+                    onWelcome={() => setWelcomeOpen(true)}
                 />
             )}
             <div className="workspace">
@@ -376,12 +386,19 @@ function App() {
                     count={programCount}
                     onClose={() => setProgramDialog(null)}
                     nextBlocked={operationBlock("program", programDialog.image)}
-                    onNext={(acknowledged) =>
+                    onNext={() =>
                         void runOperation("program", programDialog.image, {
                             confirmed: true,
-                            acknowledged,
                         })
                     }
+                />
+            )}
+            {welcomeOpen && (
+                <FirstLaunchNotice
+                    onDismiss={() => {
+                        if (!demo) rememberFirstLaunchDismissed();
+                        setWelcomeOpen(false);
+                    }}
                 />
             )}
         </main>

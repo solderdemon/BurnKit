@@ -45,10 +45,7 @@ export function useAutoFind({
             ...match,
             category: "logic",
             support: {
-                tier: "unavailable",
-                evidence: null,
-                reason: null,
-                acknowledgeDestructive: false,
+                reason: "This operation is not supported for this chip yet.",
             },
         };
         try {

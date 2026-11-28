@@ -23,7 +23,14 @@ export function chipNameParts(fullName: string) {
 }
 
 // Part number and maker on the left, package in its own aligned column.
-export function ChipResultLabel({ entry }: { entry: ChipIdentity }) {
+// A note, such as why the entry cannot run, sits under the maker.
+export function ChipResultLabel({
+    entry,
+    note,
+}: {
+    entry: ChipIdentity;
+    note?: string;
+}) {
     const t = useTranslation();
     const { partNumber, packageName, variants } = chipNameParts(entry.name);
     const metadata = [
@@ -38,6 +45,7 @@ export function ChipResultLabel({ entry }: { entry: ChipIdentity }) {
             <span className="chip-result-label">
                 <strong>{partNumber}</strong>
                 <span>{metadata}</span>
+                {note && <span className="chip-result-note">{note}</span>}
             </span>
             <span className="chip-result-package">{packageName}</span>
         </>

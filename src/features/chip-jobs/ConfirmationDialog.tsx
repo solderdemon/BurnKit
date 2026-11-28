@@ -1,10 +1,8 @@
-import { useState } from "react";
 import { useTranslation } from "../../shared/i18n";
 import { X } from "@phosphor-icons/react";
 import type { ChipDetail } from "../../shared/contracts";
 import { size } from "../../shared/format";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
-import UnvalidatedAcknowledgement from "./UnvalidatedAcknowledgement";
 import type { RunOptions } from "./useChipJobWorkflow";
 
 export default function ConfirmationDialog({
@@ -23,8 +21,6 @@ export default function ConfirmationDialog({
     onRun: (operation: "erase", image: null, options: RunOptions) => void;
 }) {
     const t = useTranslation();
-    const needsAcknowledgement = chip.support.acknowledgeDestructive;
-    const [acknowledged, setAcknowledged] = useState(false);
     const details = {
         count: chip.pinCount,
         model: chip.programmerModel,
@@ -58,13 +54,6 @@ export default function ConfirmationDialog({
                     "BurnKit erases the entire chip and checks that code memory is blank.",
                 )}
             </p>
-            {needsAcknowledgement && (
-                <UnvalidatedAcknowledgement
-                    chip={chip}
-                    acknowledged={acknowledged}
-                    onChange={setAcknowledged}
-                />
-            )}
             <label className="confirmation">
                 <input
                     type="checkbox"
@@ -84,16 +73,11 @@ export default function ConfirmationDialog({
                 <button
                     type="button"
                     className="primary danger"
-                    disabled={
-                        !destructiveConfirmed ||
-                        (needsAcknowledgement && !acknowledged) ||
-                        blocked
-                    }
+                    disabled={!destructiveConfirmed || blocked}
                     onClick={() => {
                         onClose();
                         onRun("erase", null, {
                             confirmed: destructiveConfirmed,
-                            acknowledged,
                         });
                     }}
                 >

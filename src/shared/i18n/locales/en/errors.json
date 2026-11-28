@@ -31,7 +31,7 @@
     "bufferRequired": "Select a buffer for this operation.",
     "bufferNotUsed": "This operation does not use a buffer.",
     "confirmationRequired": "Confirm the destructive operation before starting.",
-    "operationUnavailable": "This chip and operation are unavailable on the T48.",
+    "operationNotSupported": "This operation is not supported for this chip on the T48 yet.",
     "profileUnsupported": "The bundled chip profile does not support this operation.",
     "jedecNotAscii": "JEDEC file is not ASCII text.",
     "jedecMissingStx": "JEDEC file is missing STX.",
@@ -111,6 +111,5 @@
     "textNotImage": "The file is text but not Intel HEX or S-Record. Use a .bin extension to load it as raw binary.",
     "filesLargerThan512Mib": "Files larger than 512 MiB are unsupported.",
     "passCountReadOnly": "Only Read takes a pass count.",
-    "passCountRange": "A stable read takes 2 to 5 passes.",
-    "unvalidatedNotAcknowledged": "Acknowledge that this part has not been validated on hardware before erasing or programming it."
+    "passCountRange": "A stable read takes 2 to 5 passes."
 }

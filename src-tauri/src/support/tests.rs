@@ -138,14 +138,14 @@ fn tiers_and_reasons_follow_the_rules() {
     let flash = chip("SST39SF040");
     let support = ChipSupport::resolve(&flash, t48());
     assert_eq!(support.summary().tier(), SupportTier::Verified);
-    assert_eq!(support.summary().evidence.unwrap().firmware, "00.1.39");
+    assert!(support.summary().reason().is_none());
     let pld = chip("ATF16V8B");
     let support = ChipSupport::resolve(&pld, t48());
     assert_eq!(support.summary().tier(), SupportTier::Experimental);
-    assert!(support.summary().evidence.is_none());
+    assert!(support.summary().reason().is_none());
     assert_eq!(
         support.reason(&pld, JobOperation::BlankCheck),
-        UNVALIDATED_OPERATION
+        UNSUPPORTED_OPERATION
     );
 
     let variant = chip("ATF16V8B@SOIC20");
@@ -153,7 +153,7 @@ fn tiers_and_reasons_follow_the_rules() {
     assert_eq!(support.summary().tier(), SupportTier::Unavailable);
     assert_eq!(
         support.reason(&variant, JobOperation::Read),
-        UNVALIDATED_PACKAGE
+        UNSUPPORTED_PACKAGE
     );
     let other = chip("ATMEGA328P@DIP28");
     let support = ChipSupport::resolve(&other, t48());
@@ -258,7 +258,6 @@ fn explicit_rule_entries_keep_the_previous_allowlist() {
                 "{} {op:?}",
                 entry.name
             );
-            assert!(!support.needs_acknowledgement(op), "{} {op:?}", entry.name);
         }
         let any = CHIP_OPERATIONS.into_iter().any(|op| support.allows(op));
         assert_eq!(
@@ -300,7 +299,6 @@ fn logic_ics_open_only_their_test_on_the_t48() {
     let gate = find("7400", ProgrammerModel::T48).unwrap();
     let support = ChipSupport::resolve(&gate, t48());
     assert_eq!(support.summary().tier(), SupportTier::Experimental);
-    assert!(!support.summary().acknowledge_destructive());
     assert!(!support.family_default());
     assert!(support.allows(JobOperation::LogicTest));
     for op in CHIP_OPERATIONS
@@ -320,7 +318,7 @@ fn logic_ics_open_only_their_test_on_the_t48() {
     assert!(!support.allows(JobOperation::LogicTest));
     assert_eq!(
         support.reason(&flash, JobOperation::LogicTest),
-        UNVALIDATED_OPERATION
+        UNSUPPORTED_OPERATION
     );
     // Every catalog logic IC on the T48, and none on other models.
     let logic: Vec<_> = T48_CATALOG

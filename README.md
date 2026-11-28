@@ -6,30 +6,28 @@ BurnKit is a desktop app for XGecu chip programmers: a modern alternative to XGP
 
 BurnKit uses [minipro-core](https://github.com/Arcturus808/minipro-rs) (GPL-3.0-or-later) for programmer access. The [roadmap](ROADMAP.md) lists what is done and what comes next.
 
-## Status: most chips are experimental
+## Status
 
-BurnKit is in active development, and only the T48 programmer is supported today. Every chip in the picker carries one of three tiers:
+BurnKit is in active development, and only the T48 programmer is supported today. BurnKit drives the programmer through minipro and takes every chip's algorithm, voltages, and pin map from the catalog. The app shows nothing about how well a chip is tested; it only explains why a chip or an operation cannot run. On the first launch it shows a short notice that points here.
 
-| Tier | Meaning |
-| --- | --- |
-| **Verified** | A real chip passed the full cycle on a real T48, and the result is recorded in [`docs/`](docs/t48-integration.md). Today that is the SST39SF040 (DIP-32) and the AS6C4008 SRAM test. |
-| **Experimental** | Enabled from the chip catalog for its protocol family, but nobody has run this part in BurnKit yet. This covers most 8-bit memories (parallel and SPI flash, EPROM, EEPROM), the ATF PLD profiles, two SRAM tests, and the logic IC tests. Erase and Program ask you to acknowledge the risk first. |
-| **Unavailable** | Listed, with the reason shown. Microcontrollers, NAND, eMMC, 16-bit memories, and other PLDs are not supported yet. |
+![Chip picker with search results and chip type filters](docs/screenshots/chip-picker.png)
 
-![Chip picker showing the Verified and Experimental tiers](docs/screenshots/chip-picker.png)
+**Confirmed on real hardware** (recorded in [`docs/t48-integration.md`](docs/t48-integration.md)): the full cycle on the SST39SF040 (DIP-32) and the SRAM test on the AS6C4008, both on a T48.
 
-Experimental parts need testing on real hardware, and that is where you can help. Start with **Read** and **Read ID**, read twice, and compare the dumps. Try Erase or Program only on a chip you can afford to lose.
+**Enabled from the catalog but not yet confirmed:** 8-bit parallel and SPI flash, EPROM, and EEPROM, the ATF PLD profiles, the two smaller SRAM tests, and the logic IC tests. For such a chip, start with **Read** and **Read ID**, read twice, and compare the dumps. Keep a backup, and try Erase or Program only on a chip you can afford to lose.
+
+**Not implemented yet:** microcontrollers, NAND flash, eMMC, 16-bit memories, PLDs other than the ATF profiles, writing chips with write protection or without an electrical erase, and programmers other than the T48. The picker and inspector show the reason for these.
 
 ### Reporting a problem
 
-If something does not work, or an experimental chip does work, please [open an issue](https://github.com/ra334/BurnKit/issues) with:
+If something does not work, or a chip that is not yet confirmed does work, please [open an issue](https://github.com/ra334/BurnKit/issues) with:
 
 - the programmer model and firmware version (shown in the status bar),
 - the exact chip marking, package, and adapter if you used one,
 - the operation and what happened, including the error text,
 - the USB trace of the job: open the activity panel and choose **Save USB trace…**. The trace holds the commands; for chip data it keeps only the length, a checksum, and the first 16 bytes of each block, and the programmer serial number is removed.
 
-A report that a part reads and writes correctly is as useful as a bug report: it is the evidence that moves a family to Verified.
+A report that a part reads and writes correctly is as useful as a bug report: it is the evidence that moves a family to confirmed.
 
 ## Features
 

@@ -29,11 +29,6 @@ export interface JobRequest {
     region: string;
     image: BufferReference | null;
     confirmed: boolean;
-    /**
-     * For Erase and Program where the support tier asks for it: the user
-     * acknowledged that BurnKit has not validated the part on hardware.
-     */
-    unvalidatedAcknowledged: boolean;
     /** Set for a stable read: the number of passes that must agree. */
     passes?: number;
 }
@@ -231,28 +226,9 @@ export type ChipCategory =
     | "logic"
     | "other";
 
-export type SupportTier = "verified" | "experimental" | "unavailable";
-
-// The hardware record behind a Verified tier.
-export interface SupportEvidence {
-    firmware: string;
-    part: string;
-    package: string;
-    adapter: string;
-    date: string;
-    record: string;
-}
-
 export interface SupportSummary {
-    tier: SupportTier;
-    evidence: SupportEvidence | null;
-    /** Why an Unavailable entry is unavailable. */
+    /** Why no operation can run on this entry; null where one can. */
     reason: string | null;
-    /**
-     * Erase and Program need the acknowledgement that BurnKit has not
-     * validated this part on hardware (a protocol-family default).
-     */
-    acknowledgeDestructive: boolean;
 }
 
 export interface CatalogEntry extends ChipIdentity {

@@ -5,7 +5,7 @@ use minipro_core::device::{ChipType, Device};
 
 use super::{
     NO_CHIP_ID, NO_CONTACT_CHECK, SupportSummary, UNQUALIFIED_MODEL, UNSUPPORTED_FAMILY,
-    UNVALIDATED_OPERATION, UNVALIDATED_PACKAGE, ZifPlacement, chip_job_rules, exclusions,
+    UNSUPPORTED_OPERATION, UNSUPPORTED_PACKAGE, ZifPlacement, chip_job_rules, exclusions,
     model_is_qualified, package,
     rules::{self, Match, Operation, Rule},
 };
@@ -41,7 +41,7 @@ impl Blocked {
         match self {
             Self::Model => UNQUALIFIED_MODEL,
             Self::Family(reason) | Self::Chip(reason) => reason,
-            Self::Package => UNVALIDATED_PACKAGE,
+            Self::Package => UNSUPPORTED_PACKAGE,
         }
     }
 }
@@ -134,12 +134,6 @@ impl ChipSupport {
         self.rule.is_some_and(|rule| rule.family_default)
     }
 
-    /// Whether this operation needs the acknowledgement that BurnKit has
-    /// not validated the part on hardware.
-    pub fn needs_acknowledgement(&self, operation: JobOperation) -> bool {
-        operation.is_destructive() && self.family_default()
-    }
-
     pub fn allows(&self, operation: JobOperation) -> bool {
         if operation == JobOperation::CheckContacts {
             return self.contacts;
@@ -165,9 +159,9 @@ impl ChipSupport {
             Operation::for_job(operation).is_some_and(|operation| rule.grants(operation))
         });
         if granted {
-            chip_limit(chip, operation, self.profile).unwrap_or(UNVALIDATED_OPERATION)
+            chip_limit(chip, operation, self.profile).unwrap_or(UNSUPPORTED_OPERATION)
         } else {
-            UNVALIDATED_OPERATION
+            UNSUPPORTED_OPERATION
         }
     }
 
@@ -197,7 +191,7 @@ fn chip_limit(
     let logic = chip.chip_type == ChipType::Logic as u32;
     if logic || operation == JobOperation::LogicTest {
         // Logic ICs have no memory; only they run test vectors.
-        return (!(logic && operation == JobOperation::LogicTest)).then_some(UNVALIDATED_OPERATION);
+        return (!(logic && operation == JobOperation::LogicTest)).then_some(UNSUPPORTED_OPERATION);
     }
     if crate::pld::fuse_count(chip).is_some() {
         // Fuse maps transfer through the GAL row mapping only.
@@ -209,7 +203,7 @@ fn chip_limit(
                     | JobOperation::Verify
                     | JobOperation::Erase
             );
-        return (!runs).then_some(UNVALIDATED_OPERATION);
+        return (!runs).then_some(UNSUPPORTED_OPERATION);
     }
     match operation {
         JobOperation::ReadId => (!chip.flags.has_chip_id).then_some(NO_CHIP_ID),
@@ -223,7 +217,7 @@ fn chip_limit(
                 // BurnKit does not offer yet.
                 Some(WRITE_PROTECTION)
             } else if chip.blank_value != 0xff {
-                Some(UNVALIDATED_OPERATION)
+                Some(UNSUPPORTED_OPERATION)
             } else if !profile.pin_check_gate_applies(chip) {
                 Some(NO_PIN_CHECK)
             } else {
@@ -232,8 +226,8 @@ fn chip_limit(
         }
         JobOperation::Read | JobOperation::BlankCheck | JobOperation::Verify => None,
         // Offered by `ChipSupport::resolve` from the other operations.
-        JobOperation::CheckContacts => Some(UNVALIDATED_OPERATION),
+        JobOperation::CheckContacts => Some(UNSUPPORTED_OPERATION),
         // Answered for every chip above.
-        JobOperation::LogicTest => Some(UNVALIDATED_OPERATION),
+        JobOperation::LogicTest => Some(UNSUPPORTED_OPERATION),
     }
 }

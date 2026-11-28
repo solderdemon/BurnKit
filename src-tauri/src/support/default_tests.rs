@@ -27,8 +27,8 @@ fn default_protocols() -> Vec<u32> {
 #[test]
 fn the_family_default_opens_read_only_operations_and_gates_writes() {
     use JobOperation::*;
-    // Parallel flash without write protection: every operation, and the
-    // destructive ones need the acknowledgement.
+    // Parallel flash without write protection: every operation, with writes
+    // through the library's write sequence.
     assert_eq!(
         enabled("SST39SF010A", t48()),
         [ReadId, Read, BlankCheck, Verify, Program, Erase]
@@ -36,11 +36,8 @@ fn the_family_default_opens_read_only_operations_and_gates_writes() {
     let flash = chip("SST39SF010A");
     let support = ChipSupport::resolve(&flash, t48());
     assert_eq!(support.summary().tier(), SupportTier::Experimental);
-    assert!(support.summary().acknowledge_destructive());
-    assert!(support.summary().evidence.is_none());
-    assert!(support.needs_acknowledgement(Program));
-    assert!(support.needs_acknowledgement(Erase));
-    assert!(!support.needs_acknowledgement(Read));
+    assert!(support.family_default());
+    assert!(support.summary().reason().is_none());
     assert!(support.allows(CheckContacts));
 
     // SPI flash with write protection: read-only.
@@ -90,17 +87,16 @@ fn destructive_operations_need_a_pin_contact_check() {
 fn explicit_rules_take_precedence_over_the_family_default() {
     let flash = ChipSupport::resolve(&chip("SST39SF040"), t48());
     assert_eq!(flash.summary().tier(), SupportTier::Verified);
-    assert!(!flash.summary().acknowledge_destructive());
     assert!(!flash.family_default());
     let pld = ChipSupport::resolve(&chip("ATF22V10C"), t48());
     assert_eq!(pld.summary().tier(), SupportTier::Experimental);
-    assert!(!pld.needs_acknowledgement(JobOperation::Program));
+    assert!(!pld.family_default());
 
     // The PLCC package is outside the Verified rule, so the default applies.
     let plcc = chip("SST39SF040@PLCC32");
     let support = ChipSupport::resolve(&plcc, t48());
     assert_eq!(support.summary().tier(), SupportTier::Experimental);
-    assert!(support.needs_acknowledgement(JobOperation::Erase));
+    assert!(support.family_default());
     assert_eq!(adapter_package(&plcc, t48()).as_deref(), Some("PLCC32"));
     assert!(support.placement(&plcc, t48()).is_none());
     assert_eq!(socket_position(&plcc, t48(), 1), None);
@@ -176,7 +172,6 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
         if entry.chip_type == ChipType::Logic as u32 {
             // The logic test rule, not the memory default.
             assert_eq!(summary.tier(), SupportTier::Experimental, "{}", entry.name);
-            assert!(!summary.acknowledge_destructive(), "{}", entry.name);
             continue;
         }
         let memory = entry.chip_type == ChipType::Memory as u32;
@@ -189,7 +184,11 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
                 continue;
             }
             assert_eq!(summary.tier(), SupportTier::Experimental, "{}", entry.name);
-            assert!(summary.acknowledge_destructive(), "{}", entry.name);
+            assert!(
+                ChipSupport::resolve(record, t48()).family_default(),
+                "{}",
+                entry.name
+            );
             continue;
         }
         assert_eq!(summary.tier(), SupportTier::Unavailable, "{}", entry.name);

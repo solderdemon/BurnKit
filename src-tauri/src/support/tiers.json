@@ -1,5 +1,5 @@
 {
-    "description": "Support tiers for catalog entries, per programmer model. A rule matches either an exact catalog part or a protocol family (chip type, protocol IDs, optional name prefixes) with package constraints. Entries that match no rule are Unavailable. Verified rules must cite the hardware record in docs/. A familyDefault rule applies only where no other rule matches, and its Erase and Program need an acknowledgement that the part is unvalidated.",
+    "description": "Support tiers for catalog entries, per programmer model. A rule matches either an exact catalog part or a protocol family (chip type, protocol IDs, optional name prefixes) with package constraints. Entries that match no rule are Unavailable. Verified rules must cite the hardware record in docs/. A familyDefault rule applies only where no other rule matches, and its writes follow the library's write sequence.",
     "rules": [
         {
             "id": "t48-sst39sf040-dip32",

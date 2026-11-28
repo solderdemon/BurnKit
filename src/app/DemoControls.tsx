@@ -18,6 +18,7 @@ export default function DemoControls({
     onState,
     onScenario,
     onImage,
+    onWelcome,
 }: {
     disabled: boolean;
     scenario: DemoResponse;
@@ -25,6 +26,8 @@ export default function DemoControls({
     onState: (state: DemoState) => void;
     onScenario: (scenario: DemoResponse) => void;
     onImage: (image: DemoImage) => void;
+    /** Shows the first-launch notice, which demo mode otherwise skips. */
+    onWelcome: () => void;
 }) {
     const t = useTranslation();
     return (
@@ -70,6 +73,9 @@ export default function DemoControls({
                 <option value="bin">{t("app.demoRawBin")}</option>
                 <option value="basedHex">{t("app.demoBasedHex")}</option>
             </select>
+            <button type="button" disabled={disabled} onClick={onWelcome}>
+                {t("welcome.demoNotice")}
+            </button>
         </div>
     );
 }

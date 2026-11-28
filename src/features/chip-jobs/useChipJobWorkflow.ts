@@ -33,8 +33,6 @@ type Setter<T> = Dispatch<SetStateAction<T>>;
 export interface RunOptions {
     /** The destructive confirmation. */
     confirmed?: boolean;
-    /** The acknowledgement that the part is unvalidated on hardware. */
-    acknowledged?: boolean;
     /** Set for a stable read. */
     passes?: number;
 }
@@ -112,7 +110,7 @@ export function useChipJobWorkflow({
     async function runOperation(
         operation: JobOperation,
         image: BufferMetadata | null,
-        { confirmed = false, acknowledged = false, passes }: RunOptions = {},
+        { confirmed = false, passes }: RunOptions = {},
     ) {
         if (!chip || operationBlock(operation, image)) return;
         const destructive = operation === "program" || operation === "erase";
@@ -123,7 +121,6 @@ export function useChipJobWorkflow({
             region: chip.fuseCount !== null ? "fuses" : "code",
             image: image && { id: image.id, revision: image.revision },
             confirmed,
-            unvalidatedAcknowledged: destructive && acknowledged,
             ...(passes ? { passes } : {}),
         };
         const programming = operation === "program";
@@ -178,12 +175,7 @@ export function useChipJobWorkflow({
 
         try {
             const result = demo
-                ? await simulateChipJob(
-                      request,
-                      scenario,
-                      progressChanged,
-                      chip.support.acknowledgeDestructive,
-                  )
+                ? await simulateChipJob(request, scenario, progressChanged)
                 : await runChipJob(request, progressChanged);
             switch (result.kind) {
                 case "readComplete":

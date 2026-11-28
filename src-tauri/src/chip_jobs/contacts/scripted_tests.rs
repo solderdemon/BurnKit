@@ -275,7 +275,6 @@ fn check_request(chip_name: &str) -> JobRequest {
         region: "code".into(),
         image: None,
         confirmed: false,
-        unvalidated_acknowledged: false,
         passes: None,
     }
 }

@@ -45,7 +45,7 @@ impl Operation {
 }
 
 /// The hardware record behind a Verified rule.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Evidence {
     pub firmware: String,
@@ -69,8 +69,7 @@ pub struct Rule {
     #[serde(default)]
     pub evidence: Option<Evidence>,
     /// A protocol-family default: it applies only where no other rule
-    /// matches, its writes follow the library's write sequence, and its
-    /// destructive operations need the unvalidated-part acknowledgement.
+    /// matches, and its writes follow the library's write sequence.
     #[serde(default)]
     pub family_default: bool,
 }
