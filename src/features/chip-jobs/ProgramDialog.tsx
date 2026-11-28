@@ -6,8 +6,15 @@ import AdapterNotice from "../chips/AdapterNotice";
 import SocketDiagram from "../chips/SocketDiagram";
 import { bufferPadding } from "./chipJobs";
 import { saveProgramLog } from "./programLogClient";
+import type { ProgramCheck, ProgramCheckResult } from "./useChipJobWorkflow";
 import { useProgramSound } from "./useProgramSound";
 import "./ProgramDialog.css";
+
+const programChecks = [
+    { operation: "checkContacts", label: "operations.checkContacts" },
+    { operation: "readId", label: "operations.readId" },
+    { operation: "blankCheck", label: "operations.blankCheck" },
+] as const;
 
 export default function ProgramDialog({
     chip,
@@ -22,6 +29,8 @@ export default function ProgramDialog({
     onClose,
     onNext,
     nextBlocked,
+    onCheck,
+    checkBlocked,
 }: {
     chip: ChipDetail;
     image: BufferMetadata;
@@ -35,21 +44,33 @@ export default function ProgramDialog({
     onClose: () => void;
     onNext: () => void;
     nextBlocked: string | null;
+    onCheck: (
+        operation: ProgramCheck,
+    ) => Promise<ProgramCheckResult | undefined>;
+    checkBlocked: (operation: ProgramCheck) => string | null;
 }) {
     const t = useTranslation();
+    const [checking, setChecking] = useState(false);
+    const [checkResult, setCheckResult] = useState<ProgramCheckResult>();
     const { enabled, setEnabled, prepareSound } = useProgramSound(state);
     const [saving, setSaving] = useState(false);
+    const locked = running || checking || saving;
     const [saveMessage, setSaveMessage] = useState("");
     const programButton = useRef<HTMLButtonElement>(null);
     const fuseNotice =
         image.region === "fuses" ? bufferPadding(image, chip, t) : null;
-    const status = running
-        ? t("operations.programming")
-        : state === "success"
-          ? t("operations.verified")
-          : state === "error"
-            ? t("operations.programmingFailed")
-            : t("app.ready");
+    const status =
+        running || checking
+            ? t(
+                  checking
+                      ? "operations.checkingProgrammerAndChip"
+                      : "operations.programming",
+              )
+            : state === "success"
+              ? t("operations.verified")
+              : state === "error"
+                ? t("operations.programmingFailed")
+                : t("app.ready");
     const actionLabel =
         state === "success"
             ? t("operations.programNext")
@@ -87,6 +108,16 @@ export default function ProgramDialog({
         return () => window.removeEventListener("keydown", handleSpace);
     }, []);
 
+    async function runCheck(operation: ProgramCheck) {
+        setChecking(true);
+        setCheckResult(undefined);
+        try {
+            setCheckResult(await onCheck(operation));
+        } finally {
+            setChecking(false);
+        }
+    }
+
     async function saveLog() {
         const contents = [
             chip.name,
@@ -119,23 +150,54 @@ export default function ProgramDialog({
         <WorkspaceDialog
             titleId="program-title"
             className="dialog program-dialog"
-            onClose={() => !running && !saving && onClose()}
+            onClose={() => !locked && onClose()}
         >
             <div className="program-body">
                 <div className="program-main">
                     <header className="program-heading">
-                        <h2 id="program-title">{chip.name}</h2>
+                        <div className="program-title-row">
+                            <h2 id="program-title">{chip.name}</h2>
+                        </div>
                         <p title={image.source}>{image.source}</p>
                     </header>
                     <div
                         className="program-status"
                         role="status"
-                        data-result={state}
+                        data-result={checking ? undefined : state}
                     >
                         <strong>{status}</strong>
                         {!running && nextBlocked && <span>{nextBlocked}</span>}
                     </div>
                     {fuseNotice && <p className="notice">{fuseNotice}</p>}
+                    <fieldset className="program-checks" disabled={locked}>
+                        <legend>{t("operations.preflightChecks")}</legend>
+                        <div className="program-check-actions">
+                            {programChecks.map(({ operation, label }) => {
+                                const blocked = checkBlocked(operation);
+                                return (
+                                    <button
+                                        key={operation}
+                                        type="button"
+                                        className="secondary"
+                                        disabled={blocked !== null}
+                                        title={blocked ?? undefined}
+                                        onClick={() => void runCheck(operation)}
+                                    >
+                                        {t(label)}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </fieldset>
+                    {checkResult && (
+                        <p
+                            className="program-check-result"
+                            role="status"
+                            data-result={checkResult.state}
+                        >
+                            {checkResult.detail}
+                        </p>
+                    )}
                     {running && (
                         <progress
                             className="program-progress"
@@ -197,7 +259,7 @@ export default function ProgramDialog({
                     <input
                         type="checkbox"
                         checked={enabled}
-                        disabled={running}
+                        disabled={locked}
                         onChange={(event) => setEnabled(event.target.checked)}
                     />
                     {t("operations.beep")}
@@ -206,7 +268,7 @@ export default function ProgramDialog({
                     <button
                         type="button"
                         className="secondary"
-                        disabled={running || saving}
+                        disabled={locked}
                         onClick={onClose}
                     >
                         {t("operations.close")}
@@ -217,14 +279,16 @@ export default function ProgramDialog({
                         className="primary"
                         aria-label={actionLabel}
                         aria-keyshortcuts="Space"
-                        disabled={running || saving || nextBlocked !== null}
+                        disabled={locked || nextBlocked !== null}
                         onClick={() => {
                             setSaveMessage("");
+                            setCheckResult(undefined);
                             prepareSound();
                             onNext();
                         }}
                     >
-                        {actionLabel} <kbd>{t("app.spaceKey")}</kbd>
+                        {actionLabel}
+                        <kbd>{t("app.spaceKey")}</kbd>
                     </button>
                 </div>
             </footer>

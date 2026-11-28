@@ -20,6 +20,7 @@
     "theProgrammerIsBusy": "Програматор зайнятий.",
     "selectAChipFirst": "Спочатку виберіть мікросхему.",
     "connectASupportedT48First": "Спочатку підключіть підтримуваний T48.",
+    "preflightChecks": "Перед записом",
     "checkingProgrammerAndChip": "Перевірка програматора й мікросхеми…",
     "erasingCodeMemory": "Стирання пам’яті коду…",
     "writingCodeMemory": "Запис пам’яті коду…",

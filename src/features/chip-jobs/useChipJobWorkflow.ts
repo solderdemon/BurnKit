@@ -30,7 +30,14 @@ import type { PlacementIssue } from "../chips/PlacementDialog";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
+export type ProgramCheck = "checkContacts" | "readId" | "blankCheck";
+export type ProgramCheckResult = {
+    detail: string;
+    state: Activity["state"];
+};
+
 export interface RunOptions {
+    onProgramCheck?: (result: ProgramCheckResult) => void;
     /** The destructive confirmation. */
     confirmed?: boolean;
     /** Set for a stable read. */
@@ -82,6 +89,7 @@ export function useChipJobWorkflow({
         image: BufferMetadata;
     } | null>(null);
     const [programLog, setProgramLog] = useState<string[]>([]);
+    const [programState, setProgramState] = useState<Activity["state"]>();
     const [programCount, setProgramCount] = useState(0);
     const [logicReport, setLogicReport] = useState<LogicReport | null>(null);
     const blockedReason = busy
@@ -110,7 +118,7 @@ export function useChipJobWorkflow({
     async function runOperation(
         operation: JobOperation,
         image: BufferMetadata | null,
-        { confirmed = false, passes }: RunOptions = {},
+        { confirmed = false, passes, onProgramCheck }: RunOptions = {},
     ) {
         if (!chip || operationBlock(operation, image)) return;
         const destructive = operation === "program" || operation === "erase";
@@ -125,7 +133,10 @@ export function useChipJobWorkflow({
         };
         const programming = operation === "program";
         const preflight = preflightDetail(operation, t);
-        if (programming) setProgramLog([preflight]);
+        if (programming) {
+            setProgramLog([preflight]);
+            setProgramState("running");
+        }
         setBusy(true);
         setChipJobActive(true);
         setProgress(null);
@@ -163,14 +174,20 @@ export function useChipJobWorkflow({
         const finish = (detail: string, state: Activity["state"]) => {
             const seconds = ((performance.now() - started) / 1000).toFixed(1);
             const summary = `${detail} · ${seconds} ${t("app.seconds")}`;
-            if (programming) setProgramLog((current) => [...current, summary]);
-            else if (state === "error") setDrawerOpen(true);
+            if (programming) {
+                setProgramLog((current) => [...current, summary]);
+                setProgramState(state);
+            } else if (onProgramCheck) {
+                onProgramCheck({ detail, state });
+            } else if (state === "error") {
+                setDrawerOpen(true);
+            }
             record(title, summary, state);
         };
 
         function showPlacement(issue: PlacementIssue) {
             setPlacementIssue(issue);
-            if (operation !== "program") setPlacementOpen(true);
+            if (!programming && !onProgramCheck) setPlacementOpen(true);
         }
 
         try {
@@ -339,6 +356,7 @@ export function useChipJobWorkflow({
     function startOperation(operation: JobOperation) {
         if (operation === "program" && chip && buffer) {
             setProgramLog([]);
+            setProgramState(undefined);
             setPlacementIssue(undefined);
             setProgramDialog({ chip, image: buffer });
         } else if (operation === "erase") {
@@ -367,6 +385,7 @@ export function useChipJobWorkflow({
         programDialog,
         setProgramDialog,
         programLog,
+        programState,
         programCount,
         setProgramCount,
         logicReport,

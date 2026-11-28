@@ -17,6 +17,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.program-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.program-title-row h2 {
+    margin: 0;
+}
 .program-heading p {
     margin: 4px 0 0;
 }
@@ -41,6 +49,29 @@
 }
 .program-main .notice {
     margin-top: 10px;
+}
+.program-checks {
+    min-width: 0;
+    margin: 12px 0 0;
+    padding: 0;
+    border: 0;
+}
+.program-checks legend {
+    margin-bottom: 6px;
+    padding: 0;
+    color: var(--muted-text);
+}
+.program-check-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.program-check-result {
+    margin: 8px 0 0;
+    color: var(--muted-text);
+}
+.program-check-result[data-result="error"] {
+    color: var(--danger-text);
 }
 .program-progress {
     width: 100%;

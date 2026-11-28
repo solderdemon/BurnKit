@@ -20,6 +20,7 @@
     "theProgrammerIsBusy": "The programmer is busy.",
     "selectAChipFirst": "Select a chip first.",
     "connectASupportedT48First": "Connect a supported T48 first.",
+    "preflightChecks": "Before programming",
     "checkingProgrammerAndChip": "Checking programmer and chip…",
     "erasingCodeMemory": "Erasing code memory…",
     "writingCodeMemory": "Writing code memory…",

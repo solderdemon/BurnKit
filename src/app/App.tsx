@@ -7,7 +7,10 @@ import ByteInspector from "../features/buffers/inspector/ByteInspector";
 import ConfirmationDialog from "../features/chip-jobs/ConfirmationDialog";
 import StableReadDialog from "../features/chip-jobs/StableReadDialog";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
-import { useChipJobWorkflow } from "../features/chip-jobs/useChipJobWorkflow";
+import {
+    type ProgramCheckResult,
+    useChipJobWorkflow,
+} from "../features/chip-jobs/useChipJobWorkflow";
 import ProgramDialog from "../features/chip-jobs/ProgramDialog";
 import ChipInspector from "../features/chips/ChipInspector";
 import ChipPicker from "../features/chips/ChipPicker";
@@ -121,6 +124,7 @@ function App() {
         programDialog,
         setProgramDialog,
         programLog,
+        programState,
         programCount,
         setProgramCount,
         logicReport,
@@ -379,13 +383,25 @@ function App() {
                     image={programDialog.image}
                     running={chipJobActive}
                     log={programLog}
-                    state={programLog.length ? activity?.state : undefined}
+                    state={programState}
                     demo={demo}
                     progress={progress}
                     badPins={placementIssue?.badPins}
                     count={programCount}
                     onClose={() => setProgramDialog(null)}
                     nextBlocked={operationBlock("program", programDialog.image)}
+                    checkBlocked={(operation) =>
+                        operationBlock(operation, null)
+                    }
+                    onCheck={async (operation) => {
+                        let result: ProgramCheckResult | undefined;
+                        await runOperation(operation, null, {
+                            onProgramCheck: (outcome) => {
+                                result = outcome;
+                            },
+                        });
+                        return result;
+                    }}
                     onNext={() =>
                         void runOperation("program", programDialog.image, {
                             confirmed: true,
