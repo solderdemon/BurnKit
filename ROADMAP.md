@@ -61,7 +61,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [x] Explain in the chip picker, the inspector, and the disabled actions why a chip or an operation cannot run, and describe the support status in the README instead of in the app, with a one-time notice on the first launch.
 - [x] Add a transport seam to the vendored USB layer so jobs can run against a scripted fake programmer.
 - [x] Record the command stream of every job in a form that can be saved, replayed in tests, and attached to a bug report.
-- [ ] Run `bun run check` and the Rust tests in CI on every change. The workflow is added; its first run on GitHub is pending.
+- [x] Run `bun run check` and the Rust tests in CI on every change.
 - [x] Smoke-test the milestone on a physical T48 before building further: read the SST39SF040 and match the earlier dump, open a HEX image, compare, and save a USB trace. Reported by the operator on 2026-11-28; see the [record](docs/t48-integration.md#milestone-1-smoke-test).
 
 ### 2. T48 release: the sellable base
