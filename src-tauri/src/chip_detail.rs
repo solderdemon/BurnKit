@@ -4,7 +4,10 @@
 use crate::chip_jobs::logic::{self, LogicDetail};
 use crate::jobs::JobOperation;
 use crate::model_profile::{ConnectedModel, ModelProfile};
-use crate::support::{self, ChipSupport, SupportSummary, ZifPlacement};
+use crate::support::{
+    self, ChipSupport, SupportSummary, ZifPlacement,
+    adapter::{self, AdapterGuide},
+};
 use minipro_core::{
     database::{DatabasePaths, find_device},
     device::{ChipConfig, Device},
@@ -28,6 +31,8 @@ pub struct ChipDetail {
     /// The package as the catalog names it, when the chip needs an adapter
     /// and so has no direct placement.
     adapter_package: Option<String>,
+    /// The package and adapter guidance of a chip that needs an adapter.
+    adapter: Option<AdapterGuide>,
     expected_id: Option<u32>,
     placement: Option<ZifPlacement>,
     support: SupportSummary,
@@ -152,6 +157,7 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         pin_count: chip.package_details.pin_count,
         adapter_code: chip.package_details.adapter,
         adapter_package: support::adapter_package(&chip, profile),
+        adapter: adapter_guide(&chip, support, profile),
         expected_id: (chip.chip_id_bytes_count > 0).then_some(chip.chip_id),
         placement: support.placement(&chip, profile),
         support: support.summary(),
@@ -160,6 +166,22 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         name: chip.name,
         manufacturer: chip.manufacturer,
     }
+}
+
+/// The adapter guidance. Like a direct placement, the adapter's placement
+/// is shown only where the chip has an enabled operation on this model.
+fn adapter_guide(
+    chip: &Device,
+    support: &ChipSupport,
+    profile: ModelProfile,
+) -> Option<AdapterGuide> {
+    let mut guide = adapter::guide(chip, profile)?;
+    if !support.shows_placement()
+        && let Some(dip) = &mut guide.dip_equivalent
+    {
+        dip.placement = None;
+    }
+    Some(guide)
 }
 
 #[tauri::command]
@@ -254,10 +276,24 @@ mod tests {
         assert!(!spi.capabilities.erase.available);
         assert!(spi.placement.is_none());
         assert_eq!(spi.adapter_package.as_deref(), Some("SOIC8"));
+        let guide = spi.adapter.unwrap();
+        let dip = guide.dip_equivalent.unwrap();
+        assert_eq!(dip.name, "W25Q64FV");
+        assert_eq!(dip.placement.unwrap().socket_pins, 40);
+
+        // On a model BurnKit has not qualified, the DIP version is named
+        // but no placement is drawn.
+        let t56 = ModelProfile::new(ProgrammerModel::T56);
+        let (chip, support) = resolve_chip("W25Q64FV@SOIC8", t56).unwrap();
+        let unqualified = detail(chip, &support, t56);
+        if let Some(dip) = unqualified.adapter.and_then(|guide| guide.dip_equivalent) {
+            assert_eq!(dip.placement, None);
+        }
 
         let (chip, support) = resolve_chip("SST39SF040", t48).unwrap();
         let direct = detail(chip, &support, t48);
         assert!(direct.placement.is_some());
         assert_eq!(direct.adapter_package, None);
+        assert_eq!(direct.adapter, None);
     }
 }

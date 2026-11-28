@@ -1,4 +1,5 @@
 import type {
+    AdapterGuide,
     ActionAvailability,
     CatalogEntry,
     ChipDetail,
@@ -30,6 +31,8 @@ interface DemoPart extends Omit<CatalogEntry, "support"> {
     bytes: number;
     pins: number;
     adapterPackage?: string;
+    /** The DIP version the backend finds for an adapter package. */
+    dipEquivalent?: string;
     expectedId?: number;
     /** Why Erase and Program are disabled on an enabled part. */
     noWrite?: string;
@@ -63,6 +66,7 @@ const parts: DemoPart[] = [
         bytes: 8388608,
         pins: 8,
         adapterPackage: "SOIC8",
+        dipEquivalent: "W25Q64FV",
         expectedId: 0xef4017,
         noWrite: reasons.writeProtection,
     },
@@ -93,6 +97,7 @@ const parts: DemoPart[] = [
         bytes: 32768,
         pins: 8,
         adapterPackage: "SOIC8",
+        dipEquivalent: "AT24C256",
         noWrite: reasons.noErase,
     },
     {
@@ -174,6 +179,34 @@ function directPlacement(pins: number) {
     };
 }
 
+/** The adapter guidance the backend gives these demo packages. */
+function demoAdapter(
+    catalog: string,
+    pins: number,
+    dipName: string | undefined,
+    supported: boolean,
+): AdapterGuide {
+    const name = catalog.replace(/\d+$/, "");
+    return {
+        package: {
+            catalog,
+            family: "smallOutline",
+            name,
+            pins,
+            widthMil: null,
+            note: null,
+        },
+        adapterCode: 0,
+        dipEquivalent: dipName
+            ? {
+                  name: dipName,
+                  pins,
+                  placement: supported ? directPlacement(pins) : null,
+              }
+            : null,
+    };
+}
+
 export function demoChip({
     name,
     manufacturer,
@@ -212,6 +245,9 @@ export function demoChip({
         pinCount: pins,
         adapterCode: 0,
         adapterPackage,
+        adapter: adapterPackage
+            ? demoAdapter(adapterPackage, pins, part?.dipEquivalent, supported)
+            : null,
         expectedId: part?.expectedId ?? null,
         placement: supported && !adapterPackage ? directPlacement(pins) : null,
         capabilities: {

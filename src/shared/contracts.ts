@@ -270,6 +270,45 @@ export interface ZifPlacement {
     chipPinToSocket: number[];
 }
 
+export type PackageFamily =
+    | "dip"
+    | "smallOutline"
+    | "tsop"
+    | "plcc"
+    | "leadless"
+    | "qfp"
+    | "bga"
+    | "inSystem"
+    | "unknown";
+
+/** What the catalog name says about a package. */
+export interface PackageInfo {
+    /** The suffix as the catalog writes it; empty without one. */
+    catalog: string;
+    family: PackageFamily;
+    /** The family as the catalog spells it, when known. */
+    name: string | null;
+    pins: number | null;
+    widthMil: number | null;
+    note: string | null;
+}
+
+export interface AdapterGuide {
+    package: PackageInfo;
+    /** The catalog's adapter code; its meaning is not documented. */
+    adapterCode: number;
+    /**
+     * The DIP version of the part that the socket drives identically, and
+     * where the adapter's DIP side sits; placement is null where the chip
+     * has no enabled operation.
+     */
+    dipEquivalent: {
+        name: string;
+        pins: number;
+        placement: ZifPlacement | null;
+    } | null;
+}
+
 export type AdditionalRegion =
     | "dataMemory"
     | "dataMemory2"
@@ -287,6 +326,8 @@ export interface ChipDetail extends ChipIdentity {
     adapterCode: number;
     /** The catalog package of a chip that needs an adapter. */
     adapterPackage: string | null;
+    /** The package and adapter guidance of a chip that needs an adapter. */
+    adapter: AdapterGuide | null;
     expectedId: number | null;
     placement: ZifPlacement | null;
     support: SupportSummary;

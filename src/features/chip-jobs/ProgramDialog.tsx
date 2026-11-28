@@ -196,8 +196,8 @@ export default function ProgramDialog({
                             compact
                         />
                     ) : (
-                        chip.adapterPackage && (
-                            <AdapterNotice name={chip.adapterPackage} />
+                        chip.adapter && (
+                            <AdapterNotice adapter={chip.adapter} compact />
                         )
                     )}
                     <div className="program-counter">

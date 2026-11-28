@@ -14,6 +14,9 @@ const bodyPad = 8;
  * the pins that `badPinsLabel` names (a plural message with `pins`): they
  * are drawn hatched and numbered, and listed in text for screen readers.
  *
+ * With `adapter`, the drawn DIP is the DIP side of an adapter, and the
+ * caption says how to seat the adapter.
+ *
  * A placement without chip pins draws the empty socket. `badPins` are then
  * socket positions, marked on their contacts, and `note` replaces the
  * seating instructions.
@@ -24,12 +27,14 @@ export default function SocketDiagram({
     badPinsLabel = "chips.pinsWithoutContact",
     compact = false,
     note,
+    adapter = false,
 }: {
     placement: ZifPlacement;
     badPins: number[];
     badPinsLabel?: string;
     compact?: boolean;
     note?: string;
+    adapter?: boolean;
 }) {
     const t = useTranslation();
     const hatchId = `zif-hatch-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -273,13 +278,23 @@ export default function SocketDiagram({
                 {seated ? (
                     <>
                         <strong>
-                            {t("chips.pin1Zif", { pin: firstSocketPin })}
+                            {t(
+                                adapter
+                                    ? "chips.adapterPin1Zif"
+                                    : "chips.pin1Zif",
+                                { pin: firstSocketPin },
+                            )}
                         </strong>
                         <p>
-                            {t(
-                                "Place the notch and pin 1 toward the USB end. Insert the chip directly in the socket, leaving {{count}} rows open at the lever end.",
-                                { count: unusedRows },
-                            )}
+                            {adapter
+                                ? t("chips.seatAdapter", {
+                                      pins: chipPins,
+                                      count: unusedRows,
+                                  })
+                                : t(
+                                      "Place the notch and pin 1 toward the USB end. Insert the chip directly in the socket, leaving {{count}} rows open at the lever end.",
+                                      { count: unusedRows },
+                                  )}
                         </p>
                         <p>{t("chips.closeTheLeverAfterSeating")}</p>
                     </>

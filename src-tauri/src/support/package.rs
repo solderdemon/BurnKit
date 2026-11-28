@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::model_profile::ModelProfile;
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ZifPlacement {
     pub(crate) socket_pins: usize,
@@ -28,7 +28,8 @@ fn package_suffix(chip: &Device) -> Option<&str> {
 
 /// The package a chip needs an adapter for, as the catalog names it, or
 /// `None` for a DIP that sits directly in the socket. Catalog names without
-/// an `@package` suffix are the DIP part.
+/// an `@package` suffix are the DIP part; `PDIP` is a DIP too, as the
+/// library's own DIP check reads it.
 pub fn adapter_package(chip: &Device, profile: ModelProfile) -> Option<String> {
     let details = &chip.package_details;
     let pins = usize::from(details.pin_count);
@@ -37,7 +38,10 @@ pub fn adapter_package(chip: &Device, profile: ModelProfile) -> Option<String> {
         && pins > 0
         && pins % 2 == 0
         && pins <= profile.socket_pins()
-        && suffix.is_none_or(|package| package.to_ascii_uppercase().starts_with("DIP"));
+        && suffix.is_none_or(|package| {
+            let package = package.to_ascii_uppercase();
+            package.starts_with("DIP") || package.starts_with("PDIP")
+        });
     if direct {
         return None;
     }
@@ -66,11 +70,19 @@ pub fn direct_placement(chip: &Device, profile: ModelProfile) -> Option<ZifPlace
     if adapter_package(chip, profile).is_some() {
         return None;
     }
-    let pin_count = usize::from(chip.package_details.pin_count);
-    Some(ZifPlacement {
+    Some(dip_placement(
+        usize::from(chip.package_details.pin_count),
+        profile,
+    ))
+}
+
+/// Where a DIP with `pins` pins sits directly in the socket.
+pub fn dip_placement(pins: usize, profile: ModelProfile) -> ZifPlacement {
+    let zif = profile.zif();
+    ZifPlacement {
         socket_pins: profile.socket_pins(),
-        chip_pin_to_socket: (1..=pin_count)
-            .filter_map(|pin| socket_position(chip, profile, pin))
+        chip_pin_to_socket: (1..=pins)
+            .filter_map(|pin| device_to_zif(&zif, pin, pins))
             .collect(),
-    })
+    }
 }

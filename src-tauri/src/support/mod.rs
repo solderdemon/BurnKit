@@ -4,6 +4,7 @@
 //! Qualification lives in `tiers.json`. The checks in `chip` and
 //! `exclusions` are about the chip itself and apply to every tier.
 
+pub mod adapter;
 mod chip;
 mod exclusions;
 mod package;

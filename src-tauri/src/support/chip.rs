@@ -171,6 +171,12 @@ impl ChipSupport {
         }
     }
 
+    /// Whether a placement, direct or on an adapter, is shown: only where an
+    /// operation is enabled.
+    pub fn shows_placement(&self) -> bool {
+        !self.enabled.is_empty()
+    }
+
     /// Direct ZIF placement, offered only where an operation is enabled and
     /// the chip sits in the socket without an adapter.
     pub fn placement(&self, chip: &Device, profile: ModelProfile) -> Option<ZifPlacement> {

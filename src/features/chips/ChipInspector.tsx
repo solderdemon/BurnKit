@@ -7,6 +7,7 @@ import type {
 } from "../../shared/contracts";
 import { hex, size } from "../../shared/format";
 import AdapterNotice from "./AdapterNotice";
+import { packageLabel } from "./adapterGuide";
 import SocketDiagram from "./SocketDiagram";
 import SupportBadge, { useSupportNote } from "./SupportBadge";
 import "./chips.css";
@@ -136,7 +137,8 @@ export default function ChipInspector({
                         <div>
                             <dt>{t("chips.adapter")}</dt>
                             <dd>
-                                {chip.adapterPackage ??
+                                {(chip.adapter &&
+                                    packageLabel(chip.adapter.package, t)) ??
                                     (chip.placement
                                         ? t("chips.none")
                                         : chip.adapterCode ||
@@ -160,8 +162,11 @@ export default function ChipInspector({
                                 {t("chips.placementDetails")}
                             </button>
                         </>
-                    ) : chip.adapterPackage ? (
-                        <AdapterNotice name={chip.adapterPackage} />
+                    ) : chip.adapter ? (
+                        <>
+                            <h2>{t("chips.socketPlacement")}</h2>
+                            <AdapterNotice adapter={chip.adapter} compact />
+                        </>
                     ) : (
                         <p className="notice">
                             {t(
