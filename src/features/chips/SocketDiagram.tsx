@@ -10,16 +10,19 @@ const bodyTop = 20;
 const bodyPad = 8;
 
 /**
- * The chip in the ZIF socket. `badPins` are chip pins without contact: they
+ * The chip in the ZIF socket. `badPins` are chip pins without contact, or
+ * the pins that `badPinsLabel` names (a plural message with `pins`): they
  * are drawn hatched and numbered, and listed in text for screen readers.
  */
 export default function SocketDiagram({
     placement,
     badPins,
+    badPinsLabel = "chips.pinsWithoutContact",
     compact = false,
 }: {
     placement: ZifPlacement;
     badPins: number[];
+    badPinsLabel?: string;
     compact?: boolean;
 }) {
     const t = useTranslation();
@@ -236,7 +239,7 @@ export default function SocketDiagram({
             <figcaption>
                 {missing.length > 0 && (
                     <span className="zif-missing-list">
-                        {t("chips.pinsWithoutContact", {
+                        {t(badPinsLabel, {
                             count: missing.length,
                             pins: missingList,
                         })}

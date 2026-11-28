@@ -1,6 +1,7 @@
 //! Chip details for the inspector: memory, package, placement, support tier,
 //! and why each operation is enabled or disabled.
 
+use crate::chip_jobs::logic::{self, LogicDetail};
 use crate::jobs::JobOperation;
 use crate::model_profile::{ConnectedModel, ModelProfile};
 use crate::support::{self, ChipSupport, SupportSummary, ZifPlacement};
@@ -31,6 +32,8 @@ pub struct ChipDetail {
     placement: Option<ZifPlacement>,
     support: SupportSummary,
     capabilities: ChipCapabilities,
+    /// The test vectors and power pins of a logic IC.
+    logic: Option<LogicDetail>,
 }
 
 #[derive(Serialize)]
@@ -85,6 +88,7 @@ struct ChipCapabilities {
     erase: ActionAvailability,
     verify: ActionAvailability,
     check_contacts: ActionAvailability,
+    logic_test: ActionAvailability,
 }
 
 #[derive(Serialize)]
@@ -131,6 +135,7 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         erase: action(JobOperation::Erase),
         verify: action(JobOperation::Verify),
         check_contacts: action(JobOperation::CheckContacts),
+        logic_test: action(JobOperation::LogicTest),
     };
     ChipDetail {
         programmer_model: profile.model().to_string(),
@@ -151,6 +156,7 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         placement: support.placement(&chip, profile),
         support: support.summary(),
         capabilities,
+        logic: logic::detail(&chip),
         name: chip.name,
         manufacturer: chip.manufacturer,
     }

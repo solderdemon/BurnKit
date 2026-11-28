@@ -57,6 +57,7 @@ export default function DemoControls({
                     {t("app.verificationMismatch")}
                 </option>
                 <option value="unstable">{t("app.unstableRead")}</option>
+                <option value="logicFail">{t("app.failingLogicIc")}</option>
                 <option value="disconnect">{t("app.usbDisconnect")}</option>
             </select>
             <select

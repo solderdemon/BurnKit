@@ -458,3 +458,9 @@
 .zif-compact figcaption p {
     display: none;
 }
+.chip-picker-auto-find {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 16px 12px;
+}

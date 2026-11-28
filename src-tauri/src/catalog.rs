@@ -242,6 +242,14 @@ mod tests {
                 chip.entry.name
             );
         }
+        // Every logic IC, whose record carries its test vectors.
+        let logic: Vec<_> = index
+            .iter()
+            .filter(|chip| chip.entry.category == ChipCategory::Logic)
+            .map(|chip| chip.name.as_str())
+            .collect();
+        // 261 catalog entries, some under several names.
+        assert_eq!(logic.len(), 289);
         let named = [
             "ace93c46(x16)",
             "gd55b02ge@wson8",
@@ -252,14 +260,15 @@ mod tests {
             "atmega328p@dip28",
             "7400",
         ];
-        let sample = index.iter().step_by(2500).chain(
-            index
-                .iter()
-                .filter(|chip| named.contains(&chip.name.as_str())),
-        );
+        let sample = index
+            .iter()
+            .step_by(2500)
+            .chain(index.iter().filter(|chip| {
+                named.contains(&chip.name.as_str()) || logic.contains(&chip.name.as_str())
+            }));
         let mut checked = 0;
         for chip in sample {
-            let (mut found, support) =
+            let (found, support) =
                 crate::chip_detail::resolve_chip(&chip.entry.name, profile).unwrap();
             assert_eq!(
                 shown(chip),
@@ -267,8 +276,6 @@ mod tests {
                 "{}",
                 chip.entry.name
             );
-            found.vectors = None;
-            found.vector_count = 0;
             assert_eq!(
                 format!("{found:?}"),
                 format!("{:?}", records[&chip.name]),
@@ -277,7 +284,7 @@ mod tests {
             );
             checked += 1;
         }
-        assert_eq!(checked, index.len().div_ceil(2500) + named.len());
+        assert!(checked >= index.len().div_ceil(2500) + logic.len());
         let tier = |name: &str| catalog_matches(&index, name, None)[0].support.tier();
         assert_eq!(tier("ACE93C46(x16)"), SupportTier::Unavailable);
         assert_eq!(tier("ACE93C46(x8)"), SupportTier::Experimental);

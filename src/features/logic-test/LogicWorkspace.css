@@ -1,0 +1,151 @@
+.logic {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 40px;
+    overflow: auto;
+    padding: 32px 24px;
+    background: var(--surface);
+}
+.logic-panel {
+    flex: 1;
+    min-width: 0;
+    max-width: 520px;
+}
+.logic-heading h2 {
+    margin: 0;
+    font: 600 18px var(--mono);
+    overflow-wrap: anywhere;
+}
+.logic-heading p,
+.logic-note,
+.logic-blocked,
+.logic-legend {
+    color: var(--muted-text);
+}
+.logic-heading p {
+    margin: 4px 0 12px;
+}
+.logic-note,
+.logic-blocked,
+.logic-legend {
+    margin: 0 0 12px;
+    font-size: 12px;
+}
+.logic-socket {
+    flex: none;
+    width: 170px;
+}
+.logic-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.logic-result {
+    margin-top: 8px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+.logic-verdict {
+    margin: 0 0 12px;
+}
+.logic-verdict[data-passed="true"] strong {
+    color: var(--success-text);
+}
+.logic-verdict[data-passed="false"] strong {
+    color: var(--danger-text);
+}
+.logic-table {
+    width: 100%;
+    margin-bottom: 8px;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.logic-table caption {
+    margin-bottom: 4px;
+    color: var(--muted-text);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+}
+.logic-table th,
+.logic-table td {
+    padding: 5px 8px 5px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+.logic-table tbody th {
+    font: 600 12px var(--mono);
+}
+.logic-table tbody th small {
+    display: block;
+    color: var(--muted-text);
+    font-weight: 400;
+    white-space: nowrap;
+}
+.logic-table td[data-observed] {
+    color: var(--danger-text);
+}
+.auto-find-warning {
+    margin: 12px 0;
+}
+.auto-find-fields {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 12px 0;
+}
+.auto-find-confirm {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0;
+}
+.auto-find-confirm input {
+    margin-top: 2px;
+}
+.auto-find-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+    color: var(--muted-text);
+    font-size: 12px;
+}
+.auto-find-progress progress {
+    flex: 1;
+}
+.auto-find-matches {
+    margin: 8px 0;
+    padding: 0;
+    list-style: none;
+}
+.auto-find-matches li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--mono);
+}
+.auto-find-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+@media (max-width: 720px) {
+    .logic-socket {
+        display: none;
+    }
+}

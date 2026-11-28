@@ -52,21 +52,46 @@ export default function ChipInspector({
                         </p>
                     </div>
                     <dl className="selectable">
-                        <div>
-                            <dt>
-                                {chip.fuseCount !== null
-                                    ? t("chips.fuseMap")
-                                    : t("chips.memory")}
-                            </dt>
-                            <dd>
-                                {chip.fuseCount !== null
-                                    ? `${chip.fuseCount.toLocaleString()} ${t("buffers.fuses")}`
-                                    : size(
-                                          chip.codeMemoryBytes,
-                                          t("buffers.bytes"),
-                                      )}
-                            </dd>
-                        </div>
+                        {chip.logic ? (
+                            <>
+                                <div>
+                                    <dt>{t("logic.testVectors")}</dt>
+                                    <dd>{chip.logic.vectorCount}</dd>
+                                </div>
+                                <div>
+                                    <dt>{t("logic.supply")}</dt>
+                                    <dd>
+                                        {t("logic.supplyPins", {
+                                            supply: chip.logic.supply ?? "?",
+                                            supplyPins:
+                                                chip.logic.supplyPins.join(
+                                                    ", ",
+                                                ) || "—",
+                                            groundPins:
+                                                chip.logic.groundPins.join(
+                                                    ", ",
+                                                ) || "—",
+                                        })}
+                                    </dd>
+                                </div>
+                            </>
+                        ) : (
+                            <div>
+                                <dt>
+                                    {chip.fuseCount !== null
+                                        ? t("chips.fuseMap")
+                                        : t("chips.memory")}
+                                </dt>
+                                <dd>
+                                    {chip.fuseCount !== null
+                                        ? `${chip.fuseCount.toLocaleString()} ${t("buffers.fuses")}`
+                                        : size(
+                                              chip.codeMemoryBytes,
+                                              t("buffers.bytes"),
+                                          )}
+                                </dd>
+                            </div>
+                        )}
                         {chip.additionalRegions.length > 0 && (
                             <div>
                                 <dt>{t("chips.unavailableToProgram")}</dt>
@@ -87,14 +112,16 @@ export default function ChipInspector({
                             <dt>{t("chips.connection")}</dt>
                             <dd>{t("chips.zifSocket")}</dd>
                         </div>
-                        <div>
-                            <dt>{t("chips.expectedId")}</dt>
-                            <dd>
-                                {chip.expectedId === null
-                                    ? t("chips.notAvailable")
-                                    : hex(chip.expectedId, 4)}
-                            </dd>
-                        </div>
+                        {!chip.logic && (
+                            <div>
+                                <dt>{t("chips.expectedId")}</dt>
+                                <dd>
+                                    {chip.expectedId === null
+                                        ? t("chips.notAvailable")
+                                        : hex(chip.expectedId, 4)}
+                                </dd>
+                            </div>
+                        )}
                         {observedId && (
                             <div>
                                 <dt>{t("chips.observedId")}</dt>

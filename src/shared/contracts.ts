@@ -12,7 +12,8 @@ export type JobOperation =
     | "verify"
     | "program"
     | "erase"
-    | "checkContacts";
+    | "checkContacts"
+    | "logicTest";
 export type ConnectionMethod = "zif" | "icsp";
 export type JobPhase =
     | "preflight"
@@ -75,6 +76,72 @@ export interface ContactReport {
     testedPins: number[];
 }
 
+/** The output level a logic test vector expects on a pin. */
+export type LogicExpected = "low" | "high" | "highZ";
+/**
+ * What a pin read with the pull-ups and with the pull-downs: low or high in
+ * both, "floating" (high, then low: nothing drives it), or "inverted".
+ */
+export type LogicObserved = "low" | "high" | "floating" | "inverted";
+
+export interface LogicPinMismatch {
+    pin: number;
+    socketPin: number | null;
+    expected: LogicExpected;
+    observed: LogicObserved;
+}
+
+export interface LogicFailingVector {
+    /** Zero-based, in catalog order. */
+    vector: number;
+    /** The vector in catalog notation, pin 1 first. */
+    pattern: string;
+    pins: LogicPinMismatch[];
+}
+
+export interface LogicReport {
+    passed: boolean;
+    pinCount: number;
+    vectorCount: number;
+    mismatchCount: number;
+    failingVectors: LogicFailingVector[];
+    failingPins: number[];
+    checkedPins: number[];
+}
+
+export interface AutoFindReport {
+    pinCount: number;
+    /** The supply every candidate ran at; null for catalog voltages. */
+    supply: string | null;
+    candidates: number;
+    tested: number;
+    cancelled: boolean;
+    matches: ChipIdentity[];
+    errors: { name: string; message: string }[];
+}
+
+export interface AutoFindRequest {
+    pinCount: number;
+    supply: string | null;
+    confirmed: boolean;
+}
+
+export interface AutoFindOptions {
+    reason: string | null;
+    pinCounts: {
+        pins: number;
+        candidates: number;
+        catalogSupplies: string[];
+        powerLayouts: {
+            supplyPins: number[];
+            groundPins: number[];
+            candidates: number;
+        }[];
+    }[];
+    /** The library's logic voltage table. */
+    supplies: string[];
+}
+
 export type JobResult =
     | { kind: "readComplete"; buffer: BufferMetadata }
     | { kind: "chipId"; expected: number; observed: number; matches: boolean }
@@ -86,6 +153,8 @@ export type JobResult =
     | ({ kind: "pinContact" } & ContactReport)
     | { kind: "success"; message: string }
     | ({ kind: "unstableRead" } & UnstableReport)
+    | ({ kind: "logicTest" } & LogicReport)
+    | ({ kind: "logicAutoFind" } & AutoFindReport)
     | {
           kind: "verificationMismatch";
           address: number | null;
@@ -193,7 +262,17 @@ export interface ChipDetail extends ChipIdentity {
         erase: ActionAvailability;
         verify: ActionAvailability;
         checkContacts: ActionAvailability;
+        logicTest: ActionAvailability;
     };
+    /** The test vectors and power pins of a logic IC. */
+    logic: LogicDetail | null;
+}
+
+export interface LogicDetail {
+    vectorCount: number;
+    supply: string | null;
+    supplyPins: number[];
+    groundPins: number[];
 }
 
 export interface BufferReference {

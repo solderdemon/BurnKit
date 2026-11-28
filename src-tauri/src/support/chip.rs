@@ -1,7 +1,7 @@
 //! The resolved support of one chip on one model: the rule that applies,
 //! the operations it enables, and why the others are disabled.
 
-use minipro_core::device::Device;
+use minipro_core::device::{ChipType, Device};
 
 use super::{
     NO_CHIP_ID, NO_CONTACT_CHECK, SupportSummary, UNQUALIFIED_MODEL, UNSUPPORTED_FAMILY,
@@ -17,13 +17,14 @@ pub const WRITE_PROTECTION: &str = "This chip uses write protection, which BurnK
 pub const NO_PIN_CHECK: &str =
     "Erase and Program need a pin contact check, which this chip profile lacks.";
 
-pub(super) const CHIP_OPERATIONS: [JobOperation; 6] = [
+pub(super) const CHIP_OPERATIONS: [JobOperation; 7] = [
     JobOperation::ReadId,
     JobOperation::Read,
     JobOperation::BlankCheck,
     JobOperation::Verify,
     JobOperation::Program,
     JobOperation::Erase,
+    JobOperation::LogicTest,
 ];
 
 #[derive(Clone, Copy)]
@@ -187,6 +188,11 @@ fn chip_limit(
     operation: JobOperation,
     profile: ModelProfile,
 ) -> Option<&'static str> {
+    let logic = chip.chip_type == ChipType::Logic as u32;
+    if logic || operation == JobOperation::LogicTest {
+        // Logic ICs have no memory; only they run test vectors.
+        return (!(logic && operation == JobOperation::LogicTest)).then_some(UNVALIDATED_OPERATION);
+    }
     if crate::pld::fuse_count(chip).is_some() {
         // Fuse maps transfer through the GAL row mapping only.
         let runs = crate::pld::supported(chip)
@@ -221,5 +227,7 @@ fn chip_limit(
         JobOperation::Read | JobOperation::BlankCheck | JobOperation::Verify => None,
         // Offered by `ChipSupport::resolve` from the other operations.
         JobOperation::CheckContacts => Some(UNVALIDATED_OPERATION),
+        // Answered for every chip above.
+        JobOperation::LogicTest => Some(UNVALIDATED_OPERATION),
     }
 }

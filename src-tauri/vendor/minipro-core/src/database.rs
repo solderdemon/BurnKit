@@ -429,9 +429,9 @@ pub fn list_devices_for_model(
 /// [`list_devices_for_model`] lists, in one pass over each database file.
 ///
 /// Each record is the one [`find_device`] returns for that name: the first
-/// matching `<ic>` for the model, logic ICs before `infoic.xml` entries.
-/// Logic IC test vectors are not loaded. Logic ICs without a known voltage,
-/// which `find_device` skips or rejects, have no record.
+/// matching `<ic>` for the model, logic ICs (with their test vectors) before
+/// `infoic.xml` entries. Logic ICs without a known voltage, which
+/// `find_device` skips or rejects, have no record.
 pub fn list_device_records_for_model(
     paths: &DatabasePaths,
     model: ProgrammerModel,
@@ -443,7 +443,33 @@ pub fn list_device_records_for_model(
     Ok(out)
 }
 
-/// Like `parse_ic`, but builds every matching `<ic>` instead of one.
+/// The logic IC records of [`list_device_records_for_model`] alone, with
+/// their test vectors. Logic ICs are the same for every programmer model.
+pub fn list_logic_device_records(paths: &DatabasePaths) -> Result<Vec<Device>> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    collect_records(
+        &paths.logicic,
+        ProgrammerModel::T48,
+        true,
+        &mut out,
+        &mut seen,
+    )?;
+    Ok(out)
+}
+
+/// The test vectors of the logic IC records being built: the records'
+/// range in the output and the `(id, pin states)` rows read so far.
+struct PendingVectors {
+    records: std::ops::Range<usize>,
+    pin_count: usize,
+    rows: Vec<(u32, Vec<u8>)>,
+    current_id: u32,
+    in_vector: bool,
+}
+
+/// Like `parse_ic` and `parse_logic_vectors`, but builds every matching
+/// `<ic>` instead of one.
 fn collect_records(
     src: &DbSource,
     model: ProgrammerModel,
@@ -468,12 +494,22 @@ fn collect_records(
     let mut in_correct_db = is_logic;
     let mut skip_section = false;
     let mut current_manufacturer = String::new();
+    let mut pending: Option<PendingVectors> = None;
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        let event = reader.read_event_into(&mut buf);
+        let opens = matches!(event, Ok(Event::Start(_)));
+        match event {
             Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
                 let tag = e.name();
                 match tag.as_ref() {
+                    b"vector" if opens => {
+                        if let Some(vectors) = pending.as_mut() {
+                            vectors.current_id =
+                                get_attr_u32(e, b"id").unwrap_or(vectors.current_id + 1);
+                            vectors.in_vector = true;
+                        }
+                    }
                     b"database" => {
                         if let Some(db_type) = get_attr_str(e, b"type") {
                             in_correct_db = db_type.eq_ignore_ascii_case(expected_db)
@@ -486,11 +522,14 @@ fn collect_records(
                     b"configurations" => skip_section = true,
                     b"ic" if !skip_section && in_correct_db => {
                         if !is_logic && !device_matches_model(e, model) {
+                            buf.clear();
                             continue;
                         }
                         let Some(raw_name) = get_attr_str(e, b"name") else {
+                            buf.clear();
                             continue;
                         };
+                        let first = out.len();
                         for part in raw_name.split(',').map(str::trim) {
                             if seen.contains(&part.to_ascii_lowercase()) {
                                 continue;
@@ -514,15 +553,52 @@ fn collect_records(
                                 Err(error) => return Err(error),
                             }
                         }
+                        if is_logic && opens && out.len() > first {
+                            pending = Some(PendingVectors {
+                                pin_count: usize::from(out[first].package_details.pin_count),
+                                records: first..out.len(),
+                                rows: Vec::new(),
+                                current_id: 0,
+                                in_vector: false,
+                            });
+                        }
                     }
                     _ => {}
                 }
             }
-            Ok(Event::End(ref e)) => {
-                if e.name().as_ref() == b"configurations" {
-                    skip_section = false;
+            Ok(Event::Text(ref te)) => {
+                if let Some(vectors) = pending.as_mut().filter(|vectors| vectors.in_vector) {
+                    let cow = te.decode().unwrap_or_default();
+                    let mut pins: Vec<u8> = cow
+                        .split_ascii_whitespace()
+                        .take(vectors.pin_count)
+                        .map(char_to_logic_state)
+                        .collect();
+                    pins.resize(vectors.pin_count, 6); // pad missing pins with X
+                    vectors.rows.push((vectors.current_id, pins));
                 }
             }
+            Ok(Event::End(ref e)) => match e.name().as_ref() {
+                b"configurations" => skip_section = false,
+                b"vector" => {
+                    if let Some(vectors) = pending.as_mut() {
+                        vectors.in_vector = false;
+                    }
+                }
+                b"ic" => {
+                    if let Some(mut vectors) = pending.take() {
+                        vectors.rows.sort_by_key(|(id, _)| *id);
+                        let count = vectors.rows.len();
+                        let flat: Vec<u8> =
+                            vectors.rows.into_iter().flat_map(|(_, pins)| pins).collect();
+                        for dev in &mut out[vectors.records] {
+                            dev.vectors = (!flat.is_empty()).then(|| flat.clone());
+                            dev.vector_count = count;
+                        }
+                    }
+                }
+                _ => {}
+            },
             Ok(Event::Eof) => break,
             Err(e) => return Err(MiniproError::Xml(e.to_string())),
             _ => {}

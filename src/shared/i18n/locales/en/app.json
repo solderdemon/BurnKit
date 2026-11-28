@@ -49,5 +49,6 @@
     "demoRawBin": "Raw BIN",
     "demoBasedHex": "Based Intel HEX with a gap",
     "unstableRead": "Unstable read",
-    "emptySocket": "Empty socket"
+    "emptySocket": "Empty socket",
+    "failingLogicIc": "Failing logic IC"
 }

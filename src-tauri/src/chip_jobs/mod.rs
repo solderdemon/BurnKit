@@ -3,6 +3,7 @@
 mod contacts;
 #[cfg(test)]
 mod default_scripted_tests;
+pub mod logic;
 mod stable;
 #[cfg(test)]
 mod tests;
@@ -30,9 +31,9 @@ use crate::{
     },
     model_profile::{ConnectedModel, ModelProfile},
     pld,
-    programmer::HardwareLock,
+    programmer::{HardwareLock, HardwareReservation},
     support::{self, ChipSupport, UNACKNOWLEDGED, UNQUALIFIED_MODEL},
-    trace::JobTraces,
+    trace::{JobTrace, JobTraces},
     transaction::{self, TransactionError},
 };
 use transfer::transfer;
@@ -41,6 +42,8 @@ use updates::{JobHistory, JobUpdates};
 #[derive(Default)]
 pub struct ChipJobs {
     history: Mutex<JobHistory>,
+    /// The running job whose cancellation was requested.
+    cancel: Mutex<Option<String>>,
 }
 
 fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), JobRejection> {
@@ -154,21 +157,6 @@ pub async fn start_job(
         })
         .transpose()?;
 
-    let progress = jobs
-        .history
-        .lock()
-        .map_err(|_| JobRejection::Unavailable {
-            message: "The job history is unavailable.".into(),
-        })?
-        .start();
-    let id = progress.job_id.clone();
-    let _ = on_progress.send(progress);
-    let updates = JobUpdates::new(
-        Arc::clone(&jobs),
-        id.clone(),
-        on_progress,
-        traces.begin_chip_job(&id, &request.operation, &request.chip_name),
-    );
     let hardware = hardware.inner().clone();
     let buffers = Arc::clone(&buffers);
     let target = ChipTarget {
@@ -180,16 +168,50 @@ pub async fn start_job(
         model: profile.model(),
         library_write_sequence,
     };
+    launch(
+        &jobs,
+        reservation,
+        on_progress,
+        |id| traces.begin_chip_job(id, &request.operation, &request.chip_name),
+        move |updates, target_may_have_changed| {
+            run(
+                &target,
+                updates,
+                &hardware,
+                &buffers,
+                target_may_have_changed,
+            )
+        },
+    )
+}
+
+/// Starts a job in the history and runs `work` on a worker thread, which
+/// holds the hardware reservation until the job's result is stored. `work`
+/// sets its flag once the chip may have changed, which a panic reports.
+fn launch(
+    jobs: &Arc<ChipJobs>,
+    reservation: HardwareReservation,
+    on_progress: Channel<JobProgress>,
+    trace: impl FnOnce(&str) -> JobTrace,
+    work: impl FnOnce(&JobUpdates, &mut bool) -> JobResult + Send + 'static,
+) -> Result<String, JobRejection> {
+    let progress = jobs
+        .history
+        .lock()
+        .map_err(|_| JobRejection::Unavailable {
+            message: "The job history is unavailable.".into(),
+        })?
+        .start();
+    let id = progress.job_id.clone();
+    if let Ok(mut cancel) = jobs.cancel.lock() {
+        *cancel = None;
+    }
+    let _ = on_progress.send(progress);
+    let updates = JobUpdates::new(Arc::clone(jobs), id.clone(), on_progress, trace(&id));
     tauri::async_runtime::spawn_blocking(move || {
         let mut target_may_have_changed = false;
         let result = catch_unwind(AssertUnwindSafe(|| {
-            run(
-                &target,
-                &updates,
-                &hardware,
-                &buffers,
-                &mut target_may_have_changed,
-            )
+            work(&updates, &mut target_may_have_changed)
         }))
         .unwrap_or_else(|_| {
             operation_error(
@@ -209,6 +231,26 @@ pub async fn start_job(
         }
     });
     Ok(id)
+}
+
+/// Asks a running job to stop at its next safe point. Only auto-find has
+/// such points, between candidates; other jobs run to their end.
+#[tauri::command]
+pub async fn cancel_job(id: String, jobs: State<'_, Arc<ChipJobs>>) -> Result<(), String> {
+    let running = jobs
+        .history
+        .lock()
+        .map_err(|_| "The job history is unavailable.")?
+        .statuses
+        .iter()
+        .any(|(job_id, status)| *job_id == id && matches!(status, JobStatus::Running { .. }));
+    if running {
+        *jobs
+            .cancel
+            .lock()
+            .map_err(|_| "The job history is unavailable.")? = Some(id);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -329,27 +371,35 @@ fn execute(
             false,
             *target_may_have_changed,
         ),
-        Err(cleanup_error) => {
-            hardware.invalid.store(true, Ordering::Release);
-            let mut message = match cleanup_error {
-                TransactionError::Cleanup(error) => {
-                    format!("Could not end the programmer transaction. {error}")
-                }
-                _ => "Programmer cleanup stopped unexpectedly.".into(),
-            };
-            if !message.ends_with('.') {
-                message.push('.');
-            }
-            operation_error(
-                format!(
-                    "{message} Disconnect and reconnect the programmer, then check the connection before retrying."
-                ),
-                true,
-                false,
-                *target_may_have_changed,
-            )
-        }
+        Err(cleanup_error) => cleanup_failed(hardware, cleanup_error, *target_may_have_changed),
     }
+}
+
+/// The result of a transaction whose cleanup failed or panicked. The
+/// programmer state is unknown, so the session is invalid until reconnected.
+fn cleanup_failed(
+    hardware: &HardwareLock,
+    error: TransactionError<MiniproError>,
+    target_may_have_changed: bool,
+) -> JobResult {
+    hardware.invalid.store(true, Ordering::Release);
+    let mut message = match error {
+        TransactionError::Cleanup(error) => {
+            format!("Could not end the programmer transaction. {error}")
+        }
+        _ => "Programmer cleanup stopped unexpectedly.".into(),
+    };
+    if !message.ends_with('.') {
+        message.push('.');
+    }
+    operation_error(
+        format!(
+            "{message} Disconnect and reconnect the programmer, then check the connection before retrying."
+        ),
+        true,
+        false,
+        target_may_have_changed,
+    )
 }
 
 fn operation_error(

@@ -11,6 +11,8 @@ export interface PlacementIssue {
     /** A practical next step, such as reseating the chip. */
     hint?: string;
     badPins: number[];
+    /** How the diagram names `badPins`; pins without contact by default. */
+    badPinsLabel?: string;
 }
 
 export default function PlacementDialog({
@@ -52,6 +54,7 @@ export default function PlacementDialog({
             <SocketDiagram
                 placement={chip.placement}
                 badPins={placementIssue?.badPins ?? []}
+                badPinsLabel={placementIssue?.badPinsLabel}
             />
         </WorkspaceDialog>
     );

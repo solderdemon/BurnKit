@@ -27,6 +27,8 @@ type ChipPickerProps = {
     onClose: () => void;
     onSelect: (chip: ChipDetail) => void;
     onSelectPinned: (entry: PinnedEntry) => void;
+    /** Opens auto-find, offered with the logic IC filter. */
+    onAutoFind: () => void;
 };
 
 export default function ChipPicker(props: ChipPickerProps) {
@@ -228,6 +230,20 @@ export default function ChipPicker(props: ChipPickerProps) {
                         </button>
                     ))}
                 </div>
+                {category === "logic" && (
+                    <button
+                        type="button"
+                        className="secondary chip-picker-auto-find"
+                        disabled={loadingChip}
+                        onClick={() => {
+                            closePicker();
+                            props.onAutoFind();
+                        }}
+                    >
+                        <MagnifyingGlass size={13} aria-hidden="true" />
+                        {t("logic.identifyUnmarked")}
+                    </button>
+                )}
             </div>
             <div
                 className="chip-results"

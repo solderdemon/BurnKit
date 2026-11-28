@@ -11,6 +11,7 @@ import type {
 } from "../../shared/contracts";
 
 import { demoBlankCrc32 } from "../buffers/bufferClient";
+import { demoLogicReport } from "../logic-test/logicTest";
 import { demoContactReport } from "./contactCheck";
 import { simulateStableRead } from "./stableRead";
 
@@ -22,6 +23,7 @@ export const operationLabels: Record<JobOperation, string> = {
     program: "Program",
     erase: "Erase",
     checkContacts: "Check Contacts",
+    logicTest: "Logic Test",
 };
 
 export type DemoResponse =
@@ -32,7 +34,8 @@ export type DemoResponse =
     | "emptySocket"
     | "disconnect"
     | "mismatch"
-    | "unstable";
+    | "unstable"
+    | "logicFail";
 
 function delay(ms: number) {
     return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -114,13 +117,27 @@ export async function runChipJob(
     request: JobRequest,
     onProgress: (progress: JobProgress) => void,
 ): Promise<JobResult> {
+    return runJob("start_job", { request }, onProgress);
+}
+
+/**
+ * Starts a job with `command` and polls it until it finishes. `onStarted`
+ * receives the job ID, for cancelling it.
+ */
+export async function runJob(
+    command: string,
+    args: Record<string, unknown>,
+    onProgress: (progress: JobProgress) => void,
+    onStarted?: (id: string) => void,
+): Promise<JobResult> {
     const events = new Channel<JobProgress>();
     events.onmessage = onProgress;
     try {
-        const id = await invoke<string>("start_job", {
-            request,
+        const id = await invoke<string>(command, {
+            ...args,
             onProgress: events,
         });
+        onStarted?.(id);
         for (;;) {
             const status = await invoke<JobStatus>("job_status", { id });
             if (status.state === "finished") return status.result;
@@ -169,6 +186,24 @@ export async function simulateChipJob(
         bytesTotal: null,
     });
     await delay(170);
+    if (operation === "logicTest") {
+        onProgress({
+            jobId,
+            phase: "transfer",
+            bytesDone: null,
+            bytesTotal: null,
+        });
+        await delay(320);
+        if (scenario === "disconnect")
+            return {
+                kind: "operationError",
+                message: "Programmer disconnected during transfer.",
+                targetMayHaveChanged: false,
+                requiresReconnect: true,
+                checkPlacement: false,
+            };
+        return { kind: "logicTest", ...demoLogicReport(scenario) };
+    }
     const contacts = demoContactReport(scenario);
     if (operation === "checkContacts" || contacts.outcome !== "contact") {
         return { kind: "pinContact", ...contacts };

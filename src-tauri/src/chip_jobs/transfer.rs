@@ -1,12 +1,13 @@
 //! The memory transfer of a chip job inside an open transaction: the
 //! contact gate, the chip ID check, and the read, blank check, erase,
-//! program, or verify itself, with the GAL row path for PLDs.
+//! program, or verify itself, with the GAL row path for PLDs. The contact
+//! check and the logic test run on their own.
 
 use std::sync::{Arc, atomic::Ordering};
 
 use minipro_core::{MiniproHandle, device::Device, error::MiniproError, operations};
 
-use super::{ChipOutcome, ChipTarget, contacts, stable, updates::JobUpdates};
+use super::{ChipOutcome, ChipTarget, contacts, logic, stable, updates::JobUpdates};
 use crate::{
     jobs::{JobOperation, JobPhase, JobResult},
     pld,
@@ -29,6 +30,9 @@ pub(super) fn transfer(
     } = target;
     if *operation == JobOperation::CheckContacts {
         return contacts::check(handle, chip, paths).map(ChipOutcome::Report);
+    }
+    if *operation == JobOperation::LogicTest {
+        return logic::test(handle, chip, updates).map(ChipOutcome::Report);
     }
     if pld::supported(chip) {
         return transfer_pld(handle, target, updates, hardware, target_may_have_changed);

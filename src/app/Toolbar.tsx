@@ -10,6 +10,7 @@ import {
     type Icon,
     Lightning,
     PlugsConnected,
+    Pulse,
     Selection,
     SidebarSimple,
     Stack,
@@ -33,6 +34,7 @@ const operationIcons: Record<JobOperation, Icon> = {
     blankCheck: Selection,
     erase: Eraser,
     checkContacts: PlugsConnected,
+    logicTest: Pulse,
 };
 
 function isFullscreen() {
@@ -51,8 +53,9 @@ export default function Toolbar({
     onToggleInspector,
 }: {
     chipName: string | null;
-    // Chips that can only be tested have no programming operations.
-    mode: "program" | "test";
+    // Chips that can only be tested have no programming operations; logic
+    // ICs have their test.
+    mode: "program" | "logic" | "test";
     busy: boolean;
     inspectorOpen: boolean;
     blockedReason: (operation: JobOperation) => string | null;
@@ -209,26 +212,30 @@ export default function Toolbar({
                                 </div>
                             )}
                         </div>
-                        <button
-                            type="button"
-                            className="tool-button icon-only"
-                            aria-label={t("app.chipInspector")}
-                            aria-pressed={inspectorOpen}
-                            title={
-                                inspectorOpen
-                                    ? t("app.hideInspector")
-                                    : t("app.showInspector")
-                            }
-                            onClick={onToggleInspector}
-                        >
-                            <SidebarSimple
-                                size={17}
-                                mirrored
-                                weight={inspectorOpen ? "fill" : "regular"}
-                                aria-hidden="true"
-                            />
-                        </button>
                     </>
+                )}
+                {mode === "logic" &&
+                    operationButton("logicTest", "tool-button accent")}
+                {mode !== "test" && (
+                    <button
+                        type="button"
+                        className="tool-button icon-only"
+                        aria-label={t("app.chipInspector")}
+                        aria-pressed={inspectorOpen}
+                        title={
+                            inspectorOpen
+                                ? t("app.hideInspector")
+                                : t("app.showInspector")
+                        }
+                        onClick={onToggleInspector}
+                    >
+                        <SidebarSimple
+                            size={17}
+                            mirrored
+                            weight={inspectorOpen ? "fill" : "regular"}
+                            aria-hidden="true"
+                        />
+                    </button>
                 )}
                 <LanguageSettings />
             </div>

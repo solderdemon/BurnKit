@@ -19,6 +19,9 @@ import {
     sramEntries,
 } from "../features/diagnostics/sramCatalog";
 import SramWorkspace from "../features/diagnostics/SramWorkspace";
+import AutoFindDialog from "../features/logic-test/AutoFindDialog";
+import LogicWorkspace from "../features/logic-test/LogicWorkspace";
+import { useAutoFind } from "../features/logic-test/useAutoFind";
 import { useProgrammerConnection } from "../features/programmer/useProgrammerConnection";
 import { useSramWorkflow } from "../features/diagnostics/useSramWorkflow";
 import type { BufferList, ChipDetail, JobResult } from "../shared/contracts";
@@ -110,6 +113,8 @@ function App() {
         programLog,
         programCount,
         setProgramCount,
+        logicReport,
+        setLogicReport,
         operationBlock,
         runOperation,
         startOperation,
@@ -131,6 +136,26 @@ function App() {
         record,
     });
 
+    function selectChip(detail: ChipDetail) {
+        if (detail.name !== chip?.name) setProgramCount(0);
+        setSram(null);
+        setChip(detail);
+        setObservedId(null);
+        setPlacementIssue(undefined);
+        setLogicReport(null);
+        setInspectorOpen(true);
+    }
+    const { autoFindOpen, openAutoFind, autoFindProps } = useAutoFind({
+        demo,
+        busy,
+        programmer,
+        setBusy,
+        setDrawerOpen,
+        record,
+        resetConnection,
+        onChip: selectChip,
+    });
+
     useEffect(() => {
         function shortcuts(event: KeyboardEvent) {
             if (
@@ -143,6 +168,7 @@ function App() {
                     !eraseOpen &&
                     !stableReadOpen &&
                     !programDialog &&
+                    !autoFindOpen &&
                     !busy
                 )
                     setPickerOpen(true);
@@ -150,7 +176,14 @@ function App() {
         }
         window.addEventListener("keydown", shortcuts);
         return () => window.removeEventListener("keydown", shortcuts);
-    }, [placementOpen, eraseOpen, stableReadOpen, programDialog, busy]);
+    }, [
+        placementOpen,
+        eraseOpen,
+        stableReadOpen,
+        programDialog,
+        autoFindOpen,
+        busy,
+    ]);
 
     function simulateDemoState(state: DemoState) {
         const connected = state === "ready" || state === "running";
@@ -192,7 +225,7 @@ function App() {
         <main className="app">
             <Toolbar
                 chipName={chip?.name ?? sram?.name ?? null}
-                mode={sram ? "test" : "program"}
+                mode={sram ? "test" : chip?.logic ? "logic" : "program"}
                 busy={busy}
                 inspectorOpen={inspectorOpen}
                 blockedReason={(operation) => operationBlock(operation, buffer)}
@@ -224,6 +257,18 @@ function App() {
                                 : "Connect a T48 to run tests."
                         }
                         onTest={testSram}
+                    />
+                ) : chip?.logic ? (
+                    <LogicWorkspace
+                        key={chip.name}
+                        chip={chip}
+                        logic={chip.logic}
+                        report={logicReport}
+                        running={chipJobActive}
+                        blockedReason={operationBlock("logicTest", null)}
+                        onRun={() => void runOperation("logicTest", null)}
+                        onAutoFind={openAutoFind}
+                        onShowPins={() => setPlacementOpen(true)}
                     />
                 ) : (
                     <BufferWorkspace
@@ -302,16 +347,12 @@ function App() {
                     setProgramCount(0);
                     setObservedId(null);
                     setPlacementIssue(undefined);
+                    setLogicReport(null);
                 }}
-                onSelect={(detail) => {
-                    if (detail.name !== chip?.name) setProgramCount(0);
-                    setSram(null);
-                    setChip(detail);
-                    setObservedId(null);
-                    setPlacementIssue(undefined);
-                    setInspectorOpen(true);
-                }}
+                onSelect={selectChip}
+                onAutoFind={openAutoFind}
             />
+            {autoFindOpen && <AutoFindDialog {...autoFindProps} />}
             {eraseOpen && chip && (
                 <ConfirmationDialog
                     chip={chip}

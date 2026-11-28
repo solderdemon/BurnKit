@@ -49,5 +49,6 @@
     "demoRawBin": "Сирий BIN",
     "demoBasedHex": "Intel HEX з базовою адресою і пропуском",
     "unstableRead": "Нестабільне зчитування",
-    "emptySocket": "Порожня панель"
+    "emptySocket": "Порожня панель",
+    "failingLogicIc": "Несправна логічна мікросхема"
 }

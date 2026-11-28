@@ -67,6 +67,14 @@ impl JobUpdates {
         }
     }
 
+    /// Whether the user asked this job to stop.
+    pub fn cancel_requested(&self) -> bool {
+        self.jobs
+            .cancel
+            .lock()
+            .is_ok_and(|cancel| cancel.as_deref() == Some(self.id.as_str()))
+    }
+
     /// Tag the following progress reports with `(pass, count)`, or not.
     pub fn set_pass(&self, pass: Option<(u8, u8)>) {
         self.pass.set(pass);

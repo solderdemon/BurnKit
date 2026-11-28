@@ -173,6 +173,12 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
         if explicit {
             continue;
         }
+        if entry.chip_type == ChipType::Logic as u32 {
+            // The logic test rule, not the memory default.
+            assert_eq!(summary.tier(), SupportTier::Experimental, "{}", entry.name);
+            assert!(!summary.acknowledge_destructive(), "{}", entry.name);
+            continue;
+        }
         let memory = entry.chip_type == ChipType::Memory as u32;
         if memory && protocols.contains(&entry.protocol_id) {
             let record = record.as_ref().unwrap();
@@ -191,7 +197,6 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
             Ok(ChipType::Mcu) => exclusions::MCU,
             Ok(ChipType::Nand) => exclusions::NAND,
             Ok(ChipType::Emmc) => exclusions::EMMC,
-            Ok(ChipType::Logic) => exclusions::LOGIC,
             Ok(ChipType::Pld) => exclusions::PLD,
             Ok(ChipType::Sram) => exclusions::SRAM,
             Ok(ChipType::Vga) => exclusions::EDID,

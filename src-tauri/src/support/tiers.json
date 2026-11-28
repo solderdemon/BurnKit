@@ -113,6 +113,17 @@
             "operations": ["sramTest"]
         },
         {
+            "id": "t48-logic-ic-test",
+            "model": "T48",
+            "match": {
+                "chipType": 5,
+                "protocols": ["0x00"],
+                "packageVariants": true
+            },
+            "tier": "experimental",
+            "operations": ["logicTest"]
+        },
+        {
             "id": "t48-memory-family-default",
             "model": "T48",
             "match": {

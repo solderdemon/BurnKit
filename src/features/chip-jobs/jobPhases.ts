@@ -30,6 +30,7 @@ export function phaseDetail(
                 return t("operations.writingCodeMemory");
             if (operation === "blankCheck")
                 return t("operations.checkingForProgrammedBytes");
+            if (operation === "logicTest") return t("logic.applyingVectors");
             return pass && passCount
                 ? t("operations.readingPass", { pass, count: passCount })
                 : t("operations.readingCodeMemory");

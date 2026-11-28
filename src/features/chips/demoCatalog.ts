@@ -19,7 +19,7 @@ const reasons = {
     package: "This package has not been validated for this chip family.",
     nand: "NAND flash needs bad-block handling, which BurnKit does not have yet.",
     mcu: "Microcontrollers need fuse and lock-bit handling, which BurnKit does not have yet.",
-    logic: "Logic IC tests are not supported yet.",
+    unvalidated: "This chip and operation have not been validated on a T48.",
 };
 
 /** A demo part: its catalog facts and what its tier allows. */
@@ -33,6 +33,8 @@ interface DemoPart extends Omit<CatalogEntry, "support"> {
     expectedId?: number;
     /** Why Erase and Program are disabled on an enabled part. */
     noWrite?: string;
+    /** A logic IC, opened for its test by the T48 logic rule. */
+    logic?: boolean;
 }
 
 const parts: DemoPart[] = [
@@ -118,14 +120,15 @@ const parts: DemoPart[] = [
         bytes: 732,
         pins: 24,
     },
-    {
-        name: "7400",
+    // The demo socket's 7400 and the catalog parts listed with it.
+    ...["7400", "7437", "74132", "7424"].map((name) => ({
+        name,
         manufacturer: "Logic Ic",
-        category: "logic",
-        unavailableReason: reasons.logic,
+        category: "logic" as const,
+        logic: true,
         bytes: 0,
         pins: 14,
-    },
+    })),
 ];
 
 function demoSupport(part: DemoPart): SupportSummary {
@@ -136,12 +139,12 @@ function demoSupport(part: DemoPart): SupportSummary {
             reason: part.unavailableReason,
             acknowledgeDestructive: false,
         };
-    if (part.familyDefault)
+    if (part.familyDefault || part.logic)
         return {
             tier: "experimental",
             evidence: null,
             reason: null,
-            acknowledgeDestructive: true,
+            acknowledgeDestructive: !part.logic,
         };
     return partSupport(demoModel, part.name, "read");
 }
@@ -180,14 +183,21 @@ export function demoChip({
     const pins = part?.pins ?? 0;
     const supported = support.tier !== "unavailable";
     const blocked = (reason: string) => ({ available: false, reason });
-    const read = supported
-        ? enabled
-        : blocked(support.reason ?? unavailable.reason);
-    const write = !supported
-        ? read
-        : part?.noWrite
-          ? blocked(part.noWrite)
-          : enabled;
+    const logic = part?.logic === true;
+    const read =
+        supported && !logic
+            ? enabled
+            : blocked(
+                  logic && supported
+                      ? reasons.unvalidated
+                      : (support.reason ?? unavailable.reason),
+              );
+    const write =
+        !supported || logic
+            ? read
+            : part?.noWrite
+              ? blocked(part.noWrite)
+              : enabled;
     const adapterPackage = part?.adapterPackage ?? null;
     return {
         name,
@@ -207,7 +217,7 @@ export function demoChip({
         capabilities: {
             read,
             readId:
-                supported && part?.expectedId === undefined
+                supported && !logic && part?.expectedId === undefined
                     ? blocked(reasons.noChipId)
                     : read,
             blankCheck: read,
@@ -215,6 +225,13 @@ export function demoChip({
             erase: write,
             verify: read,
             checkContacts: read,
+            logicTest:
+                logic && supported
+                    ? enabled
+                    : blocked(support.reason ?? reasons.unvalidated),
         },
+        logic: logic
+            ? { vectorCount: 4, supply: "5", supplyPins: [14], groundPins: [7] }
+            : null,
     };
 }

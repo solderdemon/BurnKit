@@ -10,6 +10,7 @@ import type {
     JobProgress,
     JobRequest,
     JobResult,
+    LogicReport,
     ProgrammerStatus,
 } from "../../shared/contracts";
 import { hex } from "../../shared/format";
@@ -21,6 +22,7 @@ import {
     runChipJob,
     simulateChipJob,
 } from "./chipJobs";
+import { failingPinsLabel, logicSummary } from "../logic-test/logicTest";
 import { contactSummary } from "./contactCheck";
 import { phaseDetail, preflightDetail } from "./jobPhases";
 import { unstableSummary } from "./stableRead";
@@ -83,6 +85,7 @@ export function useChipJobWorkflow({
     } | null>(null);
     const [programLog, setProgramLog] = useState<string[]>([]);
     const [programCount, setProgramCount] = useState(0);
+    const [logicReport, setLogicReport] = useState<LogicReport | null>(null);
     const blockedReason = busy
         ? t("operations.theProgrammerIsBusy")
         : !chip
@@ -130,6 +133,7 @@ export function useChipJobWorkflow({
         setChipJobActive(true);
         setProgress(null);
         setPlacementIssue(undefined);
+        if (operation === "logicTest") setLogicReport(null);
         const title = passes
             ? t("operations.stableRead")
             : t(operationLabels[operation]);
@@ -204,6 +208,23 @@ export function useChipJobWorkflow({
                     break;
                 case "unstableRead":
                     finish(unstableSummary(result, t), "error");
+                    break;
+                case "logicTest": {
+                    const { kind: _, ...report } = result;
+                    const detail = logicSummary(report, t);
+                    setLogicReport(report);
+                    finish(detail, report.passed ? "success" : "error");
+                    // The workspace shows the pins; the dialog opens on request.
+                    if (!report.passed)
+                        setPlacementIssue({
+                            message: detail,
+                            badPins: report.failingPins,
+                            badPinsLabel: failingPinsLabel,
+                        });
+                    break;
+                }
+                case "logicAutoFind":
+                    // Auto-find runs from its own dialog.
                     break;
                 case "chipId": {
                     setObservedId(result);
@@ -356,6 +377,8 @@ export function useChipJobWorkflow({
         programLog,
         programCount,
         setProgramCount,
+        logicReport,
+        setLogicReport,
         operationBlock,
         runOperation,
         startOperation,

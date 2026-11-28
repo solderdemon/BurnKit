@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::buffers::{BufferMetadata, compare::Run};
+use crate::chip_jobs::logic::{AutoFindReport, LogicReport};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +23,8 @@ pub enum JobOperation {
     Erase,
     /// Only the pin contact check: it writes nothing to the chip.
     CheckContacts,
+    /// A logic IC against its catalog test vectors.
+    LogicTest,
 }
 
 impl JobOperation {
@@ -113,6 +116,10 @@ pub enum JobResult {
     },
     /// A stable read whose passes disagreed. Nothing was published.
     UnstableRead(UnstableReport),
+    /// A logic IC test, passed or failed, per vector and pin.
+    LogicTest(LogicReport),
+    /// The logic parts whose test vectors an unmarked chip passed.
+    LogicAutoFind(AutoFindReport),
     VerificationMismatch {
         address: Option<u64>,
         expected: Option<u8>,

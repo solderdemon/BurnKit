@@ -1,7 +1,10 @@
 //! Where a chip sits: directly in the ZIF socket as a DIP, or on an adapter
 //! that the catalog names by package. Only direct placements are drawn.
 
-use minipro_core::{device::Device, zif::device_to_zif};
+use minipro_core::{
+    device::{ChipType, Device},
+    zif::device_to_zif,
+};
 use serde::Serialize;
 
 use crate::model_profile::ModelProfile;
@@ -13,7 +16,13 @@ pub struct ZifPlacement {
     pub(crate) chip_pin_to_socket: Vec<usize>,
 }
 
+/// The `@package` suffix of a catalog name. Logic IC names use the suffix
+/// for a variant (`7405@OC`, open collector), not a package: every logic
+/// IC is a DIP in the socket.
 fn package_suffix(chip: &Device) -> Option<&str> {
+    if chip.chip_type == ChipType::Logic as u32 {
+        return None;
+    }
     chip.name.split_once('@').map(|(_, package)| package)
 }
 

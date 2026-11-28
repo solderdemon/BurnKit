@@ -24,6 +24,7 @@ pub enum Operation {
     Program,
     Erase,
     SramTest,
+    LogicTest,
 }
 
 impl Operation {
@@ -37,6 +38,7 @@ impl Operation {
             JobOperation::Verify => Self::Verify,
             JobOperation::Program => Self::Program,
             JobOperation::Erase => Self::Erase,
+            JobOperation::LogicTest => Self::LogicTest,
             JobOperation::CheckContacts => return None,
         })
     }

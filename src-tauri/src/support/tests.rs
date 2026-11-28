@@ -211,7 +211,9 @@ fn previous_allowlist(chip: &Device, operation: JobOperation) -> bool {
         && chip.flags.has_chip_id
         && chip.chip_id == 0xBFB7
         && chip.code_memory_bytes() == 524_288;
-    if operation == JobOperation::ReadId && !chip.flags.has_chip_id {
+    if operation == JobOperation::ReadId && !chip.flags.has_chip_id
+        || operation == JobOperation::LogicTest
+    {
         return false;
     }
     if crate::pld::supported(chip) {
@@ -291,4 +293,67 @@ fn no_catalog_entry_is_supported_on_other_models() {
         }));
         assert!(!may_support(model, "SST39SF040"));
     }
+}
+
+#[test]
+fn logic_ics_open_only_their_test_on_the_t48() {
+    let gate = find("7400", ProgrammerModel::T48).unwrap();
+    let support = ChipSupport::resolve(&gate, t48());
+    assert_eq!(support.summary().tier(), SupportTier::Experimental);
+    assert!(!support.summary().acknowledge_destructive());
+    assert!(!support.family_default());
+    assert!(support.allows(JobOperation::LogicTest));
+    for op in CHIP_OPERATIONS
+        .into_iter()
+        .filter(|&op| op != JobOperation::LogicTest)
+    {
+        assert!(!support.allows(op), "{op:?}");
+        assert_ne!(support.reason(&gate, op), "", "{op:?}");
+    }
+    // No pin contact map: a logic IC has no contact check.
+    assert!(!support.allows(JobOperation::CheckContacts));
+    // A DIP logic IC sits directly in the socket.
+    assert_eq!(support.placement(&gate, t48()).unwrap().socket_pins, 40);
+    // Memories never run test vectors.
+    let flash = find("SST39SF040", ProgrammerModel::T48).unwrap();
+    let support = ChipSupport::resolve(&flash, t48());
+    assert!(!support.allows(JobOperation::LogicTest));
+    assert_eq!(
+        support.reason(&flash, JobOperation::LogicTest),
+        UNVALIDATED_OPERATION
+    );
+    // Every catalog logic IC on the T48, and none on other models.
+    let logic: Vec<_> = T48_CATALOG
+        .iter()
+        .filter(|(entry, _)| entry.chip_type == ChipType::Logic as u32)
+        .collect();
+    // 261 catalog entries, some under several names.
+    assert_eq!(logic.len(), 289);
+    for (entry, record) in logic {
+        let record = record.as_ref().unwrap();
+        assert!(record.vector_count > 0, "{}", entry.name);
+        assert!(
+            ChipSupport::resolve(record, t48()).allows(JobOperation::LogicTest),
+            "{}",
+            entry.name
+        );
+    }
+    for model in OTHER_MODELS {
+        let support = ChipSupport::resolve(&gate, ModelProfile::new(model));
+        assert_eq!(
+            support.summary().tier(),
+            SupportTier::Unavailable,
+            "{model}"
+        );
+        assert!(!support.allows(JobOperation::LogicTest), "{model}");
+    }
+}
+
+#[test]
+fn logic_variant_suffixes_are_not_packages() {
+    let open_collector = find("7405@OC", ProgrammerModel::T48).unwrap();
+    assert_eq!(adapter_package(&open_collector, t48()), None);
+    let support = ChipSupport::resolve(&open_collector, t48());
+    assert!(support.allows(JobOperation::LogicTest));
+    assert!(support.placement(&open_collector, t48()).is_some());
 }
