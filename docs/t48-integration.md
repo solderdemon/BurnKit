@@ -73,3 +73,10 @@ On 2026-11-24, the Apple Silicon macOS debug build connected to a T48 on firmwar
 - **Program** erased, checked blank, wrote the 524,288-byte test image (`CRC-32 E79AC9FF`), and verified all bytes in 30.6 seconds. A second Program job restored and verified the original image. A fresh Read and export matched the pre-test backup byte for byte (`CRC-32 54783345`).
 
 The desktop demo reported a simulated disconnect as a failed program, preserved the buffers, and did not retry after reconnection. The operator subsequently confirmed that a physical USB interruption during programming passed the interruption and manual-retry checks.
+
+
+## Milestone 1 smoke test
+
+On 2026-11-28, the operator reported that every ROM step of the [milestone 1](../ROADMAP.md#1-foundation-for-the-full-catalog) smoke test works on a physical T48 with the milestone 1 changes: reading the SST39SF040 and matching the earlier dump, opening a HEX image, comparing, and saving a USB trace. The firmware, commit, build type, dump checksum, and trace file were not recorded.
+
+The operator also reported that the logic IC test works on a 74148. The exact marking, package, and placement, and whether a faulty part was tried, were not recorded. Other logic ICs and auto-find were not covered, so the logic family stays Experimental.

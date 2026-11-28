@@ -12,7 +12,7 @@ BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `mini
 | --- | --- |
 | Programmer | T48 only, detected automatically. Firmware `00.1.39` is the tested version. |
 | Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF and GAL 16V8, 20V8, and 22V10 profiles, also on adapters. Read-only operations for microcontrollers and nonvolatile RAM in the socket. On the T48, 8-bit and 16-bit memories in 19 protocol families (parallel and SPI flash, EPROM, EEPROM) are enabled by a family default: read-only operations everywhere, Erase and Program only where the chip has an electrical erase, no write protection, and a pin contact map, behind the same confirmation as every other write. None of these has been run on hardware. |
-| Diagnostics | SRAM tests for 18 parts. The AS6C4008-55PCN is validated on hardware; the others are pending. Logic IC tests for 319 logic part names on the T48 are Experimental, 38 of them from [generated profiles](tools/logic-profiles) that add to or correct the vendored catalog, with per-vector and per-pin results and auto-find for unmarked parts; none has been run on hardware. A Diagnostics dialog, opened from the status bar without selecting a chip, shows the connected programmer and runs the T48 self-test with an empty socket, reporting each test and pin driver; it has not been run on hardware. |
+| Diagnostics | SRAM tests for 18 parts. The AS6C4008-55PCN is validated on hardware; the others are pending. Logic IC tests for 319 logic part names on the T48 are Experimental, 38 of them from [generated profiles](tools/logic-profiles) that add to or correct the vendored catalog, with per-vector and per-pin results and auto-find for unmarked parts; only the 74148 has been run on hardware. A Diagnostics dialog, opened from the status bar without selecting a chip, shows the connected programmer and runs the T48 self-test with an empty socket, reporting each test and pin driver; it has not been run on hardware. |
 | Files | BIN, Intel HEX, and S-Record open and save, with an address and gap preview, and JEDEC for PLDs. |
 | Workspace | Chip picker with type filters, hex view with byte selection, image-versus-dump comparison, byte inspector, chip inspector, socket placement diagram, adapter guidance, activity panel, and a hardware-free demo mode. |
 | Packaging | An unsigned Apple Silicon DMG builds and runs. Signing and notarization are open. |
@@ -39,7 +39,7 @@ Most of the remaining XGPro coverage is exposure and qualification work, because
 - No T56 or T76 hardware is available, so neither model has been run.
 - Jobs can run against a scripted fake programmer in tests, but its responses come from reading the protocol code, not from hardware captures.
 - BurnKit does not update programmer firmware, and its self-test runs on the T48 only.
-- The changes on the `roadmap-milestone-1` branch (model profile, support tiers, USB observation hook, image formats, comparison, logic IC tests, programmer self-test) have not been run in the packaged app or on a T48.
+- The milestone 1 changes have passed the [milestone 1 smoke test](docs/t48-integration.md#milestone-1-smoke-test) on a T48 and a logic test of one part. The programmer self-test, logic auto-find, and the packaged app have no hardware record.
 
 ## Principles
 
@@ -60,9 +60,9 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [x] Replace the named-chip allowlist with support tiers keyed by programmer model, protocol family, and package. Record the evidence for each Verified entry in one data file.
 - [x] Explain in the chip picker, the inspector, and the disabled actions why a chip or an operation cannot run, and describe the support status in the README instead of in the app, with a one-time notice on the first launch.
 - [x] Add a transport seam to the vendored USB layer so jobs can run against a scripted fake programmer.
-- [ ] Record the command stream of every job in a form that can be saved, replayed in tests, and attached to a bug report. The code and replay tests are in; saving a trace from a real T48 job is still to be confirmed.
+- [x] Record the command stream of every job in a form that can be saved, replayed in tests, and attached to a bug report.
 - [ ] Run `bun run check` and the Rust tests in CI on every change. The workflow is added; its first run on GitHub is pending.
-- [ ] Smoke-test the branch on a physical T48 before building further: read the SST39SF040 and match the earlier dump, open a HEX image, compare, and save a USB trace.
+- [x] Smoke-test the milestone on a physical T48 before building further: read the SST39SF040 and match the earlier dump, open a HEX image, compare, and save a USB trace. Reported by the operator on 2026-11-28; see the [record](docs/t48-integration.md#milestone-1-smoke-test).
 
 ### 2. T48 release: the sellable base
 
@@ -85,7 +85,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [ ] MCU support: Flash and EEPROM regions first, then named fuses, lock bits, and user IDs, showing observed values beside proposed changes. Require confirmation before any setting that can disable programming access.
 - [ ] ICSP mode with a wiring diagram for each device class.
 - [ ] PLD and GAL parts beyond the ATF profiles.
-- [x] Logic IC test with per-vector and per-pin results, and auto-find for unmarked parts. The code and scripted tests are in; confirmation on a physical T48 is pending.
+- [x] Logic IC test with per-vector and per-pin results, and auto-find for unmarked parts. The logic test ran on a physical T48 with a 74148; the other parts and auto-find are pending there.
 - [ ] Adapter guidance: show the required adapter and the placement on it for every package. In: every T48 entry is classified as a direct DIP or a package family (or an explicit unknown bucket of 319), with the adapter to use; the placement is drawn where the catalog ties the package to a DIP version of the part. Pending: placement for packages without such a DIP version (TSOP-32 and larger, BGA, QFP, many leadless parts), the meaning of the catalog's adapter codes, ICSP wiring for in-system entries, and a check of the drawn adapter placements on hardware.
 - [ ] Programmer self-test and firmware update in a Diagnostics area. In: the T48 self-test in a Diagnostics dialog, behind an empty-socket confirmation that the backend enforces, with results per test and pin driver, failing ZIF pins on the socket diagram, and scripted tests; confirmation on a physical T48 is pending. Firmware update is deliberately not started: a fault there can leave the only programmer unusable, so it waits for hardware to test on.
 
@@ -130,7 +130,7 @@ A family moves to Verified per programmer model after one full cycle (read, expo
 | MCU | 1,064 | pending | — | — |
 | PLD and GAL | 37 | ATF profiles enabled, hardware record missing | — | — |
 | SRAM test | 117 | AS6C4008 verified | — | — |
-| Logic IC test | 319 | Experimental, hardware run pending | — | — |
+| Logic IC test | 319 | Experimental, 74148 run, others pending | — | — |
 | NAND flash | 2,167 | check model support first | — | — |
 | eMMC | 431 | check model support first | check model support first | — |
 | VGA/HDMI EDID | 30 | pending | — | — |
