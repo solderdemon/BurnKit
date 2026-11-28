@@ -68,9 +68,25 @@ export type JobRejection =
     | { reason: "invalidRequest"; message: string }
     | { reason: "unavailable"; message: string };
 
-export interface CatalogEntry {
+export interface ChipIdentity {
     name: string;
     manufacturer: string;
+}
+
+export type ChipCategory =
+    | "parallelRom"
+    | "serialEeprom"
+    | "spi"
+    | "norFlash"
+    | "nand"
+    | "mcu"
+    | "pld"
+    | "sram"
+    | "logic"
+    | "other";
+
+export interface CatalogEntry extends ChipIdentity {
+    category: ChipCategory;
 }
 
 export interface ActionAvailability {
@@ -83,7 +99,7 @@ export interface ZifPlacement {
     chipPinToSocket: number[];
 }
 
-export interface ChipDetail extends CatalogEntry {
+export interface ChipDetail extends ChipIdentity {
     codeMemoryBytes: number;
     fuseCount: number | null;
     pinCount: number;

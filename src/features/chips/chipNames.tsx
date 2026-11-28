@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "../../shared/contracts";
+import type { ChipIdentity } from "../../shared/contracts";
 
 export function chipNameParts(fullName: string) {
     const packageStart = fullName.indexOf("@");
@@ -21,20 +21,20 @@ export function chipNameParts(fullName: string) {
     return { partNumber, packageName, variants };
 }
 
-export function ChipResultLabel({ entry }: { entry: CatalogEntry }) {
+// Part number and maker on the left, package in its own aligned column.
+export function ChipResultLabel({ entry }: { entry: ChipIdentity }) {
     const { partNumber, packageName, variants } = chipNameParts(entry.name);
-    const metadata = [
-        entry.manufacturer || "Manufacturer unknown",
-        packageName,
-        ...variants,
-    ]
+    const metadata = [entry.manufacturer || "Manufacturer unknown", ...variants]
         .filter(Boolean)
         .join(" · ");
 
     return (
-        <span className="chip-result-label">
-            <strong>{partNumber}</strong>
-            <span>{metadata}</span>
-        </span>
+        <>
+            <span className="chip-result-label">
+                <strong>{partNumber}</strong>
+                <span>{metadata}</span>
+            </span>
+            <span className="chip-result-package">{packageName}</span>
+        </>
     );
 }

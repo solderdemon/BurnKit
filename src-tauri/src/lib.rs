@@ -1,4 +1,5 @@
 pub mod buffers;
+mod chip_category;
 mod chip_jobs;
 mod jedec;
 pub mod jobs;

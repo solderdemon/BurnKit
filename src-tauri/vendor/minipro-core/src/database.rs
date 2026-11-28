@@ -337,6 +337,10 @@ pub struct DeviceListItem {
     pub name: String,
     /// Manufacturer string.
     pub manufacturer: String,
+    /// Raw `type` attribute (see `ChipType`); 0 when absent.
+    pub chip_type: u32,
+    /// Raw `protocol_id` attribute; 0 when absent.
+    pub protocol_id: u32,
 }
 
 /// List all device names matching an optional filter string.
@@ -388,6 +392,8 @@ pub fn list_logic_ics_by_pin_count(
                                 items.push(DeviceListItem {
                                     name: part.to_string(),
                                     manufacturer: current_manufacturer.to_string(),
+                                    chip_type: get_attr_u32(e, b"type").unwrap_or(0),
+                                    protocol_id: get_attr_u32(e, b"protocol_id").unwrap_or(0),
                                 });
                             }
                         }
@@ -507,6 +513,8 @@ pub fn list_devices_by_model(
                                         list.push(DeviceListItem {
                                             name: part.to_string(),
                                             manufacturer: current_manufacturer.clone(),
+                                            chip_type: get_attr_u32(e, b"type").unwrap_or(0),
+                                            protocol_id: get_attr_u32(e, b"protocol_id").unwrap_or(0),
                                         });
                                     }
                                 }
@@ -753,6 +761,8 @@ fn collect_names(
                                 out.push(DeviceListItem {
                                     name: part.to_string(),
                                     manufacturer: current_manufacturer.to_string(),
+                                    chip_type: get_attr_u32(e, b"type").unwrap_or(0),
+                                    protocol_id: get_attr_u32(e, b"protocol_id").unwrap_or(0),
                                 });
                             }
                         }
@@ -837,6 +847,8 @@ fn collect_names_for_model(
                                 out.push(DeviceListItem {
                                     name: part.to_string(),
                                     manufacturer: current_manufacturer.to_string(),
+                                    chip_type: get_attr_u32(e, b"type").unwrap_or(0),
+                                    protocol_id: get_attr_u32(e, b"protocol_id").unwrap_or(0),
                                 });
                             }
                         }
@@ -950,6 +962,8 @@ fn collect_by_chip_id(
                                 out.push(DeviceListItem {
                                     name: part.to_string(),
                                     manufacturer: current_manufacturer.to_string(),
+                                    chip_type: get_attr_u32(e, b"type").unwrap_or(0),
+                                    protocol_id: get_attr_u32(e, b"protocol_id").unwrap_or(0),
                                 });
                             }
                         }

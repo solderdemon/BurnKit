@@ -1,3 +1,4 @@
+use crate::chip_category::ChipCategory;
 use crate::jobs::{JobOperation, JobRejection};
 use minipro_core::{
     MiniproHandle,
@@ -135,6 +136,7 @@ pub struct ProgrammerStatus {
 pub struct CatalogEntry {
     name: String,
     manufacturer: String,
+    category: ChipCategory,
 }
 
 struct IndexedChip {
@@ -233,7 +235,10 @@ pub async fn check_programmer(
 }
 
 #[tauri::command]
-pub async fn search_catalog(query: String) -> Result<Vec<CatalogEntry>, String> {
+pub async fn search_catalog(
+    query: String,
+    category: Option<ChipCategory>,
+) -> Result<Vec<CatalogEntry>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let paths = DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
         if matches!(paths.infoic, DbSource::Embedded(_))
@@ -243,9 +248,10 @@ pub async fn search_catalog(query: String) -> Result<Vec<CatalogEntry>, String> 
             return Ok(catalog_matches(
                 index.as_ref().map_err(Clone::clone)?,
                 &query,
+                category,
             ));
         }
-        Ok(catalog_matches(&load_catalog(&paths)?, &query))
+        Ok(catalog_matches(&load_catalog(&paths)?, &query, category))
     })
     .await
     .map_err(|error| error.to_string())?
@@ -261,6 +267,7 @@ fn load_catalog(paths: &DatabasePaths) -> Result<Vec<IndexedChip>, String> {
             name: entry.name.to_ascii_lowercase(),
             manufacturer: entry.manufacturer.to_ascii_lowercase(),
             entry: CatalogEntry {
+                category: ChipCategory::classify(entry.chip_type, entry.protocol_id),
                 name: entry.name,
                 manufacturer: entry.manufacturer,
             },
@@ -268,18 +275,24 @@ fn load_catalog(paths: &DatabasePaths) -> Result<Vec<IndexedChip>, String> {
         .collect())
 }
 
-fn catalog_matches(index: &[IndexedChip], query: &str) -> Vec<CatalogEntry> {
+fn catalog_matches(
+    index: &[IndexedChip],
+    query: &str,
+    category: Option<ChipCategory>,
+) -> Vec<CatalogEntry> {
     let query = query.trim().to_ascii_lowercase();
+    let in_category = |chip: &&IndexedChip| category.is_none_or(|c| chip.entry.category == c);
     if query.is_empty() {
         return index
             .iter()
+            .filter(in_category)
             .take(CATALOG_LIMIT)
             .map(|chip| chip.entry.clone())
             .collect();
     }
 
     let mut groups: [Vec<&IndexedChip>; 4] = Default::default();
-    for chip in index {
+    for chip in index.iter().filter(in_category) {
         if !query
             .split_whitespace()
             .all(|term| chip.name.contains(term) || chip.manufacturer.contains(term))
@@ -444,13 +457,13 @@ mod tests {
     fn catalog_search_accepts_part_numbers_and_manufacturers() {
         let paths = qualified_database();
         let index = load_catalog(&paths).unwrap();
-        let entries = catalog_matches(&index, " sst39sf040 ");
+        let entries = catalog_matches(&index, " sst39sf040 ", None);
         let entry = &entries[0];
         assert_eq!(entry.name, "SST39SF040");
         let chip = find_device(&paths, &entry.name, ProgrammerModel::T48).unwrap();
         assert_eq!(chip.code_memory_bytes(), 524_288);
 
-        let entries = catalog_matches(&index, " winbond ");
+        let entries = catalog_matches(&index, " winbond ", None);
         assert!(!entries.is_empty());
         assert!(
             entries
@@ -468,8 +481,25 @@ mod tests {
             .iter()
             .find(|entry| entry.manufacturer.eq_ignore_ascii_case("winbond"))
             .unwrap();
-        let mixed = catalog_matches(&index, &format!("{}  WINBOND", entry.name));
+        let mixed = catalog_matches(&index, &format!("{}  WINBOND", entry.name), None);
         assert!(mixed.iter().any(|chip| chip.name == entry.name));
-        assert_eq!(catalog_matches(&index, "").len(), CATALOG_LIMIT);
+        assert_eq!(catalog_matches(&index, "", None).len(), CATALOG_LIMIT);
+
+        assert_eq!(
+            entries_category(&index, "SST39SF040"),
+            ChipCategory::NorFlash
+        );
+        assert_eq!(entries_category(&index, "ATF22V10C"), ChipCategory::Pld);
+        let nand = catalog_matches(&index, "", Some(ChipCategory::Nand));
+        assert_eq!(nand.len(), CATALOG_LIMIT);
+        assert!(
+            nand.iter()
+                .all(|entry| entry.category == ChipCategory::Nand)
+        );
+        assert!(catalog_matches(&index, "sst39sf040", Some(ChipCategory::Mcu)).is_empty());
+    }
+
+    fn entries_category(index: &[IndexedChip], name: &str) -> ChipCategory {
+        catalog_matches(index, name, None)[0].category
     }
 }
