@@ -1,0 +1,3 @@
+# BurnKit: the vendored crate is a workspace member so its tests run, but it
+# keeps its upstream formatting; `cargo fmt` must not rewrite it.
+disable_all_formatting = true
