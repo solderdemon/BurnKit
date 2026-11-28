@@ -20,6 +20,8 @@ pub enum JobOperation {
     Verify,
     Program,
     Erase,
+    /// Only the pin contact check: it writes nothing to the chip.
+    CheckContacts,
 }
 
 impl JobOperation {
@@ -99,9 +101,9 @@ pub enum JobResult {
         blank_value: u8,
         first_non_blank_address: Option<u32>,
     },
-    PinContact {
-        bad_pins: Vec<u16>,
-    },
+    /// The pin contact check, standalone or before a job's read or write
+    /// phase. Inside a job it is reported only when it stops the job.
+    PinContact(ContactReport),
     Success {
         message: String,
     },
@@ -118,6 +120,34 @@ pub enum JobResult {
         requires_reconnect: bool,
         check_placement: bool,
     },
+}
+
+/// What a pin contact check measured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ContactOutcome {
+    /// Every tested pin makes contact.
+    Contact,
+    /// Some tested pins make no contact.
+    NoContact,
+    /// No tested pin makes contact: most likely an empty socket or an open
+    /// lever rather than that many bad contacts.
+    EmptySocket,
+    /// The check did not measure anything for this chip. Not a pass.
+    NotAvailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContactReport {
+    pub outcome: ContactOutcome,
+    /// The chip pins without contact, in ascending order.
+    pub bad_pins: Vec<u16>,
+    /// The ZIF socket positions of `bad_pins`, in the same order, from the
+    /// mapping the socket placement uses.
+    pub bad_socket_pins: Vec<usize>,
+    /// The chip pins the check measured.
+    pub tested_pins: Vec<u16>,
 }
 
 /// Where the passes of a stable read disagreed. Every later pass is
@@ -201,5 +231,20 @@ mod tests {
             serde_json::to_value(JobRejection::Busy).unwrap()["reason"],
             "busy"
         );
+    }
+
+    #[test]
+    fn contact_reports_carry_chip_pins_and_socket_positions() {
+        let result = JobResult::PinContact(ContactReport {
+            outcome: ContactOutcome::NoContact,
+            bad_pins: vec![3, 28],
+            bad_socket_pins: vec![3, 36],
+            tested_pins: vec![1, 2, 3, 28],
+        });
+        let json = serde_json::to_value(&result).unwrap();
+        assert_eq!(json["kind"], "pinContact");
+        assert_eq!(json["outcome"], "noContact");
+        assert_eq!(json["badSocketPins"][1], 36);
+        assert_eq!(serde_json::from_value::<JobResult>(json).unwrap(), result);
     }
 }

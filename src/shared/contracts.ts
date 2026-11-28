@@ -11,7 +11,8 @@ export type JobOperation =
     | "blankCheck"
     | "verify"
     | "program"
-    | "erase";
+    | "erase"
+    | "checkContacts";
 export type ConnectionMethod = "zif" | "icsp";
 export type JobPhase =
     | "preflight"
@@ -52,6 +53,23 @@ export interface UnstableReport {
     lastAddress: number | null;
 }
 
+/** What a pin contact check measured. "notAvailable" is never a pass. */
+export type ContactOutcome =
+    | "contact"
+    | "noContact"
+    | "emptySocket"
+    | "notAvailable";
+
+export interface ContactReport {
+    outcome: ContactOutcome;
+    /** Chip pins without contact, ascending. */
+    badPins: number[];
+    /** The ZIF socket positions of badPins, in the same order. */
+    badSocketPins: number[];
+    /** The chip pins the check measured. */
+    testedPins: number[];
+}
+
 export type JobResult =
     | { kind: "readComplete"; buffer: BufferMetadata }
     | { kind: "chipId"; expected: number; observed: number; matches: boolean }
@@ -60,7 +78,7 @@ export type JobResult =
           blankValue: number;
           firstNonBlankAddress: number | null;
       }
-    | { kind: "pinContact"; badPins: number[] }
+    | ({ kind: "pinContact" } & ContactReport)
     | { kind: "success"; message: string }
     | ({ kind: "unstableRead" } & UnstableReport)
     | {
@@ -160,6 +178,7 @@ export interface ChipDetail extends ChipIdentity {
         program: ActionAvailability;
         erase: ActionAvailability;
         verify: ActionAvailability;
+        checkContacts: ActionAvailability;
     };
 }
 

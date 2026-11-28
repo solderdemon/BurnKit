@@ -69,7 +69,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [x] Open and save Intel HEX and S-Record, with address and checksum validation and a preview of offsets and gaps.
 - [ ] Add stable reads. The code and scripted tests are in; confirmation on a physical T48 is pending.
 - [x] Add image-versus-dump comparison with difference navigation, and a byte inspector.
-- [ ] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram. Deferred until the T48 smoke test passes.
+- [ ] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram. The code and scripted tests are in; confirmation on a physical T48 is pending.
 - [ ] Validate the SRAM tests on the AS6C62256-55PCN and AS6C6264-55PCN.
 - [ ] Record a hardware validation of the ATF PLD profiles, which are enabled without one.
 - [ ] Close the open safety checks: a physical chip ID mismatch and a second simultaneous job must both be rejected before any destructive phase.

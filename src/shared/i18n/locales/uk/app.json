@@ -48,5 +48,6 @@
     "demoImage": "Демо-образ",
     "demoRawBin": "Сирий BIN",
     "demoBasedHex": "Intel HEX з базовою адресою і пропуском",
-    "unstableRead": "Нестабільне зчитування"
+    "unstableRead": "Нестабільне зчитування",
+    "emptySocket": "Порожня панель"
 }

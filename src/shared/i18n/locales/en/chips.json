@@ -62,5 +62,9 @@
     "experimentalNote": "Enabled on the {{model}} without a hardware record. Check results against a known reference.",
     "viewOnly": "View only. {{reason}}",
     "unsupportedFamily": "This chip family is not yet supported.",
-    "unvalidatedPackage": "This package has not been validated for this chip family."
+    "unvalidatedPackage": "This package has not been validated for this chip family.",
+    "noContactCheck": "This programmer has no pin contact check for this chip in the ZIF socket.",
+    "pinsWithoutContact_one": "Chip pin without contact: {{pins}}.",
+    "pinsWithoutContact_other": "Chip pins without contact: {{pins}}.",
+    "pinAtSocket": "{{pin}} (ZIF {{socket}})"
 }

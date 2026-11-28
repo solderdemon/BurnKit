@@ -36,7 +36,6 @@
     "idMismatch": "ID не збігається.",
     "codeMemoryIsBlank": "Пам’ять коду порожня ({{value}}).",
     "codeMemoryIsNonBlank": "Пам’ять коду не порожня. Перший записаний байт за адресою {{address}}.",
-    "missingContactOnChipPins": "Відсутній контакт на виводах мікросхеми: {{pins}}.",
     "verificationMismatch": "Помилка перевірки{{address}}.{{bytes}}{{warning}}",
     "chipContentsMayHaveChanged": " Вміст мікросхеми міг змінитися.",
     "theJobOutcomeIsUnknown": " Результат операції невідомий. Вміст мікросхеми міг змінитися.",
@@ -87,5 +86,19 @@
     "unstableRuns_one": "{{value}} ділянці",
     "unstableRuns_few": "{{value}} ділянках",
     "unstableRuns_many": "{{value}} ділянках",
-    "unstableRuns_other": "{{value}} ділянках"
+    "unstableRuns_other": "{{value}} ділянках",
+    "checkContacts": "Перевірити контакти",
+    "checkingPinContacts": "Перевірка контактів виводів…",
+    "contactsPass_one": "Усі виводи мають контакт (перевірено {{count}} вивід).",
+    "contactsPass_few": "Усі виводи мають контакт (перевірено {{count}} виводи).",
+    "contactsPass_many": "Усі виводи мають контакт (перевірено {{count}} виводів).",
+    "contactsPass_other": "Усі виводи мають контакт (перевірено {{count}} виводу).",
+    "noContact_one": "Немає контакту на виводі {{pins}} (ZIF {{sockets}}).",
+    "noContact_few": "Немає контакту на виводах {{pins}} (ZIF {{sockets}}).",
+    "noContact_many": "Немає контакту на виводах {{pins}} (ZIF {{sockets}}).",
+    "noContact_other": "Немає контакту на виводах {{pins}} (ZIF {{sockets}}).",
+    "contactHint": "Переставте мікросхему, як показано, і закрийте важіль, потім спробуйте ще раз.",
+    "emptySocket": "Жоден перевірений вивід не має контакту. Схоже, панель порожня або важіль відкритий.",
+    "emptySocketHint": "Вставте мікросхему, як показано, і закрийте важіль, потім спробуйте ще раз.",
+    "contactsNotAvailable": "Перевірка контактів недоступна для цієї мікросхеми. Нічого не виміряно."
 }

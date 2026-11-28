@@ -299,6 +299,15 @@
     margin-right: 3px;
 }
 
+.placement-notice p {
+    margin: 0;
+}
+.placement-notice p:first-child {
+    color: var(--text);
+}
+.placement-notice p + p {
+    margin-top: 4px;
+}
 .zif-figure {
     display: grid;
     grid-template-columns: 148px minmax(0, 1fr);
@@ -381,12 +390,33 @@
     fill: var(--zif-pin-one);
 }
 [data-state="missing"] > .zif-leg {
+    stroke: var(--zif-missing);
+    stroke-width: 0.75;
+}
+.zif-hatch-ground {
+    fill: var(--zif-body);
+}
+.zif-hatch-line {
     fill: var(--zif-missing);
+}
+.zif-drawing .zif-missing-number {
+    font-weight: 700;
+    fill: var(--zif-missing);
+}
+/* The text list of pins without contact, for screen readers. */
+.zif-missing-list {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 [data-state="missing"] > .zif-slot {
     fill: none;
     stroke: var(--zif-missing);
     stroke-width: 1.5;
+    stroke-dasharray: 2 1;
 }
 .zif-chip {
     fill: var(--zif-chip);

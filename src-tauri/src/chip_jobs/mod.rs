@@ -1,5 +1,6 @@
 //! Chip jobs: validation, the programmer transaction, and the result.
 
+mod contacts;
 mod stable;
 #[cfg(test)]
 mod tests;
@@ -339,21 +340,14 @@ fn transfer(
         image,
         ..
     } = target;
+    if *operation == JobOperation::CheckContacts {
+        return contacts::check(handle, chip, paths).map(ChipOutcome::Report);
+    }
     if pld::supported(chip) {
         return transfer_pld(handle, target, updates, hardware, target_may_have_changed);
     }
-    if operations::pin_check_gate_applies(handle.info.model, false, chip) {
-        let report = operations::pin_contact_check(handle, &paths.infoic)?;
-        if operation.is_destructive() && report.expected_pins.is_empty() {
-            return Err(MiniproError::Protocol(
-                "The chip profile has no pin-contact map.".into(),
-            ));
-        }
-        if !report.bad_pins.is_empty() {
-            return Ok(ChipOutcome::Report(JobResult::PinContact {
-                bad_pins: report.bad_pins,
-            }));
-        }
+    if let Some(stop) = contacts::gate(handle, chip, paths, *operation)? {
+        return Ok(ChipOutcome::Report(stop));
     }
     let id = operations::chip_id_info(handle)?;
     if *operation == JobOperation::ReadId || !id.is_match {

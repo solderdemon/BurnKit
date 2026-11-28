@@ -52,6 +52,7 @@ export default function DemoControls({
                 <option value="blank">{t("app.blankChip")}</option>
                 <option value="wrongId">{t("app.idMismatch")}</option>
                 <option value="badContact">{t("app.missingContact")}</option>
+                <option value="emptySocket">{t("app.emptySocket")}</option>
                 <option value="mismatch">
                     {t("app.verificationMismatch")}
                 </option>

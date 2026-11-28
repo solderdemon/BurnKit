@@ -249,6 +249,12 @@ fn no_t48_catalog_entry_gains_or_loses_an_operation() {
             entry.name
         );
         assert_eq!(tier == SupportTier::Unavailable, !any, "{}", entry.name);
+        assert_eq!(
+            support.allows(JobOperation::CheckContacts),
+            any && t48().pin_check_gate_applies(&chip),
+            "{}",
+            entry.name
+        );
         assert_eq!(support.summary().tier(), tier, "{}", entry.name);
         supported += usize::from(any);
     }

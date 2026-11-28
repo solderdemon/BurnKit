@@ -11,6 +11,7 @@ import type {
 } from "../../shared/contracts";
 
 import { demoBlankCrc32 } from "../buffers/bufferClient";
+import { demoContactReport } from "./contactCheck";
 import { simulateStableRead } from "./stableRead";
 
 export const operationLabels: Record<JobOperation, string> = {
@@ -20,6 +21,7 @@ export const operationLabels: Record<JobOperation, string> = {
     verify: "Verify",
     program: "Program",
     erase: "Erase",
+    checkContacts: "Check Contacts",
 };
 
 export type DemoResponse =
@@ -27,6 +29,7 @@ export type DemoResponse =
     | "blank"
     | "wrongId"
     | "badContact"
+    | "emptySocket"
     | "disconnect"
     | "mismatch"
     | "unstable";
@@ -154,8 +157,9 @@ export async function simulateChipJob(
         bytesTotal: null,
     });
     await delay(170);
-    if (scenario === "badContact") {
-        return { kind: "pinContact", badPins: [1, 2, 31, 32] };
+    const contacts = demoContactReport(scenario);
+    if (operation === "checkContacts" || contacts.outcome !== "contact") {
+        return { kind: "pinContact", ...contacts };
     }
     if (
         (operation === "readId" && scenario !== "disconnect") ||

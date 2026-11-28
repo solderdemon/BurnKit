@@ -36,7 +36,6 @@
     "idMismatch": "ID mismatch.",
     "codeMemoryIsBlank": "Code memory is blank ({{value}}).",
     "codeMemoryIsNonBlank": "Code memory is non-blank. First non-blank byte at {{address}}.",
-    "missingContactOnChipPins": "Missing contact on chip pins {{pins}}.",
     "verificationMismatch": "Verification mismatch{{address}}.{{bytes}}{{warning}}",
     "chipContentsMayHaveChanged": " Chip contents may have changed.",
     "theJobOutcomeIsUnknown": " The job outcome is unknown. Chip contents may have changed.",
@@ -83,5 +82,15 @@
     "unstableBytes_one": "{{value}} byte",
     "unstableBytes_other": "{{value}} bytes",
     "unstableRuns_one": "{{value}} run",
-    "unstableRuns_other": "{{value}} runs"
+    "unstableRuns_other": "{{value}} runs",
+    "checkContacts": "Check Contacts",
+    "checkingPinContacts": "Checking pin contacts…",
+    "contactsPass_one": "All pins make contact ({{count}} pin tested).",
+    "contactsPass_other": "All pins make contact ({{count}} pins tested).",
+    "noContact_one": "No contact on pin {{pins}} (ZIF {{sockets}}).",
+    "noContact_other": "No contact on pins {{pins}} (ZIF {{sockets}}).",
+    "contactHint": "Reseat the chip as shown and close the lever, then try again.",
+    "emptySocket": "No tested pin makes contact. The socket looks empty, or the lever is open.",
+    "emptySocketHint": "Insert the chip as shown and close the lever, then try again.",
+    "contactsNotAvailable": "The pin contact check is not available for this chip. Nothing was measured."
 }

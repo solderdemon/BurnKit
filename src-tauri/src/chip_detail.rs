@@ -81,6 +81,7 @@ struct ChipCapabilities {
     program: ActionAvailability,
     erase: ActionAvailability,
     verify: ActionAvailability,
+    check_contacts: ActionAvailability,
 }
 
 #[derive(Serialize)]
@@ -123,6 +124,7 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         program: action(JobOperation::Program),
         erase: action(JobOperation::Erase),
         verify: action(JobOperation::Verify),
+        check_contacts: action(JobOperation::CheckContacts),
     };
     ChipDetail {
         programmer_model: profile.model().to_string(),
@@ -205,6 +207,7 @@ mod tests {
         assert_eq!(flash.support.tier(), SupportTier::Verified);
         assert!(flash.capabilities.erase.available);
         assert!(flash.placement.is_some());
+        assert!(flash.capabilities.check_contacts.available);
 
         let t56 = ModelProfile::new(ProgrammerModel::T56);
         let (chip, support) = resolve_chip("SST39SF040", t56).unwrap();
@@ -212,10 +215,15 @@ mod tests {
         assert_eq!(unqualified.support.tier(), SupportTier::Unavailable);
         assert_eq!(unqualified.capabilities.read.reason, UNQUALIFIED_MODEL);
         assert!(unqualified.placement.is_none());
+        assert_eq!(
+            unqualified.capabilities.check_contacts.reason,
+            UNQUALIFIED_MODEL
+        );
 
         let (chip, support) = resolve_chip("AT28C256", t48).unwrap();
         let other = detail(chip, &support, t48);
         assert!(!other.capabilities.read.available);
         assert_eq!(other.capabilities.read.reason, UNSUPPORTED_FAMILY);
+        assert_eq!(other.capabilities.check_contacts.reason, UNSUPPORTED_FAMILY);
     }
 }

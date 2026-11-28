@@ -62,5 +62,11 @@
     "experimentalNote": "Увімкнено на {{model}} без апаратного протоколу перевірки. Порівнюйте результати з відомим еталоном.",
     "viewOnly": "Лише перегляд. {{reason}}",
     "unsupportedFamily": "Це сімейство мікросхем ще не підтримується.",
-    "unvalidatedPackage": "Цей корпус не перевірено для цього сімейства мікросхем."
+    "unvalidatedPackage": "Цей корпус не перевірено для цього сімейства мікросхем.",
+    "noContactCheck": "Цей програматор не перевіряє контакти цієї мікросхеми в панелі ZIF.",
+    "pinsWithoutContact_one": "Вивід мікросхеми без контакту: {{pins}}.",
+    "pinsWithoutContact_few": "Виводи мікросхеми без контакту: {{pins}}.",
+    "pinsWithoutContact_many": "Виводи мікросхеми без контакту: {{pins}}.",
+    "pinsWithoutContact_other": "Виводи мікросхеми без контакту: {{pins}}.",
+    "pinAtSocket": "{{pin}} (ZIF {{socket}})"
 }

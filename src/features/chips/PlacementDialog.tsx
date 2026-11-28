@@ -5,13 +5,21 @@ import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import SocketDiagram from "./SocketDiagram";
 import "./chips.css";
 
+/** Why the placement dialog opened: a message, and the chip pins to mark. */
+export interface PlacementIssue {
+    message: string;
+    /** A practical next step, such as reseating the chip. */
+    hint?: string;
+    badPins: number[];
+}
+
 export default function PlacementDialog({
     chip,
     placementIssue,
     onClose,
 }: {
     chip: ChipDetail & { placement: ZifPlacement };
-    placementIssue?: { message: string; badPins: number[] };
+    placementIssue?: PlacementIssue;
     onClose: () => void;
 }) {
     const t = useTranslation();
@@ -36,9 +44,10 @@ export default function PlacementDialog({
                 {chip.name} · DIP-{chip.pinCount}
             </p>
             {placementIssue && (
-                <p role="alert" className="notice">
-                    {t(placementIssue.message)}
-                </p>
+                <div role="alert" className="notice placement-notice">
+                    <p>{t(placementIssue.message)}</p>
+                    {placementIssue.hint && <p>{placementIssue.hint}</p>}
+                </div>
             )}
             <SocketDiagram
                 placement={chip.placement}

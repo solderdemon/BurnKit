@@ -29,6 +29,8 @@ pub const UNSUPPORTED_FAMILY: &str = "This chip family is not yet supported.";
 pub const UNVALIDATED_PACKAGE: &str = "This package has not been validated for this chip family.";
 pub const UNVALIDATED_OPERATION: &str = "This chip and operation have not been validated on a T48.";
 pub const NO_CHIP_ID: &str = "This chip has no electronic ID.";
+pub const NO_CONTACT_CHECK: &str =
+    "This programmer has no pin contact check for this chip in the ZIF socket.";
 
 /// The tier and, for Verified entries, the hardware record behind it.
 #[derive(Clone, Copy, Serialize)]
@@ -92,6 +94,9 @@ pub struct ChipSupport {
     rule: Option<&'static Rule>,
     blocked: Option<Blocked>,
     enabled: Vec<JobOperation>,
+    /// The standalone contact check: offered where another operation is
+    /// enabled and the model measures this chip's pins.
+    contacts: bool,
 }
 
 const CHIP_OPERATIONS: [JobOperation; 6] = [
@@ -115,11 +120,15 @@ impl ChipSupport {
                 Match::Full => {
                     let enabled: Vec<_> = CHIP_OPERATIONS
                         .into_iter()
-                        .filter(|&op| rule.grants(op.into()) && chip_can_run(chip, op, profile))
+                        .filter(|&op| {
+                            Operation::for_job(op).is_some_and(|op| rule.grants(op))
+                                && chip_can_run(chip, op, profile)
+                        })
                         .collect();
                     return Self {
                         rule: Some(rule),
                         blocked: enabled.is_empty().then_some(Blocked::Package),
+                        contacts: !enabled.is_empty() && profile.pin_check_gate_applies(chip),
                         enabled,
                     };
                 }
@@ -148,6 +157,7 @@ impl ChipSupport {
             rule: None,
             blocked: Some(blocked),
             enabled: Vec::new(),
+            contacts: false,
         }
     }
 
@@ -159,6 +169,9 @@ impl ChipSupport {
     }
 
     pub fn allows(&self, operation: JobOperation) -> bool {
+        if operation == JobOperation::CheckContacts {
+            return self.contacts;
+        }
         self.enabled.contains(&operation)
     }
 
@@ -169,6 +182,9 @@ impl ChipSupport {
         }
         if self.allows(operation) {
             return "";
+        }
+        if operation == JobOperation::CheckContacts && !self.enabled.is_empty() {
+            return NO_CONTACT_CHECK;
         }
         match self.blocked {
             Some(Blocked::Model) => UNQUALIFIED_MODEL,
@@ -183,15 +199,24 @@ impl ChipSupport {
         if self.enabled.is_empty() {
             return None;
         }
-        let spec = profile.zif();
         let pin_count = usize::from(chip.package_details.pin_count);
         Some(ZifPlacement {
-            socket_pins: spec.pins,
+            socket_pins: profile.socket_pins(),
             chip_pin_to_socket: (1..=pin_count)
-                .filter_map(|pin| device_to_zif(&spec, pin, pin_count))
+                .filter_map(|pin| socket_position(chip, profile, pin))
                 .collect(),
         })
     }
+}
+
+/// The ZIF socket position of a chip pin with the chip placed directly in
+/// the socket, as the placement diagram shows it.
+pub fn socket_position(chip: &Device, profile: ModelProfile, chip_pin: usize) -> Option<usize> {
+    device_to_zif(
+        &profile.zif(),
+        chip_pin,
+        usize::from(chip.package_details.pin_count),
+    )
 }
 
 /// Conditions that follow from the chip and the job engine, whatever the tier.
@@ -213,6 +238,8 @@ fn chip_can_run(chip: &Device, operation: JobOperation, profile: ModelProfile) -
             chip.flags.can_erase && chip.blank_value == 0xff && profile.pin_check_gate_applies(chip)
         }
         JobOperation::Read | JobOperation::BlankCheck | JobOperation::Verify => true,
+        // Offered by `ChipSupport::resolve` from the other operations.
+        JobOperation::CheckContacts => false,
     }
 }
 

@@ -27,16 +27,19 @@ pub enum Operation {
     SramTest,
 }
 
-impl From<JobOperation> for Operation {
-    fn from(operation: JobOperation) -> Self {
-        match operation {
+impl Operation {
+    /// The rule operation that grants a chip job. The contact check has
+    /// none: it follows from the operations a rule grants.
+    pub fn for_job(operation: JobOperation) -> Option<Self> {
+        Some(match operation {
             JobOperation::ReadId => Self::ReadId,
             JobOperation::Read => Self::Read,
             JobOperation::BlankCheck => Self::BlankCheck,
             JobOperation::Verify => Self::Verify,
             JobOperation::Program => Self::Program,
             JobOperation::Erase => Self::Erase,
-        }
+            JobOperation::CheckContacts => return None,
+        })
     }
 }
 

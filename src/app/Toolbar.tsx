@@ -9,6 +9,7 @@ import {
     Fingerprint,
     type Icon,
     Lightning,
+    PlugsConnected,
     Selection,
     SidebarSimple,
     Stack,
@@ -31,6 +32,7 @@ const operationIcons: Record<JobOperation, Icon> = {
     readId: Fingerprint,
     blankCheck: Selection,
     erase: Eraser,
+    checkContacts: PlugsConnected,
 };
 
 function isFullscreen() {
@@ -198,6 +200,10 @@ export default function Toolbar({
                                     {operationButton("readId", "menu-item")}
                                     {operationButton("blankCheck", "menu-item")}
                                     {operationButton("read", "menu-item", true)}
+                                    {operationButton(
+                                        "checkContacts",
+                                        "menu-item",
+                                    )}
                                     <div className="menu-separator" />
                                     {operationButton("erase", "menu-item")}
                                 </div>

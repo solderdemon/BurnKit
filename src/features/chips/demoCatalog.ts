@@ -83,6 +83,7 @@ export function demoChip({
             program: read,
             erase: read,
             verify: read,
+            checkContacts: read,
         },
     };
 }

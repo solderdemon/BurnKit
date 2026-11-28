@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useTranslation } from "../../shared/i18n";
 import type { ZifPlacement } from "../../shared/contracts";
 import "./chips.css";
@@ -8,6 +9,10 @@ const pitch = 9;
 const bodyTop = 20;
 const bodyPad = 8;
 
+/**
+ * The chip in the ZIF socket. `badPins` are chip pins without contact: they
+ * are drawn hatched and numbered, and listed in text for screen readers.
+ */
 export default function SocketDiagram({
     placement,
     badPins,
@@ -18,6 +23,7 @@ export default function SocketDiagram({
     compact?: boolean;
 }) {
     const t = useTranslation();
+    const hatchId = `zif-hatch-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
     const half = placement.socketPins / 2;
     const firstSocketPin = placement.chipPinToSocket[0];
     const lastChipRow = placement.chipPinToSocket.length / 2;
@@ -33,17 +39,25 @@ export default function SocketDiagram({
         },
     );
     const chipPins = placement.chipPinToSocket.length;
+    const missing = contacts.filter(({ chipPin }) => badPins.includes(chipPin));
+    const missingList = [...missing]
+        .sort((a, b) => a.chipPin - b.chipPin)
+        .map(({ chipPin, socketPin }) =>
+            t("chips.pinAtSocket", { pin: chipPin, socket: socketPin }),
+        )
+        .join(", ");
     const rowY = (row: number) => bodyTop + bodyPad + pitch * (row - 0.5);
     const bodyHeight = half * pitch + bodyPad * 2;
     const bodyBottom = bodyTop + bodyHeight;
     const chipTop = rowY(firstSocketPin) - pitch / 2 + 0.5;
     const chipBottom = rowY(firstSocketPin + lastChipRow - 1) + pitch / 2 - 0.5;
+    // A pin without contact carries its own number label.
     const corners = [
         { pin: 1, left: true, y: chipTop },
         { pin: chipPins, left: false, y: chipTop },
         { pin: lastChipRow, left: true, y: chipBottom },
         { pin: lastChipRow + 1, left: false, y: chipBottom },
-    ];
+    ].filter(({ pin }) => !badPins.includes(pin));
 
     return (
         <figure className={compact ? "zif-figure zif-compact" : "zif-figure"}>
@@ -52,6 +66,26 @@ export default function SocketDiagram({
                     viewBox={`0 0 ${width} ${bodyBottom + 36}`}
                     role="presentation"
                 >
+                    <defs>
+                        <pattern
+                            id={hatchId}
+                            width={3}
+                            height={3}
+                            patternUnits="userSpaceOnUse"
+                            patternTransform="rotate(45)"
+                        >
+                            <rect
+                                className="zif-hatch-ground"
+                                width={3}
+                                height={3}
+                            />
+                            <rect
+                                className="zif-hatch-line"
+                                width={1.5}
+                                height={3}
+                            />
+                        </pattern>
+                    </defs>
                     <text className="zif-label" x={center} y={11}>
                         {t("chips.usbEnd")}
                     </text>
@@ -129,6 +163,11 @@ export default function SocketDiagram({
                                         width={14}
                                         height={4}
                                         rx={1}
+                                        style={
+                                            state === "missing"
+                                                ? { fill: `url(#${hatchId})` }
+                                                : undefined
+                                        }
                                     />
                                 )}
                             </g>
@@ -159,6 +198,20 @@ export default function SocketDiagram({
                     >
                         DIP-{chipPins}
                     </text>
+                    {missing.map(({ chipPin, left, row }) => (
+                        <text
+                            key={`missing-${chipPin}`}
+                            className={
+                                left
+                                    ? "zif-number zif-missing-number zif-label-end"
+                                    : "zif-number zif-missing-number zif-label-start"
+                            }
+                            x={left ? 26 : 124}
+                            y={rowY(row) + 3}
+                        >
+                            ×{chipPin}
+                        </text>
+                    ))}
                     {corners.map(({ pin, left, y }) => (
                         <text
                             key={pin}
@@ -181,6 +234,14 @@ export default function SocketDiagram({
                 </svg>
             </div>
             <figcaption>
+                {missing.length > 0 && (
+                    <span className="zif-missing-list">
+                        {t("chips.pinsWithoutContact", {
+                            count: missing.length,
+                            pins: missingList,
+                        })}
+                    </span>
+                )}
                 <strong>{t("chips.pin1Zif", { pin: firstSocketPin })}</strong>
                 <p>
                     {t(

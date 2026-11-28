@@ -21,7 +21,10 @@ import {
     runChipJob,
     simulateChipJob,
 } from "./chipJobs";
+import { contactSummary } from "./contactCheck";
+import { phaseDetail, preflightDetail } from "./jobPhases";
 import { unstableSummary } from "./stableRead";
+import type { PlacementIssue } from "../chips/PlacementDialog";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
@@ -63,10 +66,7 @@ export function useChipJobWorkflow({
     const [stableReadOpen, setStableReadOpen] = useState(false);
     const [destructiveConfirmed, setDestructiveConfirmed] = useState(false);
     const [placementOpen, setPlacementOpen] = useState(false);
-    const [placementIssue, setPlacementIssue] = useState<{
-        message: string;
-        badPins: number[];
-    }>();
+    const [placementIssue, setPlacementIssue] = useState<PlacementIssue>();
     const [chipJobActive, setChipJobActive] = useState(false);
     const [programDialog, setProgramDialog] = useState<{
         chip: ChipDetail;
@@ -115,7 +115,7 @@ export function useChipJobWorkflow({
         };
         const destructive = operation === "program" || operation === "erase";
         const programming = operation === "program";
-        const preflight = t("operations.checkingProgrammerAndChip");
+        const preflight = preflightDetail(operation, t);
         if (programming) setProgramLog([preflight]);
         setBusy(true);
         setChipJobActive(true);
@@ -128,33 +128,13 @@ export function useChipJobWorkflow({
         record(title, preflight, "running");
 
         function progressChanged(update: JobProgress) {
-            const { phase, bytesDone, bytesTotal, pass, passCount } = update;
-            const checkingBlank =
-                phase === "verification" && bytesTotal === null;
+            const { bytesDone, bytesTotal } = update;
             setProgress(
                 bytesDone !== null && bytesTotal
                     ? Math.floor((bytesDone * 100) / bytesTotal)
                     : null,
             );
-            const detail = {
-                preflight,
-                erase: t("operations.erasingCodeMemory"),
-                transfer:
-                    operation === "program"
-                        ? t("operations.writingCodeMemory")
-                        : operation === "blankCheck"
-                          ? t("operations.checkingForProgrammedBytes")
-                          : pass && passCount
-                            ? t("operations.readingPass", {
-                                  pass,
-                                  count: passCount,
-                              })
-                            : t("operations.readingCodeMemory"),
-                verification: !checkingBlank
-                    ? t("operations.verifyingBuffer")
-                    : t("operations.checkingErasedCodeMemory"),
-                cleanup: t("operations.endingProgrammerTransaction"),
-            }[phase];
+            const detail = phaseDetail(operation, update, t);
             if (programming) {
                 setProgramLog((current) =>
                     current[current.length - 1] === detail
@@ -178,8 +158,8 @@ export function useChipJobWorkflow({
             record(title, summary, state);
         };
 
-        function showPlacement(message: string, badPins: number[] = []) {
-            setPlacementIssue({ message, badPins });
+        function showPlacement(issue: PlacementIssue) {
+            setPlacementIssue(issue);
             if (operation !== "program") setPlacementOpen(true);
         }
 
@@ -224,7 +204,8 @@ export function useChipJobWorkflow({
                         },
                     );
                     finish(detail, result.matches ? "success" : "error");
-                    if (!result.matches) showPlacement(detail);
+                    if (!result.matches)
+                        showPlacement({ message: detail, badPins: [] });
                     break;
                 }
                 case "blankCheck":
@@ -247,11 +228,9 @@ export function useChipJobWorkflow({
                     break;
                 case "pinContact": {
                     setObservedId(null);
-                    const detail = t("operations.missingContactOnChipPins", {
-                        pins: result.badPins.join(", "),
-                    });
-                    finish(detail, "error");
-                    showPlacement(detail, result.badPins);
+                    const summary = contactSummary(result, t);
+                    finish(summary.detail, summary.state);
+                    if (summary.placement) showPlacement(summary.placement);
                     break;
                 }
                 case "success": {
@@ -303,7 +282,8 @@ export function useChipJobWorkflow({
                 }
                 case "operationError":
                     if (result.requiresReconnect) resetConnection();
-                    if (result.checkPlacement) showPlacement(result.message);
+                    if (result.checkPlacement)
+                        showPlacement({ message: result.message, badPins: [] });
                     finish(
                         `${result.targetMayHaveChanged ? `${t("operations.chipContentsMayHaveChanged").trim()} ` : ""}${t(result.message)}`,
                         "error",
