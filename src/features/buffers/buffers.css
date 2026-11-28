@@ -70,6 +70,12 @@
 .buffer-meta code {
     font-family: var(--mono);
 }
+.buffer-stable {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--success-text);
+}
 .buffer-message,
 .buffer-warning {
     display: flex;

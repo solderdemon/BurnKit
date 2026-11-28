@@ -67,7 +67,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [ ] Qualify I²C (24-series), Microwire (93-series), and SPI (25/95-series) EEPROMs.
 - [ ] Qualify 27-series EPROMs, 28-series EEPROMs, and the remaining parallel NOR families.
 - [x] Open and save Intel HEX and S-Record, with address and checksum validation and a preview of offsets and gaps.
-- [ ] Add stable reads. Deferred until the T48 smoke test passes.
+- [ ] Add stable reads. The code and scripted tests are in; confirmation on a physical T48 is pending.
 - [x] Add image-versus-dump comparison with difference navigation, and a byte inspector.
 - [ ] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram. Deferred until the T48 smoke test passes.
 - [ ] Validate the SRAM tests on the AS6C62256-55PCN and AS6C6264-55PCN.

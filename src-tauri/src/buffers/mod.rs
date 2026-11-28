@@ -46,6 +46,20 @@ pub struct BufferMetadata {
     format: Option<ImageFormat>,
     /// Address facts for images read from Intel HEX or S-Record.
     layout: Option<Box<ImageLayout>>,
+    /// For a dump from a stable read, the number of passes that agreed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stable_passes: Option<u8>,
+}
+
+#[cfg(test)]
+impl BufferMetadata {
+    pub fn reference(&self) -> &BufferReference {
+        &self.reference
+    }
+
+    pub fn stable_passes(&self) -> Option<u8> {
+        self.stable_passes
+    }
 }
 
 /// Where a buffer came from, recorded in its metadata.
@@ -55,6 +69,7 @@ struct Origin {
     region: &'static str,
     format: Option<ImageFormat>,
     layout: Option<ImageLayout>,
+    stable_passes: Option<u8>,
 }
 
 struct Buffer {
@@ -161,6 +176,7 @@ impl BufferStore {
             region: origin.region.into(),
             format: origin.format,
             layout: origin.layout.map(Box::new),
+            stable_passes: origin.stable_passes,
         };
         let slot = match kind {
             BufferKind::Image => &mut buffers.image,
@@ -235,7 +251,13 @@ impl BufferStore {
     }
 
     /// Call after a complete read and successful transaction cleanup.
-    pub fn publish_dump(&self, chip: &Device, bytes: Vec<u8>) -> Result<BufferMetadata, String> {
+    /// `stable_passes` records how many passes of a stable read agreed.
+    pub fn publish_dump(
+        &self,
+        chip: &Device,
+        bytes: Vec<u8>,
+        stable_passes: Option<u8>,
+    ) -> Result<BufferMetadata, String> {
         validate_size(bytes.len(), chip.code_memory_bytes())?;
         let origin = Origin {
             source: format!("{} dump", chip.name),
@@ -247,6 +269,7 @@ impl BufferStore {
             },
             format: None,
             layout: None,
+            stable_passes,
         };
         self.publish(BufferKind::Dump, origin, bytes)
     }
@@ -313,5 +336,6 @@ fn image_origin(source: String, format: ImageFormat, layout: Option<ImageLayout>
         },
         format: Some(format),
         layout,
+        stable_passes: None,
     }
 }

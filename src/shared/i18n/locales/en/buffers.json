@@ -105,5 +105,7 @@
     "u16le": "16-bit LE",
     "u16be": "16-bit BE",
     "u32le": "32-bit LE",
-    "u32be": "32-bit BE"
+    "u32be": "32-bit BE",
+    "stableDump": "Stable · {{count}} passes",
+    "stableDumpHint": "All {{count}} passes of a stable read were identical."
 }

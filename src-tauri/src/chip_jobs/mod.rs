@@ -1,5 +1,11 @@
+//! Chip jobs: validation, the programmer transaction, and the result.
+
+mod stable;
+#[cfg(test)]
+mod tests;
+mod updates;
+
 use std::{
-    collections::VecDeque,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, Mutex, atomic::Ordering},
 };
@@ -23,82 +29,14 @@ use crate::{
     pld,
     programmer::HardwareLock,
     support::{self, ChipSupport, UNQUALIFIED_MODEL},
-    trace::{JobTrace, JobTraces},
+    trace::JobTraces,
     transaction::{self, TransactionError},
 };
-
-const HISTORY_LIMIT: usize = 16;
+use updates::{JobHistory, JobUpdates};
 
 #[derive(Default)]
 pub struct ChipJobs {
     history: Mutex<JobHistory>,
-}
-
-#[derive(Default)]
-struct JobHistory {
-    last_id: u64,
-    statuses: VecDeque<(String, JobStatus)>,
-}
-
-impl JobHistory {
-    fn start(&mut self) -> JobProgress {
-        self.last_id += 1;
-        let progress = JobProgress {
-            job_id: self.last_id.to_string(),
-            phase: JobPhase::Preflight,
-            bytes_done: None,
-            bytes_total: None,
-        };
-        self.statuses.push_back((
-            progress.job_id.clone(),
-            JobStatus::Running {
-                progress: progress.clone(),
-            },
-        ));
-        if self.statuses.len() > HISTORY_LIMIT {
-            self.statuses.pop_front();
-        }
-        progress
-    }
-}
-
-struct JobUpdates {
-    jobs: Arc<ChipJobs>,
-    id: String,
-    events: Channel<JobProgress>,
-    trace: JobTrace,
-}
-
-impl JobUpdates {
-    fn progress(&self, phase: JobPhase, bytes: Option<(usize, usize)>) {
-        let progress = JobProgress {
-            job_id: self.id.clone(),
-            phase,
-            bytes_done: bytes.map(|(done, _)| done as u64),
-            bytes_total: bytes.map(|(_, total)| total as u64),
-        };
-        if let Ok(mut history) = self.jobs.history.lock()
-            && let Some((id, status)) = history.statuses.back_mut()
-            && *id == self.id
-        {
-            *status = JobStatus::Running {
-                progress: progress.clone(),
-            };
-        }
-        let _ = self.events.send(progress);
-    }
-
-    fn byte_progress(&self, phase: JobPhase, total: usize) -> impl FnMut(usize, usize) + '_ {
-        self.progress(phase.clone(), Some((0, total)));
-        let mut last_percent = 0;
-        move |done, total| {
-            let percent = done * 100 / total.max(1);
-            if percent > last_percent {
-                last_percent = percent;
-                self.progress(phase.clone(), Some((done, total)));
-            }
-        }
-    }
 }
 
 fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), JobRejection> {
@@ -121,6 +59,7 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
             "This operation does not use a buffer."
         }));
     }
+    stable::validate(request).map_err(invalid_request)?;
     if request.operation.is_destructive() && !request.confirmed {
         return Err(invalid_request(
             "Confirm the destructive operation before starting.",
@@ -132,6 +71,34 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
         });
     }
     Ok(())
+}
+
+/// The bundled chip for a validated request, if its support tier allows
+/// the operation. A stable read is a Read, so it is admitted exactly where
+/// Read is.
+fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Device, JobRejection> {
+    let chip = support::find(&request.chip_name, profile.model()).map_err(|error| {
+        JobRejection::Unavailable {
+            message: error.to_string(),
+        }
+    })?;
+    if !ChipSupport::resolve(&chip, profile).allows(request.operation) {
+        return Err(JobRejection::Unavailable {
+            message: "The bundled chip profile does not support this operation.".into(),
+        });
+    }
+    if request.region
+        != if pld::fuse_count(&chip).is_some() {
+            "fuses"
+        } else {
+            "code"
+        }
+    {
+        return Err(invalid_request(
+            "The selected memory region does not match the chip.",
+        ));
+    }
+    Ok(chip)
 }
 
 fn invalid_request(message: impl Into<String>) -> JobRejection {
@@ -154,27 +121,7 @@ pub async fn start_job(
     validate_request(&request, profile)?;
     let reservation = hardware.reserve()?;
     let paths = support::bundled_database();
-    let chip = support::find(&request.chip_name, profile.model()).map_err(|error| {
-        JobRejection::Unavailable {
-            message: error.to_string(),
-        }
-    })?;
-    if !ChipSupport::resolve(&chip, profile).allows(request.operation) {
-        return Err(JobRejection::Unavailable {
-            message: "The bundled chip profile does not support this operation.".into(),
-        });
-    }
-    if request.region
-        != if pld::fuse_count(&chip).is_some() {
-            "fuses"
-        } else {
-            "code"
-        }
-    {
-        return Err(invalid_request(
-            "The selected memory region does not match the chip.",
-        ));
-    }
+    let chip = admit(&request, profile)?;
     let image = request
         .image
         .as_ref()
@@ -194,12 +141,12 @@ pub async fn start_job(
         .start();
     let id = progress.job_id.clone();
     let _ = on_progress.send(progress);
-    let updates = JobUpdates {
-        jobs: Arc::clone(&jobs),
-        trace: traces.begin_chip_job(&id, &request.operation, &request.chip_name),
-        id: id.clone(),
-        events: on_progress,
-    };
+    let updates = JobUpdates::new(
+        Arc::clone(&jobs),
+        id.clone(),
+        on_progress,
+        traces.begin_chip_job(&id, &request.operation, &request.chip_name),
+    );
     let hardware = hardware.inner().clone();
     let buffers = Arc::clone(&buffers);
     let target = ChipTarget {
@@ -207,6 +154,7 @@ pub async fn start_job(
         paths,
         image,
         operation: request.operation,
+        passes: request.passes,
         model: profile.model(),
     };
     tauri::async_runtime::spawn_blocking(move || {
@@ -253,7 +201,11 @@ pub async fn job_status(id: String, jobs: State<'_, Arc<ChipJobs>>) -> Result<Jo
 }
 
 enum ChipOutcome {
-    Dump(Vec<u8>),
+    /// A complete read; `stable_passes` is set when that many passes agreed.
+    Dump {
+        bytes: Vec<u8>,
+        stable_passes: Option<u8>,
+    },
     Report(JobResult),
 }
 
@@ -262,6 +214,8 @@ struct ChipTarget {
     paths: DatabasePaths,
     image: Option<Arc<[u8]>>,
     operation: JobOperation,
+    /// The pass count of a stable read.
+    passes: Option<u8>,
     /// The model the request was validated for.
     model: ProgrammerModel,
 }
@@ -273,10 +227,29 @@ fn run(
     buffers: &BufferStore,
     target_may_have_changed: &mut bool,
 ) -> JobResult {
-    let mut handle = match updates.trace.open() {
-        Ok(handle) => handle,
-        Err(error) => return operation_error(error.to_string(), true, false, false),
-    };
+    match updates.trace.open() {
+        Ok(handle) => execute(
+            handle,
+            target,
+            updates,
+            hardware,
+            buffers,
+            target_may_have_changed,
+        ),
+        Err(error) => operation_error(error.to_string(), true, false, false),
+    }
+}
+
+/// Runs the job on an opened programmer. A dump is published only after a
+/// complete read and a clean end of the transaction.
+fn execute(
+    mut handle: MiniproHandle,
+    target: &ChipTarget,
+    updates: &JobUpdates,
+    hardware: &HardwareLock,
+    buffers: &BufferStore,
+    target_may_have_changed: &mut bool,
+) -> JobResult {
     if handle.info.model != target.model {
         return operation_error(
             format!("Expected a {}. Found {}.", target.model, handle.info.model),
@@ -309,7 +282,10 @@ fn run(
     );
 
     match outcome {
-        Ok(ChipOutcome::Dump(bytes)) => match buffers.publish_dump(&target.chip, bytes) {
+        Ok(ChipOutcome::Dump {
+            bytes,
+            stable_passes,
+        }) => match buffers.publish_dump(&target.chip, bytes, stable_passes) {
             Ok(buffer) => JobResult::ReadComplete { buffer },
             Err(reason) => operation_error(reason, false, false, false),
         },
@@ -389,11 +365,12 @@ fn transfer(
     }
 
     match operation {
-        JobOperation::Read => {
-            let mut progress = updates.byte_progress(JobPhase::Transfer, chip.code_memory_bytes());
-            let bytes = operations::read_chip_buffer(handle, 0, Some(&mut progress))?;
-            Ok(ChipOutcome::Dump(bytes))
-        }
+        JobOperation::Read => stable::read_region(
+            updates,
+            target.passes,
+            chip.code_memory_bytes(),
+            |progress| operations::read_chip_buffer(handle, 0, Some(progress)),
+        ),
         JobOperation::BlankCheck => {
             updates.progress(JobPhase::Transfer, None);
             blank_check_result(operations::blank_check(handle), chip.blank_value as u8)
@@ -472,18 +449,14 @@ fn transfer_pld(
         pld::write(handle, chip, image, &mut progress)?;
         restart(handle)?;
     }
-    let mut progress = updates.byte_progress(
-        if target.operation == JobOperation::Read {
-            JobPhase::Transfer
-        } else {
-            JobPhase::Verification
-        },
-        pld::read_row_count(chip)?,
-    );
-    let actual = pld::read(handle, chip, &mut progress)?;
+    let rows = pld::read_row_count(chip)?;
     if target.operation == JobOperation::Read {
-        return Ok(ChipOutcome::Dump(actual));
+        return stable::read_region(updates, target.passes, rows, |progress| {
+            pld::read(handle, chip, progress)
+        });
     }
+    let mut progress = updates.byte_progress(JobPhase::Verification, rows);
+    let actual = pld::read(handle, chip, &mut progress)?;
     let image = target
         .image
         .as_deref()
@@ -565,128 +538,5 @@ fn operation_error(
         target_may_have_changed,
         requires_reconnect,
         check_placement,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const QUALIFIED_CHIP: &str = "SST39SF040";
-
-    #[test]
-    fn jobs_are_unavailable_on_unqualified_models() {
-        let request = JobRequest {
-            operation: JobOperation::Read,
-            chip_name: QUALIFIED_CHIP.into(),
-            connection: ConnectionMethod::Zif,
-            region: "code".into(),
-            image: None,
-            confirmed: false,
-        };
-        assert!(validate_request(&request, ModelProfile::new(ProgrammerModel::T48)).is_ok());
-        for model in [
-            ProgrammerModel::T56,
-            ProgrammerModel::T76,
-            ProgrammerModel::Tl866iiPlus,
-        ] {
-            assert!(matches!(
-                validate_request(&request, ModelProfile::new(model)),
-                Err(JobRejection::Unavailable { .. })
-            ));
-        }
-    }
-
-    #[test]
-    fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() {
-        let t48 = ModelProfile::new(ProgrammerModel::T48);
-        let mut request = JobRequest {
-            operation: JobOperation::Read,
-            chip_name: QUALIFIED_CHIP.into(),
-            connection: ConnectionMethod::Zif,
-            region: "code".into(),
-            image: None,
-            confirmed: false,
-        };
-        assert!(validate_request(&request, t48).is_ok());
-        request.operation = JobOperation::Program;
-        assert!(matches!(
-            validate_request(&request, t48),
-            Err(JobRejection::InvalidRequest { .. })
-        ));
-        request.image = Some(crate::jobs::BufferReference {
-            id: "image".into(),
-            revision: 1,
-        });
-        assert!(matches!(
-            validate_request(&request, t48),
-            Err(JobRejection::InvalidRequest { .. })
-        ));
-        request.confirmed = true;
-        assert!(validate_request(&request, t48).is_ok());
-        request.image = None;
-        request.operation = JobOperation::ReadId;
-        request.chip_name = "SST39SF040@PLCC32".into();
-        assert!(matches!(
-            validate_request(&request, t48),
-            Err(JobRejection::Unavailable { .. })
-        ));
-        request.chip_name = QUALIFIED_CHIP.into();
-        request.connection = ConnectionMethod::Icsp;
-        assert!(matches!(
-            validate_request(&request, t48),
-            Err(JobRejection::InvalidRequest { .. })
-        ));
-    }
-
-    #[test]
-    fn verification_distinguishes_byte_mismatch_from_interruption() {
-        assert_eq!(
-            verification_result(
-                Err(MiniproError::VerifyFailed {
-                    address: 0x7ffff,
-                    expected: 0x5a,
-                    actual: 0xff,
-                }),
-                JobOperation::Program,
-                524_288,
-            )
-            .unwrap(),
-            JobResult::VerificationMismatch {
-                address: Some(0x7ffff),
-                expected: Some(0x5a),
-                actual: Some(0xff),
-            }
-        );
-        assert!(matches!(
-            verification_result(
-                Err(MiniproError::NoProgrammerFound),
-                JobOperation::Program,
-                524_288,
-            ),
-            Err(MiniproError::NoProgrammerFound)
-        ));
-    }
-
-    #[test]
-    fn blank_nonblank_and_operation_error_are_distinct() {
-        assert_eq!(
-            blank_check_result(Ok(()), 0xFF).unwrap(),
-            JobResult::BlankCheck {
-                blank_value: 0xFF,
-                first_non_blank_address: None
-            }
-        );
-        assert_eq!(
-            blank_check_result(Err(MiniproError::NotBlank { address: 0 }), 0xFF).unwrap(),
-            JobResult::BlankCheck {
-                blank_value: 0xFF,
-                first_non_blank_address: Some(0)
-            }
-        );
-        assert!(matches!(
-            blank_check_result(Err(MiniproError::NoProgrammerFound), 0xFF),
-            Err(MiniproError::NoProgrammerFound)
-        ));
     }
 }

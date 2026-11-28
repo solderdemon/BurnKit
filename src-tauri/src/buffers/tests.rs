@@ -147,8 +147,12 @@ fn dump_and_image_are_independent_and_jobs_capture_only_compatible_revisions() {
     std::fs::write(&path, vec![0xAA; size]).unwrap();
     let short_image = load(&store, &path).unwrap();
 
-    let dump = store.publish_dump(&chip, vec![0xBB; size]).unwrap();
-    assert!(store.publish_dump(&chip, vec![0xCC; size - 1]).is_err());
+    let dump = store.publish_dump(&chip, vec![0xBB; size], None).unwrap();
+    assert!(
+        store
+            .publish_dump(&chip, vec![0xCC; size - 1], None)
+            .is_err()
+    );
     assert_eq!(store.range(&dump.reference, 0, 1).unwrap(), [0xBB]);
     assert_eq!(store.range(&short_image.reference, 0, 1).unwrap(), [0xAA]);
 

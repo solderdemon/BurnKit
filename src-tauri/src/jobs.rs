@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::buffers::BufferMetadata;
+use crate::buffers::{BufferMetadata, compare::Run};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +43,10 @@ pub struct JobRequest {
     pub image: Option<BufferReference>,
     #[serde(default)]
     pub confirmed: bool,
+    /// Set for a stable read: Read the region this many times and accept
+    /// it only when every pass agrees. `None` is a single read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passes: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +73,11 @@ pub struct JobProgress {
     pub phase: JobPhase,
     pub bytes_done: Option<u64>,
     pub bytes_total: Option<u64>,
+    /// The one-based pass of a stable read in progress, and the pass count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pass: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pass_count: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,6 +105,8 @@ pub enum JobResult {
     Success {
         message: String,
     },
+    /// A stable read whose passes disagreed. Nothing was published.
+    UnstableRead(UnstableReport),
     VerificationMismatch {
         address: Option<u64>,
         expected: Option<u8>,
@@ -107,6 +118,21 @@ pub enum JobResult {
         requires_reconnect: bool,
         check_placement: bool,
     },
+}
+
+/// Where the passes of a stable read disagreed. Every later pass is
+/// compared with pass 1; an address differs when any pass disagrees there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnstableReport {
+    pub passes: u8,
+    /// The one-based passes whose bytes differ from pass 1.
+    pub differing_passes: Vec<u8>,
+    pub differing_bytes: u64,
+    pub run_count: u64,
+    /// The first runs of differing addresses, bounded; `run_count` covers all.
+    pub runs: Vec<Run>,
+    pub last_address: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +177,7 @@ mod tests {
                 revision: 42,
             }),
             confirmed: true,
+            passes: None,
         };
         let json = serde_json::to_value(&request).unwrap();
         assert_eq!(json["chipName"], "example (DIP8)");

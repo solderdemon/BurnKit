@@ -67,5 +67,21 @@
     "disconnectErase": "Programmer disconnected during erase.",
     "disconnectVerify": "Programmer disconnected during verification.",
     "disconnectTransfer": "Programmer disconnected during transfer.",
-    "eraseAction": "Erase"
+    "eraseAction": "Erase",
+    "stableRead": "Stable Read",
+    "stableReadMenu": "Stable Read…",
+    "stableReadTitle": "Stable Read {{name}}",
+    "stableReadExplanation": "BurnKit reads the chip several times in one session and compares every pass with the first. The result becomes the chip dump only when all passes are identical.",
+    "stableReadPasses": "Passes",
+    "stableReadNotice": "If any pass differs, BurnKit shows where and keeps the current chip dump.",
+    "startStableRead": "Read {{count}} times",
+    "readingPass": "Reading pass {{pass}} of {{count}}…",
+    "stableReadComplete": "Read {{count}} bytes from {{chip}}. All {{passes}} passes identical.",
+    "unstableRead": "Unstable read: the {{total}} passes did not agree (differing from pass 1: pass {{passes}}). Differences: {{bytes}} in {{runs}}, at {{addresses}}{{more}}. The chip dump was not changed.",
+    "unstableRun": "{{address}} ({{count}} bytes)",
+    "unstableMoreRuns": " and {{count}} more",
+    "unstableBytes_one": "{{value}} byte",
+    "unstableBytes_other": "{{value}} bytes",
+    "unstableRuns_one": "{{value}} run",
+    "unstableRuns_other": "{{value}} runs"
 }

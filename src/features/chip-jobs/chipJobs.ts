@@ -11,6 +11,7 @@ import type {
 } from "../../shared/contracts";
 
 import { demoBlankCrc32 } from "../buffers/bufferClient";
+import { simulateStableRead } from "./stableRead";
 
 export const operationLabels: Record<JobOperation, string> = {
     read: "Read",
@@ -27,7 +28,8 @@ export type DemoResponse =
     | "wrongId"
     | "badContact"
     | "disconnect"
-    | "mismatch";
+    | "mismatch"
+    | "unstable";
 
 function delay(ms: number) {
     return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -166,6 +168,14 @@ export async function simulateChipJob(
             matches: scenario !== "wrongId",
         };
     }
+    if (request.passes) {
+        return simulateStableRead(
+            request.passes,
+            scenario,
+            demoDump(scenario),
+            onProgress,
+        );
+    }
     if (destructive) {
         onProgress({
             jobId,
@@ -230,18 +240,19 @@ export async function simulateChipJob(
             firstNonBlankAddress: scenario === "blank" ? null : 1,
         };
     }
+    return { kind: "readComplete", buffer: demoDump(scenario) };
+}
+
+function demoDump(scenario: DemoResponse): BufferMetadata {
     return {
-        kind: "readComplete",
-        buffer: {
-            id: "dump",
-            revision: Date.now(),
-            source: "SST39SF040 dump",
-            size: 524288,
-            crc32: scenario === "blank" ? demoBlankCrc32 : "F26E5571",
-            chipName: "SST39SF040",
-            region: "code",
-            format: null,
-            layout: null,
-        },
+        id: "dump",
+        revision: Date.now(),
+        source: "SST39SF040 dump",
+        size: 524288,
+        crc32: scenario === "blank" ? demoBlankCrc32 : "F26E5571",
+        chipName: "SST39SF040",
+        region: "code",
+        format: null,
+        layout: null,
     };
 }

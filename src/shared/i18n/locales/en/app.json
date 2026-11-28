@@ -47,5 +47,6 @@
     "sRecordFiles": "S-Record",
     "demoImage": "Demo image",
     "demoRawBin": "Raw BIN",
-    "demoBasedHex": "Based Intel HEX with a gap"
+    "demoBasedHex": "Based Intel HEX with a gap",
+    "unstableRead": "Unstable read"
 }

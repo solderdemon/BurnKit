@@ -109,5 +109,7 @@
     "noDataRecords": "The file has no data records.",
     "importNotPending": "This import is no longer pending.",
     "textNotImage": "The file is text but not Intel HEX or S-Record. Use a .bin extension to load it as raw binary.",
-    "filesLargerThan512Mib": "Files larger than 512 MiB are unsupported."
+    "filesLargerThan512Mib": "Files larger than 512 MiB are unsupported.",
+    "passCountReadOnly": "Only Read takes a pass count.",
+    "passCountRange": "A stable read takes 2 to 5 passes."
 }

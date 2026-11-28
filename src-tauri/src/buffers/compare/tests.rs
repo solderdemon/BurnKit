@@ -9,6 +9,7 @@ fn origin(dump: bool) -> Origin {
         region: REGION,
         format: (!dump).then_some(ImageFormat::Bin),
         layout: None,
+        stable_passes: None,
     }
 }
 

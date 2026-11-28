@@ -11,6 +11,7 @@ import {
     Lightning,
     Selection,
     SidebarSimple,
+    Stack,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import LanguageSettings from "./LanguageSettings";
@@ -44,6 +45,7 @@ export default function Toolbar({
     blockedReason,
     onPickChip,
     onOperation,
+    onStableRead,
     onToggleInspector,
 }: {
     chipName: string | null;
@@ -54,6 +56,7 @@ export default function Toolbar({
     blockedReason: (operation: JobOperation) => string | null;
     onPickChip: () => void;
     onOperation: (operation: JobOperation) => void;
+    onStableRead: () => void;
     onToggleInspector: () => void;
 }) {
     const t = useTranslation();
@@ -92,10 +95,16 @@ export default function Toolbar({
         };
     }, [menuOpen]);
 
-    function operationButton(operation: JobOperation, className: string) {
-        const label = t(operationLabels[operation]);
+    function operationButton(
+        operation: JobOperation,
+        className: string,
+        stable = false,
+    ) {
+        const label = stable
+            ? t("operations.stableReadMenu")
+            : t(operationLabels[operation]);
         const reason = blockedReason(operation);
-        const OperationIcon = operationIcons[operation];
+        const OperationIcon = stable ? Stack : operationIcons[operation];
         const inMenu = className === "menu-item";
         return (
             <span title={reason ?? (inMenu ? undefined : label)}>
@@ -107,7 +116,8 @@ export default function Toolbar({
                     aria-label={reason ? `${label}: ${reason}` : label}
                     onClick={() => {
                         setMenuOpen(false);
-                        onOperation(operation);
+                        if (stable) onStableRead();
+                        else onOperation(operation);
                     }}
                 >
                     <OperationIcon size={16} aria-hidden="true" />
@@ -187,6 +197,7 @@ export default function Toolbar({
                                 <div className="menu-popover" role="menu">
                                     {operationButton("readId", "menu-item")}
                                     {operationButton("blankCheck", "menu-item")}
+                                    {operationButton("read", "menu-item", true)}
                                     <div className="menu-separator" />
                                     {operationButton("erase", "menu-item")}
                                 </div>

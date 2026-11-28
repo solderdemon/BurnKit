@@ -1,9 +1,9 @@
 //! Totals and a capped, sorted index of differing runs.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A maximal range of consecutive differing addresses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Run {
     pub start: usize,
@@ -25,7 +25,7 @@ impl Run {
 
 /// Collects differing addresses in ascending order. Totals stay exact; the
 /// run list stops growing at `limit` entries so memory stays bounded.
-pub(super) struct IndexBuilder {
+pub(crate) struct IndexBuilder {
     limit: usize,
     runs: Vec<Run>,
     open: Option<Run>,
@@ -93,7 +93,7 @@ impl IndexBuilder {
     }
 }
 
-pub(super) struct Index {
+pub(crate) struct Index {
     runs: Vec<Run>,
     pub bytes: u64,
     pub count: u64,
@@ -107,6 +107,11 @@ pub(super) struct Index {
 impl Index {
     pub fn indexed(&self) -> usize {
         self.runs.len()
+    }
+
+    /// The indexed runs, in ascending order.
+    pub fn runs(&self) -> &[Run] {
+        &self.runs
     }
 
     /// The first indexed run that starts after `after`, or the first run.

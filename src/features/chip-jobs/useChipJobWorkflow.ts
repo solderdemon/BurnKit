@@ -21,6 +21,7 @@ import {
     runChipJob,
     simulateChipJob,
 } from "./chipJobs";
+import { unstableSummary } from "./stableRead";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
@@ -59,6 +60,7 @@ export function useChipJobWorkflow({
 }) {
     const t = useTranslation();
     const [eraseOpen, setEraseOpen] = useState(false);
+    const [stableReadOpen, setStableReadOpen] = useState(false);
     const [destructiveConfirmed, setDestructiveConfirmed] = useState(false);
     const [placementOpen, setPlacementOpen] = useState(false);
     const [placementIssue, setPlacementIssue] = useState<{
@@ -99,6 +101,7 @@ export function useChipJobWorkflow({
         operation: JobOperation,
         image: BufferMetadata | null,
         confirmed = false,
+        passes?: number,
     ) {
         if (!chip || operationBlock(operation, image)) return;
         const request: JobRequest = {
@@ -108,6 +111,7 @@ export function useChipJobWorkflow({
             region: chip.fuseCount !== null ? "fuses" : "code",
             image: image && { id: image.id, revision: image.revision },
             confirmed,
+            ...(passes ? { passes } : {}),
         };
         const destructive = operation === "program" || operation === "erase";
         const programming = operation === "program";
@@ -117,12 +121,14 @@ export function useChipJobWorkflow({
         setChipJobActive(true);
         setProgress(null);
         setPlacementIssue(undefined);
-        const title = t(operationLabels[operation]);
+        const title = passes
+            ? t("operations.stableRead")
+            : t(operationLabels[operation]);
         const started = performance.now();
         record(title, preflight, "running");
 
         function progressChanged(update: JobProgress) {
-            const { phase, bytesDone, bytesTotal } = update;
+            const { phase, bytesDone, bytesTotal, pass, passCount } = update;
             const checkingBlank =
                 phase === "verification" && bytesTotal === null;
             setProgress(
@@ -138,7 +144,12 @@ export function useChipJobWorkflow({
                         ? t("operations.writingCodeMemory")
                         : operation === "blankCheck"
                           ? t("operations.checkingForProgrammedBytes")
-                          : t("operations.readingCodeMemory"),
+                          : pass && passCount
+                            ? t("operations.readingPass", {
+                                  pass,
+                                  count: passCount,
+                              })
+                            : t("operations.readingCodeMemory"),
                 verification: !checkingBlank
                     ? t("operations.verifyingBuffer")
                     : t("operations.checkingErasedCodeMemory"),
@@ -184,12 +195,21 @@ export function useChipJobWorkflow({
                     }));
                     setActiveBuffer("dump");
                     finish(
-                        t("operations.readBytesFrom", {
-                            count: result.buffer.size.toLocaleString(),
-                            chip: chip.name,
-                        }),
+                        t(
+                            result.buffer.stablePasses
+                                ? "operations.stableReadComplete"
+                                : "operations.readBytesFrom",
+                            {
+                                count: result.buffer.size.toLocaleString(),
+                                chip: chip.name,
+                                passes: result.buffer.stablePasses ?? 1,
+                            },
+                        ),
                         "success",
                     );
+                    break;
+                case "unstableRead":
+                    finish(unstableSummary(result, t), "error");
                     break;
                 case "chipId": {
                     setObservedId(result);
@@ -328,6 +348,8 @@ export function useChipJobWorkflow({
     return {
         eraseOpen,
         setEraseOpen,
+        stableReadOpen,
+        setStableReadOpen,
         destructiveConfirmed,
         setDestructiveConfirmed,
         placementOpen,

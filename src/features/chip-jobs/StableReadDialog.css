@@ -1,0 +1,30 @@
+.pass-choices {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+}
+.pass-choices legend {
+    margin-bottom: 6px;
+    color: var(--muted-text);
+    font-size: 11px;
+}
+.pass-choices label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 52px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    font-variant-numeric: tabular-nums;
+}
+.pass-choices label:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+}
+.pass-choices input {
+    margin: 0;
+    accent-color: var(--accent);
+}

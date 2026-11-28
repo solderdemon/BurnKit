@@ -8,14 +8,15 @@
 //! the end of the shorter buffer are not compared; the summary names the
 //! shorter buffer and how many bytes the other one has beyond it.
 
-mod index;
+pub(crate) mod index;
 mod sides;
 #[cfg(test)]
 mod tests;
 
 use super::{BufferStore, REGION};
 use crate::jobs::BufferReference;
-use index::{Index, IndexBuilder, Run};
+pub use index::Run;
+use index::{Index, IndexBuilder};
 use minipro_core::device::Device;
 use serde::{Deserialize, Serialize};
 use sides::Sides;

@@ -6,6 +6,7 @@ import type { DemoImage } from "../features/buffers/bufferClient";
 import BufferWorkspace from "../features/buffers/BufferWorkspace";
 import ByteInspector from "../features/buffers/inspector/ByteInspector";
 import ConfirmationDialog from "../features/chip-jobs/ConfirmationDialog";
+import StableReadDialog from "../features/chip-jobs/StableReadDialog";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
 import { useChipJobWorkflow } from "../features/chip-jobs/useChipJobWorkflow";
 import ProgramDialog from "../features/chip-jobs/ProgramDialog";
@@ -95,6 +96,8 @@ function App() {
     const {
         eraseOpen,
         setEraseOpen,
+        stableReadOpen,
+        setStableReadOpen,
         destructiveConfirmed,
         setDestructiveConfirmed,
         placementOpen,
@@ -135,13 +138,19 @@ function App() {
                 event.key.toLowerCase() === "f"
             ) {
                 event.preventDefault();
-                if (!placementOpen && !eraseOpen && !programDialog && !busy)
+                if (
+                    !placementOpen &&
+                    !eraseOpen &&
+                    !stableReadOpen &&
+                    !programDialog &&
+                    !busy
+                )
                     setPickerOpen(true);
             }
         }
         window.addEventListener("keydown", shortcuts);
         return () => window.removeEventListener("keydown", shortcuts);
-    }, [placementOpen, eraseOpen, programDialog, busy]);
+    }, [placementOpen, eraseOpen, stableReadOpen, programDialog, busy]);
 
     function simulateDemoState(state: DemoState) {
         const connected = state === "ready" || state === "running";
@@ -189,6 +198,7 @@ function App() {
                 blockedReason={(operation) => operationBlock(operation, buffer)}
                 onPickChip={() => setPickerOpen(true)}
                 onOperation={startOperation}
+                onStableRead={() => setStableReadOpen(true)}
                 onToggleInspector={() => setInspectorOpen(!inspectorOpen)}
             />
             {demo && (
@@ -224,6 +234,7 @@ function App() {
                             pickerOpen ||
                             placementOpen ||
                             eraseOpen ||
+                            stableReadOpen ||
                             programDialog !== null
                         }
                         buffers={buffers}
@@ -309,6 +320,16 @@ function App() {
                     onClose={() => setEraseOpen(false)}
                     onConfirmedChange={setDestructiveConfirmed}
                     onRun={runOperation}
+                />
+            )}
+            {stableReadOpen && chip && (
+                <StableReadDialog
+                    chip={chip}
+                    blocked={operationBlock("read", null)}
+                    onClose={() => setStableReadOpen(false)}
+                    onRun={(passes) =>
+                        void runOperation("read", null, false, passes)
+                    }
                 />
             )}
             {programDialog && (

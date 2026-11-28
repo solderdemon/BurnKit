@@ -27,6 +27,8 @@ export interface JobRequest {
     region: string;
     image: BufferReference | null;
     confirmed: boolean;
+    /** Set for a stable read: the number of passes that must agree. */
+    passes?: number;
 }
 
 export interface JobProgress {
@@ -34,6 +36,20 @@ export interface JobProgress {
     phase: JobPhase;
     bytesDone: number | null;
     bytesTotal: number | null;
+    /** The one-based pass of a stable read, and the pass count. */
+    pass?: number;
+    passCount?: number;
+}
+
+/** Where the passes of a stable read disagreed with pass 1. */
+export interface UnstableReport {
+    passes: number;
+    differingPasses: number[];
+    differingBytes: number;
+    runCount: number;
+    /** The first runs only; runCount covers all of them. */
+    runs: { start: number; length: number }[];
+    lastAddress: number | null;
 }
 
 export type JobResult =
@@ -46,6 +62,7 @@ export type JobResult =
       }
     | { kind: "pinContact"; badPins: number[] }
     | { kind: "success"; message: string }
+    | ({ kind: "unstableRead" } & UnstableReport)
     | {
           kind: "verificationMismatch";
           address: number | null;
@@ -187,6 +204,8 @@ export interface BufferMetadata extends BufferReference {
     /** The file format the image was read from; null for a chip dump. */
     format: ImageFormat | null;
     layout: ImageLayout | null;
+    /** For a dump from a stable read, the number of passes that agreed. */
+    stablePasses?: number;
 }
 
 export interface ImportPreview {

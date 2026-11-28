@@ -1,4 +1,4 @@
-import { Info, Warning } from "@phosphor-icons/react";
+import { Info, ShieldCheck, Warning } from "@phosphor-icons/react";
 import type { BufferMetadata } from "../../shared/contracts";
 import { useTranslation } from "../../shared/i18n";
 import {
@@ -58,6 +58,19 @@ export default function BufferHeader({ buffer }: { buffer: BufferMetadata }) {
                 <span>
                     CRC-32 <code>{buffer.crc32}</code>
                 </span>
+                {buffer.stablePasses && (
+                    <span
+                        className="buffer-stable"
+                        title={t("buffers.stableDumpHint", {
+                            count: buffer.stablePasses,
+                        })}
+                    >
+                        <ShieldCheck size={13} aria-hidden="true" />
+                        {t("buffers.stableDump", {
+                            count: buffer.stablePasses,
+                        })}
+                    </span>
+                )}
             </div>
             {notices.length > 0 && (
                 <p
