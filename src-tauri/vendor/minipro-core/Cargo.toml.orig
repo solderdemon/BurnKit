@@ -16,6 +16,8 @@ default      = ["bundled-db"]
 # work from a bare exe. Distro packaging can disable this and rely on the
 # on-disk search paths instead.
 bundled-db   = []
+# BurnKit: expose `scripted_usb::ScriptedTransport` for downstream tests.
+scripted-usb = []
 
 [dependencies]
 nusb        = "0.1"

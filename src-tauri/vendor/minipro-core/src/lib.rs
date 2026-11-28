@@ -51,6 +51,8 @@ pub mod icsp;
 pub mod operations;
 pub mod prefs;
 pub mod protocol;
+#[cfg(any(test, feature = "scripted-usb"))]
+pub mod scripted_usb;
 pub mod usb;
 pub(crate) mod util;
 pub mod xgpro_fetch;

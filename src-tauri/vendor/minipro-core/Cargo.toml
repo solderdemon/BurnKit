@@ -36,6 +36,7 @@ repository = "https://gitlab.com/arcturus8081/minipro-rs"
 [features]
 bundled-db = []
 default = ["bundled-db"]
+scripted-usb = []
 
 [lib]
 name = "minipro_core"

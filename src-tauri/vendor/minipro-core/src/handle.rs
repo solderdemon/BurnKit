@@ -19,7 +19,10 @@ use crate::{
         tl866iiplus::{get_system_info, Tl866iiPlusProtocol, MIN_FIRMWARE},
         Protocol,
     },
-    usb::{open_programmer, wait_for_disconnect, wait_for_reconnect, UsbDevice},
+    usb::{
+        model_for_pid, open_programmer, wait_for_disconnect, wait_for_reconnect, UsbDevice,
+        UsbTransport,
+    },
 };
 
 /// Top-level programmer session.
@@ -55,9 +58,30 @@ impl MiniproHandle {
         Self::open_inner(true)
     }
 
+    /// Open a session on `transport` instead of real USB (BurnKit).
+    ///
+    /// `pid` stands in for the USB product ID and selects the endpoint
+    /// layout. The transport must answer the system-info query; model,
+    /// firmware, and protocol detection then run exactly as for
+    /// [`open`](Self::open). Re-enumeration ([`reconnect`](Self::reconnect),
+    /// and so firmware updates) fails on such a handle.
+    pub fn open_with_transport(transport: Box<dyn UsbTransport>, pid: u16) -> Result<Self> {
+        let initial_model = model_for_pid(pid).ok_or_else(|| {
+            MiniproError::Protocol(format!("unsupported programmer USB PID {pid:#06x}"))
+        })?;
+        Self::open_on(UsbDevice::from_transport(transport, pid), initial_model, false)
+    }
+
     fn open_inner(allow_bootloader: bool) -> Result<Self> {
         let (usb, initial_model) = open_programmer()?;
+        Self::open_on(usb, initial_model, allow_bootloader)
+    }
 
+    fn open_on(
+        usb: UsbDevice,
+        initial_model: ProgrammerModel,
+        allow_bootloader: bool,
+    ) -> Result<Self> {
         // Query the firmware for the authoritative model/version.
         // TL866A/CS uses a 40-byte response layout (39 in bootloader
         // mode — the hardware_version byte is omitted); others use 41.
@@ -240,6 +264,13 @@ impl MiniproHandle {
     /// Skips the bootloader-mode rejection so the handle can be used in
     /// bootloader mode for firmware updates.
     pub fn reconnect(&mut self, allow_bootloader: bool) -> Result<()> {
+        // A scripted transport cannot re-enumerate; never fall through to
+        // polling and reopening real USB devices.
+        if self.usb.is_scripted() {
+            return Err(MiniproError::Protocol(
+                "cannot reconnect a programmer that runs on a scripted transport".into(),
+            ));
+        }
         let pid = self.usb.pid();
         // Release the old handle before the device re-enumerates.  The
         // TL866A/CS has no USB serial number, so every enumeration reuses
