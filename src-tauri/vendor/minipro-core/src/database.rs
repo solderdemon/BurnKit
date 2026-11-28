@@ -425,6 +425,113 @@ pub fn list_devices_for_model(
     Ok(items)
 }
 
+/// Build the full device record of every entry that
+/// [`list_devices_for_model`] lists, in one pass over each database file.
+///
+/// Each record is the one [`find_device`] returns for that name: the first
+/// matching `<ic>` for the model, logic ICs before `infoic.xml` entries.
+/// Logic IC test vectors are not loaded. Logic ICs without a known voltage,
+/// which `find_device` skips or rejects, have no record.
+pub fn list_device_records_for_model(
+    paths: &DatabasePaths,
+    model: ProgrammerModel,
+) -> Result<Vec<Device>> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    collect_records(&paths.logicic, model, true, &mut out, &mut seen)?;
+    collect_records(&paths.infoic, model, false, &mut out, &mut seen)?;
+    Ok(out)
+}
+
+/// Like `parse_ic`, but builds every matching `<ic>` instead of one.
+fn collect_records(
+    src: &DbSource,
+    model: ProgrammerModel,
+    is_logic: bool,
+    out: &mut Vec<Device>,
+    seen: &mut std::collections::HashSet<String>,
+) -> Result<()> {
+    let xml = src.load()?;
+    let configs = if is_logic {
+        HashMap::new()
+    } else {
+        parse_configs(&xml)?
+    };
+    let mut reader = Reader::from_str(&xml);
+    reader.config_mut().trim_text(true);
+    let mut buf = Vec::new();
+    let expected_db = match model {
+        ProgrammerModel::Tl866a | ProgrammerModel::Tl866cs => DB_ATTR_INFOIC,
+        ProgrammerModel::T76 => DB_ATTR_INFOICT76,
+        _ => DB_ATTR_INFOIC2,
+    };
+    let mut in_correct_db = is_logic;
+    let mut skip_section = false;
+    let mut current_manufacturer = String::new();
+
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+                let tag = e.name();
+                match tag.as_ref() {
+                    b"database" => {
+                        if let Some(db_type) = get_attr_str(e, b"type") {
+                            in_correct_db = db_type.eq_ignore_ascii_case(expected_db)
+                                || (is_logic && db_type.eq_ignore_ascii_case(DB_ATTR_LOGIC));
+                        }
+                    }
+                    b"manufacturer" => {
+                        current_manufacturer = get_attr_str(e, b"name").unwrap_or_default();
+                    }
+                    b"configurations" => skip_section = true,
+                    b"ic" if !skip_section && in_correct_db => {
+                        if !is_logic && !device_matches_model(e, model) {
+                            continue;
+                        }
+                        let Some(raw_name) = get_attr_str(e, b"name") else {
+                            continue;
+                        };
+                        for part in raw_name.split(',').map(str::trim) {
+                            if seen.contains(&part.to_ascii_lowercase()) {
+                                continue;
+                            }
+                            let built = build_device(
+                                e,
+                                part,
+                                &current_manufacturer,
+                                model,
+                                is_logic,
+                                &configs,
+                            );
+                            match built {
+                                Ok(Some(dev)) => {
+                                    seen.insert(part.to_ascii_lowercase());
+                                    out.push(dev);
+                                }
+                                // `find_device` fails for such a logic IC.
+                                Ok(None) | Err(_) if is_logic => {}
+                                Ok(None) => {}
+                                Err(error) => return Err(error),
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(Event::End(ref e)) => {
+                if e.name().as_ref() == b"configurations" {
+                    skip_section = false;
+                }
+            }
+            Ok(Event::Eof) => break,
+            Err(e) => return Err(MiniproError::Xml(e.to_string())),
+            _ => {}
+        }
+        buf.clear();
+    }
+    Ok(())
+}
+
 /// List device names grouped by programmer model in a single XML pass.
 ///
 /// Logic ICs (from `logicic.xml`) are shared across all models and appear in

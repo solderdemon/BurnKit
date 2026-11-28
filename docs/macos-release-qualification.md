@@ -43,7 +43,7 @@ For distribution outside the Mac App Store, configure a Developer ID Application
 
 | Component in the build | License or provenance recorded in the repository |
 | --- | --- |
-| Vendored `minipro-core` 0.14.1 | GPL-3.0-or-later. BurnKit includes local USB timeout changes. The full license is in the [vendored source](../src-tauri/vendor/minipro-core/LICENSE). |
+| Vendored `minipro-core` 0.14.1 | GPL-3.0-or-later. BurnKit includes local changes: USB timeouts, a scripted transport for tests, and a one-pass listing of device records. The full license is in the [vendored source](../src-tauri/vendor/minipro-core/LICENSE). |
 | `infoic.xml.gz` | The XML header states GPL-3.0-or-later and identifies XGPro 12.90 as the source of the T48 catalog entries. Confirm redistribution terms for the catalog data. |
 | `logicic.xml.gz` | Vendored with `minipro-core`. The embedded XML has no license header. Confirm its source and redistribution terms. |
 | React, React DOM, Phosphor Icons | MIT per the installed package metadata. |

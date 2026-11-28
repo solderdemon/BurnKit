@@ -1,8 +1,11 @@
 use super::*;
 use crate::{jobs::JobOperation, model_profile::ModelProfile};
 use chip::CHIP_OPERATIONS;
-use minipro_core::{database::list_devices_for_model, device::ChipType};
-use std::path::Path;
+use minipro_core::{
+    database::{DeviceListItem, list_devices_for_model},
+    device::ChipType,
+};
+use std::{path::Path, sync::LazyLock};
 
 pub(super) const OTHER_MODELS: [ProgrammerModel; 5] = [
     ProgrammerModel::Tl866a,
@@ -14,6 +17,25 @@ pub(super) const OTHER_MODELS: [ProgrammerModel; 5] = [
 
 pub(super) fn t48() -> ModelProfile {
     ModelProfile::new(ProgrammerModel::T48)
+}
+
+/// The T48 catalog list with each entry's bundled record, built once.
+pub(super) static T48_CATALOG: LazyLock<Vec<(DeviceListItem, Option<Device>)>> =
+    LazyLock::new(|| {
+        let mut records = bundled_records(ProgrammerModel::T48).unwrap();
+        list_devices_for_model(&bundled_database(), None, ProgrammerModel::T48)
+            .unwrap()
+            .into_iter()
+            .map(|entry| {
+                let record = records.remove(&entry.name.to_ascii_lowercase());
+                (entry, record)
+            })
+            .collect()
+    });
+
+/// The support the chip picker shows for a T48 catalog entry.
+pub(super) fn listed_support(entry: &DeviceListItem, record: Option<&Device>) -> SupportSummary {
+    named_support(t48(), &entry.name, record).summary()
 }
 
 pub(super) fn enabled(name: &str, profile: ModelProfile) -> Vec<JobOperation> {
@@ -218,10 +240,12 @@ fn previous_candidate(entry: &DeviceListItem) -> bool {
 
 #[test]
 fn explicit_rule_entries_keep_the_previous_allowlist() {
-    let catalog = list_devices_for_model(&bundled_database(), None, ProgrammerModel::T48).unwrap();
     let mut supported = 0;
-    for entry in catalog.iter().filter(|entry| previous_candidate(entry)) {
-        let tier = catalog_support(ProgrammerModel::T48, entry).tier();
+    for (entry, record) in T48_CATALOG
+        .iter()
+        .filter(|(entry, _)| previous_candidate(entry))
+    {
+        let tier = listed_support(entry, record.as_ref()).tier();
         let chip = find(&entry.name, ProgrammerModel::T48).unwrap();
         let support = ChipSupport::resolve(&chip, t48());
         assert!(!support.family_default(), "{}", entry.name);
@@ -259,11 +283,12 @@ fn explicit_rule_entries_keep_the_previous_allowlist() {
 fn no_catalog_entry_is_supported_on_other_models() {
     for model in [ProgrammerModel::T56, ProgrammerModel::T76] {
         let catalog = list_devices_for_model(&bundled_database(), None, model).unwrap();
-        assert!(
-            catalog
-                .iter()
-                .all(|entry| catalog_support(model, entry).tier() == SupportTier::Unavailable)
-        );
+        let profile = ModelProfile::new(model);
+        let records = bundled_records(model).unwrap();
+        assert!(catalog.iter().all(|entry| {
+            let record = records.get(&entry.name.to_ascii_lowercase());
+            named_support(profile, &entry.name, record).summary().tier() == SupportTier::Unavailable
+        }));
         assert!(!may_support(model, "SST39SF040"));
     }
 }

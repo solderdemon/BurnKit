@@ -9,14 +9,15 @@ mod exclusions;
 mod package;
 mod rules;
 
+use crate::model_profile::ModelProfile;
 use minipro_core::{
-    database::{DatabasePaths, DbSource, DeviceListItem, find_device},
+    database::{DatabasePaths, DbSource, find_device, list_device_records_for_model},
     device::{Device, ProgrammerModel},
     error::MiniproError,
 };
 use rules::{Match, Operation, Rule};
 use serde::Serialize;
-use std::sync::LazyLock;
+use std::{collections::HashMap, sync::LazyLock};
 
 pub use chip::ChipSupport;
 pub use package::{ZifPlacement, adapter_package, socket_position};
@@ -99,25 +100,23 @@ pub fn model_is_qualified(model: ProgrammerModel) -> bool {
     chip_job_rules(model).next().is_some()
 }
 
-/// The tier of a catalog search result, from its name, type, and protocol.
-/// The chip detail refines it from the full device record.
-pub fn catalog_support(model: ProgrammerModel, entry: &DeviceListItem) -> SupportSummary {
-    if !model_is_qualified(model) {
-        return SupportSummary::unavailable(UNQUALIFIED_MODEL);
+/// The support of a catalog name as the chip inspector and the job admission
+/// resolve it, given the name's record in the bundled catalog (`None` when
+/// the bundled catalog has none).
+pub fn named_support(profile: ModelProfile, name: &str, record: Option<&Device>) -> ChipSupport {
+    match record {
+        Some(chip) if may_support(profile.model(), name) => ChipSupport::resolve(chip, profile),
+        _ => ChipSupport::unmatched(profile),
     }
-    let mut package = false;
-    for rule in chip_job_rules(model) {
-        match rule.matcher.match_entry(entry) {
-            Match::Full => return SupportSummary::of(rule),
-            Match::Package => package = true,
-            Match::None => {}
-        }
-    }
-    SupportSummary::unavailable(if package {
-        UNVALIDATED_PACKAGE
-    } else {
-        exclusions::family_reason(entry.chip_type, entry.protocol_id)
-    })
+}
+
+/// The bundled catalog records of a model, by lowercase name, for resolving
+/// the tier of every catalog entry in one pass.
+pub fn bundled_records(model: ProgrammerModel) -> Result<HashMap<String, Device>, MiniproError> {
+    Ok(list_device_records_for_model(&bundled_database(), model)?
+        .into_iter()
+        .map(|chip| (chip.name.to_ascii_lowercase(), chip))
+        .collect())
 }
 
 /// Whether a rule could apply to this catalog name. Only such chips are

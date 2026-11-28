@@ -1,10 +1,9 @@
 //! The support-tier rules in `tiers.json` and how a rule matches a catalog
-//! entry. Matching runs in three stages so that the catalog search can use the
-//! name, type, and protocol it already has, and the chip detail can confirm the
-//! package from the full device record.
+//! entry: from the name alone, to decide whether a chip needs its record,
+//! and from the full device record, which decides the tier.
 
 use crate::jobs::JobOperation;
-use minipro_core::{database::DeviceListItem, device::Device, device::ProgrammerModel};
+use minipro_core::{device::Device, device::ProgrammerModel};
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,6 +114,19 @@ pub enum Match {
     None,
 }
 
+/// The protocol ID as the catalog lists it. The device record keeps only
+/// the low byte and a flag for the custom-protocol bit, so a custom protocol
+/// such as `0x80000001` (bipolar PROMs) must not read as protocol `0x01`.
+pub fn device_protocol(chip: &Device) -> u32 {
+    const CUSTOM_PROTOCOL: u32 = 0x8000_0000;
+    let custom = if chip.flags.custom_protocol {
+        CUSTOM_PROTOCOL
+    } else {
+        0
+    };
+    u32::from(chip.protocol_id) | custom
+}
+
 fn base_name(name: &str) -> &str {
     name.split_once('@').map_or(name, |(base, _)| base)
 }
@@ -168,17 +180,8 @@ impl Matcher {
         }
     }
 
-    /// Matches a catalog search entry. Pin count and adapter are confirmed by
-    /// [`Self::match_device`] when the chip is selected.
-    pub fn match_entry(&self, entry: &DeviceListItem) -> Match {
-        if !self.in_family(entry.chip_type, entry.protocol_id) {
-            return Match::None;
-        }
-        self.match_name(&entry.name)
-    }
-
     pub fn match_device(&self, chip: &Device) -> Match {
-        if !self.in_family(chip.chip_type, u32::from(chip.protocol_id)) {
+        if !self.in_family(chip.chip_type, device_protocol(chip)) {
             return Match::None;
         }
         match self.match_name(&chip.name) {

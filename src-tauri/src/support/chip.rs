@@ -7,7 +7,7 @@ use super::{
     NO_CHIP_ID, NO_CONTACT_CHECK, SupportSummary, UNQUALIFIED_MODEL, UNSUPPORTED_FAMILY,
     UNVALIDATED_OPERATION, UNVALIDATED_PACKAGE, ZifPlacement, chip_job_rules, exclusions,
     model_is_qualified, package,
-    rules::{Match, Operation, Rule},
+    rules::{self, Match, Operation, Rule},
 };
 use crate::{jobs::JobOperation, model_profile::ModelProfile};
 
@@ -93,7 +93,7 @@ impl ChipSupport {
         } else {
             Blocked::Family(exclusions::family_reason(
                 chip.chip_type,
-                u32::from(chip.protocol_id),
+                rules::device_protocol(chip),
             ))
         };
         Self::blocked(blocked, profile)

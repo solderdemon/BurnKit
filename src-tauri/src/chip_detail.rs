@@ -95,7 +95,10 @@ struct ActionAvailability {
 
 /// Chips that a support rule may cover come from the bundled catalog the
 /// rules were written against; others from the resolved catalog.
-fn resolve_chip(name: &str, profile: ModelProfile) -> Result<(Device, ChipSupport), String> {
+pub(crate) fn resolve_chip(
+    name: &str,
+    profile: ModelProfile,
+) -> Result<(Device, ChipSupport), String> {
     let model = profile.model();
     if support::may_support(model, name) {
         match support::find(name, model) {

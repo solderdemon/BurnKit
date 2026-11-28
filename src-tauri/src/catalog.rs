@@ -1,8 +1,9 @@
 //! Catalog search for the connected programmer model. Each entry carries its
-//! support tier, resolved once when the model's index is built.
+//! support tier, resolved once when the model's index is built from the
+//! same device record the chip inspector and the job admission use.
 
 use crate::chip_category::ChipCategory;
-use crate::model_profile::ConnectedModel;
+use crate::model_profile::{ConnectedModel, ModelProfile};
 use crate::support::{self, SupportSummary};
 use minipro_core::{
     database::{DatabasePaths, DbSource, list_devices_for_model},
@@ -76,17 +77,29 @@ fn load_catalog(paths: &DatabasePaths, model: ProgrammerModel) -> Result<Vec<Ind
     let mut entries =
         list_devices_for_model(paths, None, model).map_err(|error| error.to_string())?;
     entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    let profile = ModelProfile::new(model);
+    // On a model without a qualified rule every entry is Unavailable for the
+    // same reason, so its records need not be built.
+    let records = if support::model_is_qualified(model) {
+        support::bundled_records(model).map_err(|error| error.to_string())?
+    } else {
+        HashMap::new()
+    };
     Ok(entries
         .into_iter()
-        .map(|entry| IndexedChip {
-            name: entry.name.to_ascii_lowercase(),
-            manufacturer: entry.manufacturer.to_ascii_lowercase(),
-            entry: CatalogEntry {
-                category: ChipCategory::classify(entry.chip_type, entry.protocol_id),
-                support: support::catalog_support(model, &entry),
-                name: entry.name,
-                manufacturer: entry.manufacturer,
-            },
+        .map(|entry| {
+            let name = entry.name.to_ascii_lowercase();
+            let support = support::named_support(profile, &entry.name, records.get(&name));
+            IndexedChip {
+                name,
+                manufacturer: entry.manufacturer.to_ascii_lowercase(),
+                entry: CatalogEntry {
+                    category: ChipCategory::classify(entry.chip_type, entry.protocol_id),
+                    support: support.summary(),
+                    name: entry.name,
+                    manufacturer: entry.manufacturer,
+                },
+            }
         })
         .collect())
 }
@@ -206,6 +219,69 @@ mod tests {
         assert_eq!(tier(&t48, "SST39SF040@PLCC32"), SupportTier::Experimental);
         assert_eq!(tier(&t48, "ATMEGA328P@DIP28"), SupportTier::Unavailable);
         assert_eq!(tier(&t56, "SST39SF040"), SupportTier::Unavailable);
+    }
+
+    /// The chip picker shows the tier and reason that the inspector and the
+    /// job admission resolve, for every T48 entry. Loading each chip on its
+    /// own takes a full catalog pass, so the inspector's own path runs on a
+    /// sample and on the families where the two used to differ; the rest is
+    /// checked against the same record that path loads.
+    #[test]
+    fn picker_tiers_match_the_inspector_for_every_t48_entry() {
+        let profile = ModelProfile::new(ProgrammerModel::T48);
+        let index = load_catalog(&bundled_database(), ProgrammerModel::T48).unwrap();
+        let records = support::bundled_records(ProgrammerModel::T48).unwrap();
+        let shown = |chip: &IndexedChip| serde_json::to_value(chip.entry.support).unwrap();
+        for chip in &index {
+            let record = &records[&chip.name];
+            let resolved = support::ChipSupport::resolve(record, profile).summary();
+            assert_eq!(
+                shown(chip),
+                serde_json::to_value(resolved).unwrap(),
+                "{}",
+                chip.entry.name
+            );
+        }
+        let named = [
+            "ace93c46(x16)",
+            "gd55b02ge@wson8",
+            "82s129",
+            "sst39sf040",
+            "w25q64fv",
+            "atf22v10c",
+            "atmega328p@dip28",
+            "7400",
+        ];
+        let sample = index.iter().step_by(2500).chain(
+            index
+                .iter()
+                .filter(|chip| named.contains(&chip.name.as_str())),
+        );
+        let mut checked = 0;
+        for chip in sample {
+            let (mut found, support) =
+                crate::chip_detail::resolve_chip(&chip.entry.name, profile).unwrap();
+            assert_eq!(
+                shown(chip),
+                serde_json::to_value(support.summary()).unwrap(),
+                "{}",
+                chip.entry.name
+            );
+            found.vectors = None;
+            found.vector_count = 0;
+            assert_eq!(
+                format!("{found:?}"),
+                format!("{:?}", records[&chip.name]),
+                "{}",
+                chip.entry.name
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, index.len().div_ceil(2500) + named.len());
+        let tier = |name: &str| catalog_matches(&index, name, None)[0].support.tier();
+        assert_eq!(tier("ACE93C46(x16)"), SupportTier::Unavailable);
+        assert_eq!(tier("ACE93C46(x8)"), SupportTier::Experimental);
+        assert_eq!(tier("GD55B02GE@WSON8"), SupportTier::Unavailable);
     }
 
     fn entries_category(index: &[IndexedChip], name: &str) -> ChipCategory {

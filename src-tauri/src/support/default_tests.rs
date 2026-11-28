@@ -1,14 +1,11 @@
 //! The T48 memory family default: what it opens, what keeps precedence over
 //! it, and what stays Unavailable.
 
-use super::tests::{OTHER_MODELS, enabled, t48};
+use super::tests::{OTHER_MODELS, T48_CATALOG, enabled, listed_support, t48};
 use super::*;
 use crate::{jobs::JobOperation, model_profile::ModelProfile};
 use chip::{NO_ELECTRICAL_ERASE, NO_PIN_CHECK, WRITE_PROTECTION};
-use minipro_core::{
-    database::list_devices_for_model,
-    device::{ChipType, DataOrg},
-};
+use minipro_core::device::{ChipType, DataOrg};
 
 fn chip(name: &str) -> Device {
     find(name, ProgrammerModel::T48).unwrap()
@@ -17,14 +14,13 @@ fn chip(name: &str) -> Device {
 /// The protocol families the default rule lists.
 fn default_protocols() -> Vec<u32> {
     let rule = RULES.iter().find(|rule| rule.family_default).unwrap();
-    let entry = |protocol_id| DeviceListItem {
-        name: String::new(),
-        manufacturer: String::new(),
-        chip_type: 1,
-        protocol_id,
-    };
+    let mut memory = chip("SST39SF010A");
     (0..=0xff)
-        .filter(|&protocol| rule.matcher.match_entry(&entry(protocol)) == Match::Full)
+        .filter(|&protocol| {
+            memory.protocol_id = protocol;
+            rule.matcher.match_device(&memory) == Match::Full
+        })
+        .map(u32::from)
         .collect()
 }
 
@@ -166,11 +162,11 @@ fn chips_the_job_engine_cannot_run_stay_unavailable() {
 
 #[test]
 fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
-    let catalog = list_devices_for_model(&bundled_database(), None, ProgrammerModel::T48).unwrap();
     let protocols = default_protocols();
     let mut tiers = [0usize; 3];
-    for entry in &catalog {
-        let summary = catalog_support(ProgrammerModel::T48, entry);
+    let mut excluded = 0;
+    for (entry, record) in T48_CATALOG.iter() {
+        let summary = listed_support(entry, record.as_ref());
         tiers[summary.tier() as usize] += 1;
         let explicit = entry.name == "SST39SF040"
             || (entry.chip_type == ChipType::Pld as u32 && entry.name.starts_with("ATF"));
@@ -179,6 +175,13 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
         }
         let memory = entry.chip_type == ChipType::Memory as u32;
         if memory && protocols.contains(&entry.protocol_id) {
+            let record = record.as_ref().unwrap();
+            if let Some(reason) = exclusions::unsupported_chip(record) {
+                assert_eq!(summary.tier(), SupportTier::Unavailable, "{}", entry.name);
+                assert_eq!(summary.reason(), Some(reason), "{}", entry.name);
+                excluded += 1;
+                continue;
+            }
             assert_eq!(summary.tier(), SupportTier::Experimental, "{}", entry.name);
             assert!(summary.acknowledge_destructive(), "{}", entry.name);
             continue;
@@ -198,11 +201,45 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
     }
     let [verified, experimental, unavailable] = tiers;
     eprintln!(
-        "T48 catalog: {} entries, {verified} Verified, {experimental} Experimental, {unavailable} Unavailable",
-        catalog.len()
+        "T48 catalog: {} entries, {verified} Verified, {experimental} Experimental, {unavailable} Unavailable, {excluded} in a default family but excluded",
+        T48_CATALOG.len()
     );
     assert_eq!(verified, 1);
-    assert_eq!(verified + experimental + unavailable, catalog.len());
+    assert_eq!(verified + experimental + unavailable, T48_CATALOG.len());
+    // x16 Microwire parts and memories over 128 MiB.
+    assert_eq!(excluded, 1410);
+}
+
+#[test]
+fn custom_protocols_do_not_read_as_their_low_byte() {
+    // Bipolar PROMs list protocol 0x80000001; the record keeps 0x01, the
+    // I²C EEPROM family, and a custom-protocol flag.
+    let prom = chip("82S129");
+    assert_eq!(prom.protocol_id, 0x01);
+    assert!(prom.flags.custom_protocol);
+    let support = ChipSupport::resolve(&prom, t48());
+    assert_eq!(support.summary().tier(), SupportTier::Unavailable);
+    assert_eq!(support.summary().reason(), Some(UNSUPPORTED_FAMILY));
+    let custom: Vec<_> = T48_CATALOG
+        .iter()
+        .filter(|(entry, _)| entry.protocol_id > 0xff)
+        .collect();
+    assert!(!custom.is_empty());
+    for (entry, record) in custom {
+        let record = record.as_ref().unwrap();
+        assert_eq!(
+            rules::device_protocol(record),
+            entry.protocol_id,
+            "{}",
+            entry.name
+        );
+        assert_eq!(
+            listed_support(entry, Some(record)).tier(),
+            SupportTier::Unavailable,
+            "{}",
+            entry.name
+        );
+    }
 }
 
 #[test]
@@ -226,14 +263,11 @@ fn other_models_stay_disabled() {
                 .all(|&op| !support.allows(op))
             );
         }
-        let entry = DeviceListItem {
-            name: "W25Q64FV".into(),
-            manufacturer: String::new(),
-            chip_type: 1,
-            protocol_id: 0x03,
-        };
+        let record = find("W25Q64FV", model).ok();
         assert_eq!(
-            catalog_support(model, &entry).reason(),
+            named_support(profile, "W25Q64FV", record.as_ref())
+                .summary()
+                .reason(),
             Some(UNQUALIFIED_MODEL)
         );
     }
