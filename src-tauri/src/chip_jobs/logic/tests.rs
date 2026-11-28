@@ -172,7 +172,7 @@ fn rejection(request: &AutoFindRequest, profile: ModelProfile) -> JobRejection {
 #[test]
 fn auto_find_needs_a_confirmation_a_library_voltage_and_a_catalog_pin_count() {
     let (candidates, vcc) = auto_find::admit(&request(14, None, true), t48()).unwrap();
-    assert_eq!(candidates.len(), 110);
+    assert_eq!(candidates.len(), 116);
     assert!(
         candidates
             .iter()
@@ -234,9 +234,9 @@ fn auto_find_options_come_from_the_catalog_and_the_library() {
         counts,
         [
             (8, 2),
-            (14, 110),
-            (16, 132),
-            (20, 31),
+            (14, 116),
+            (16, 147),
+            (20, 40),
             (24, 11),
             (28, 1),
             (40, 2)

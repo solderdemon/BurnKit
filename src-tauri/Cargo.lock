@@ -357,6 +357,7 @@ name = "burnkit"
 version = "0.1.0"
 dependencies = [
  "crc32fast",
+ "flate2",
  "minipro-core",
  "nusb",
  "serde",

@@ -71,10 +71,6 @@ export default function AutoFindDialog({
 
     const option = options?.pinCounts.find((entry) => entry.pins === pins);
     const catalogVoltage = option?.catalogSupplies.join(", ") ?? "?";
-    const supplyText =
-        supply === catalogSupply
-            ? t("logic.catalogVoltageInline", { supply: catalogVoltage })
-            : t("logic.voltsInline", { supply });
     const layouts = (option?.powerLayouts ?? [])
         .map((layout) =>
             t("logic.powerLayout", {
@@ -152,7 +148,6 @@ export default function AutoFindDialog({
                     <X size={16} aria-hidden="true" />
                 </button>
             </div>
-            <p>{t("logic.autoFindExplanation")}</p>
             {options && options.pinCounts.length > 0 && (
                 <fieldset className="auto-find-fields" disabled={running}>
                     <label htmlFor="auto-find-pins">
@@ -198,19 +193,9 @@ export default function AutoFindDialog({
                             </option>
                         ))}
                     </select>
+                    <span>{t("logic.power")}</span>
+                    <span>{layouts}</span>
                 </fieldset>
-            )}
-            {option && (
-                <div role="alert" className="notice auto-find-warning">
-                    <p>
-                        {t("logic.autoFindWarning", {
-                            pins,
-                            count: option.candidates,
-                            layouts,
-                        })}
-                    </p>
-                    <p>{t("logic.autoFindStress")}</p>
-                </div>
             )}
             {option && (
                 <label className="auto-find-confirm">
@@ -220,7 +205,7 @@ export default function AutoFindDialog({
                         disabled={running}
                         onChange={(event) => setConfirmed(event.target.checked)}
                     />
-                    {t("logic.autoFindConfirm", { supply: supplyText })}
+                    {t("logic.autoFindConfirm")}
                 </label>
             )}
             {running && (
@@ -234,7 +219,10 @@ export default function AutoFindDialog({
                 </div>
             )}
             {(error || (reason && !running)) && (
-                <p className="sram-error" role="alert">
+                <p
+                    className={error ? "sram-error" : "logic-blocked"}
+                    role={error ? "alert" : "status"}
+                >
                     {t(error ?? reason ?? "")}
                 </p>
             )}

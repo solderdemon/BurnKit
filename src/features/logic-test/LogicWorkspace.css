@@ -20,7 +20,6 @@
     overflow-wrap: anywhere;
 }
 .logic-heading p,
-.logic-note,
 .logic-blocked,
 .logic-legend {
     color: var(--muted-text);
@@ -28,7 +27,6 @@
 .logic-heading p {
     margin: 4px 0 12px;
 }
-.logic-note,
 .logic-blocked,
 .logic-legend {
     margin: 0 0 12px;
@@ -94,15 +92,14 @@
 .logic-table td[data-observed] {
     color: var(--danger-text);
 }
-.auto-find-warning {
-    margin: 12px 0;
-}
 .auto-find-fields {
     display: grid;
     grid-template-columns: auto 1fr;
     align-items: center;
     gap: 8px 12px;
     margin: 12px 0;
+    padding: 0;
+    border: 0;
 }
 .auto-find-confirm {
     display: flex;

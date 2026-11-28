@@ -7,6 +7,7 @@ import type {
 } from "../../shared/contracts";
 import SocketDiagram from "../chips/SocketDiagram";
 import { expectedLabels, failingPinsLabel, observedLabels } from "./logicTest";
+import { useSpaceToRun } from "./useSpaceToRun";
 import "./LogicWorkspace.css";
 
 /** A logic IC: its test, the last result per vector and pin, and the socket. */
@@ -30,6 +31,7 @@ export default function LogicWorkspace({
     onShowPins: () => void;
 }) {
     const t = useTranslation();
+    useSpaceToRun(running || blockedReason !== null, onRun);
     return (
         <section className="logic" aria-labelledby="logic-title">
             <div className="logic-panel">
@@ -42,30 +44,27 @@ export default function LogicWorkspace({
                             pins: chip.pinCount,
                             vectors: logic.vectorCount,
                             supply: logic.supply ?? "?",
+                            supplyPins: logic.supplyPins.join(", ") || "—",
+                            groundPins: logic.groundPins.join(", ") || "—",
                         })}
                     </p>
                 </header>
-                <p className="logic-note">
-                    {t("logic.testExplanation", {
-                        supply: logic.supply ?? "?",
-                        supplyPins: logic.supplyPins.join(", ") || "—",
-                        groundPins: logic.groundPins.join(", ") || "—",
-                    })}
-                </p>
                 <footer className="logic-footer">
                     <button
                         type="button"
                         className="secondary"
                         disabled={running}
+                        data-yields-space
                         onClick={onAutoFind}
                     >
                         <MagnifyingGlass size={13} aria-hidden="true" />
                         {t("logic.identifyUnmarked")}
                     </button>
-                    <span title={blockedReason ?? undefined}>
+                    <span title={blockedReason ?? t("logic.space")}>
                         <button
                             type="button"
                             className="primary"
+                            aria-keyshortcuts="Space"
                             disabled={blockedReason !== null}
                             onClick={onRun}
                         >
@@ -173,7 +172,6 @@ function LogicResult({
                             )}
                         </tbody>
                     </table>
-                    <p className="logic-legend">{t("logic.observedLegend")}</p>
                     <button
                         type="button"
                         className="secondary"

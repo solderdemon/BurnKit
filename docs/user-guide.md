@@ -46,11 +46,11 @@ Click a byte to select it and move the selection with the arrow keys, Page Up, P
 
 ## Testing logic ICs
 
-Select a part under the **Logic** filter in the chip picker, place it in the socket as the diagram shows, and choose **Run Logic Test**. BurnKit powers the chip on the pins the catalog lists and applies every test vector twice, once with pull-ups and once with pull-downs. The result lists each failing vector with the pins that differed, the expected level, and the observed one, and marks those pins on the socket diagram.
+Find the part by its marking (`SN74LS148N`) or catalog number (`74148`), place it in the socket as the diagram shows, and choose **Run Logic Test** or press Space. BurnKit powers the chip on the pins the catalog lists and applies every test vector twice, once with pull-ups and once with pull-downs. The result lists each failing vector with the pins that differed, the expected level, and the observed one, and marks those pins on the socket diagram.
 
 ![Logic IC test with failing vectors and the failing pins marked on the socket](screenshots/logic-test.png)
 
-**Identify an unmarked logic IC…** tries every catalog part with the chosen pin count and lists the ones that pass. Candidates put supply and ground on different pins, so an unknown chip may be powered in ways it was not designed for; the dialog shows the pin layouts involved and asks for confirmation first. The scan can be stopped between candidates. Logic tests follow the protocol code and scripted tests; they have not yet been confirmed on a physical T48.
+**Auto-Find…** tries every catalog part with the chosen pin count and lists the ones that pass. Candidates put supply and ground on different pins, so an unknown chip may be powered in ways it was not designed for; the dialog lists the pin layouts and asks for confirmation. The scan can be stopped between candidates. Logic tests follow the protocol code and scripted tests; they have not yet been confirmed on a physical T48.
 
 ## Programmer self-test
 

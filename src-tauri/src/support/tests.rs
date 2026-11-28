@@ -322,8 +322,8 @@ fn logic_ics_open_only_their_test_on_the_t48() {
         .iter()
         .filter(|(entry, _)| entry.chip_type == ChipType::Logic as u32)
         .collect();
-    // 261 catalog entries, some under several names.
-    assert_eq!(logic.len(), 289);
+    // 289 vendored names and 30 that the generated profiles add.
+    assert_eq!(logic.len(), 319);
     for (entry, record) in logic {
         let record = record.as_ref().unwrap();
         assert!(record.vector_count > 0, "{}", entry.name);

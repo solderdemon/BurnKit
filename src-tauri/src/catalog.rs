@@ -3,6 +3,7 @@
 //! same device record the chip inspector and the job admission use.
 
 use crate::chip_category::ChipCategory;
+use crate::logic_catalog;
 use crate::model_profile::{ConnectedModel, ModelProfile};
 use crate::support::{self, SupportSummary};
 use minipro_core::{
@@ -41,7 +42,7 @@ pub async fn search_catalog(
 ) -> Result<Vec<CatalogEntry>, String> {
     let model = connected.profile().model();
     tauri::async_runtime::spawn_blocking(move || {
-        let paths = DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
+        let paths = logic_catalog::resolve_paths().map_err(|error| error.to_string())?;
         if matches!(paths.infoic, DbSource::Embedded(_))
             && matches!(paths.logicic, DbSource::Embedded(_))
         {
@@ -120,15 +121,21 @@ fn catalog_matches(
             .collect();
     }
 
+    let marked_parts = logic_catalog::marking::catalog_names(&query);
     let mut groups: [Vec<&IndexedChip>; 4] = Default::default();
     for chip in index.iter().filter(in_category) {
-        if !query
-            .split_whitespace()
-            .all(|term| chip.name.contains(term) || chip.manufacturer.contains(term))
+        let marked = chip.entry.category == ChipCategory::Logic
+            && marked_parts
+                .iter()
+                .any(|part| chip.name.split('@').next() == Some(part));
+        if !marked
+            && !query
+                .split_whitespace()
+                .all(|term| chip.name.contains(term) || chip.manufacturer.contains(term))
         {
             continue;
         }
-        let rank = if chip.name == query {
+        let rank = if marked || chip.name == query {
             0
         } else if chip.name.starts_with(&query) {
             1
@@ -205,6 +212,20 @@ mod tests {
     }
 
     #[test]
+    fn logic_ics_are_found_by_their_full_marking() {
+        let index = load_catalog(&bundled_database(), ProgrammerModel::T48).unwrap();
+        for (marking, name) in [
+            ("SN74LS148N", "74148"),
+            ("74HC4017", "4017"),
+            ("CD4011BE", "4011"),
+            ("SN74LS670N", "74670"),
+        ] {
+            assert_eq!(catalog_matches(&index, marking, None)[0].name, name);
+        }
+        assert!(catalog_matches(&index, "SN74LS148N", Some(ChipCategory::Mcu)).is_empty());
+    }
+
+    #[test]
     fn catalog_entries_carry_their_support_tier() {
         let paths = bundled_database();
         let t48 = load_catalog(&paths, ProgrammerModel::T48).unwrap();
@@ -248,8 +269,8 @@ mod tests {
             .filter(|chip| chip.entry.category == ChipCategory::Logic)
             .map(|chip| chip.name.as_str())
             .collect();
-        // 261 catalog entries, some under several names.
-        assert_eq!(logic.len(), 289);
+        // 289 vendored names and 30 that the generated profiles add.
+        assert_eq!(logic.len(), 319);
         let named = [
             "ace93c46(x16)",
             "gd55b02ge@wson8",

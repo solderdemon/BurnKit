@@ -12,7 +12,7 @@ BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `mini
 | --- | --- |
 | Programmer | T48 only, detected automatically. Firmware `00.1.39` is the tested version. |
 | Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF and GAL 16V8, 20V8, and 22V10 profiles, also on adapters. Read-only operations for microcontrollers and nonvolatile RAM in the socket. On the T48, 8-bit and 16-bit memories in 19 protocol families (parallel and SPI flash, EPROM, EEPROM) are enabled by a family default: read-only operations everywhere, Erase and Program only where the chip has an electrical erase, no write protection, and a pin contact map, behind the same confirmation as every other write. None of these has been run on hardware. |
-| Diagnostics | SRAM tests for 18 parts. The AS6C4008-55PCN is validated on hardware; the others are pending. Logic IC tests for the 261 catalog logic parts on the T48 are Experimental, with per-vector and per-pin results and auto-find for unmarked parts; none has been run on hardware. A Diagnostics dialog, opened from the status bar without selecting a chip, shows the connected programmer and runs the T48 self-test with an empty socket, reporting each test and pin driver; it has not been run on hardware. |
+| Diagnostics | SRAM tests for 18 parts. The AS6C4008-55PCN is validated on hardware; the others are pending. Logic IC tests for 319 logic part names on the T48 are Experimental, 38 of them from [generated profiles](tools/logic-profiles) that add to or correct the vendored catalog, with per-vector and per-pin results and auto-find for unmarked parts; none has been run on hardware. A Diagnostics dialog, opened from the status bar without selecting a chip, shows the connected programmer and runs the T48 self-test with an empty socket, reporting each test and pin driver; it has not been run on hardware. |
 | Files | BIN, Intel HEX, and S-Record open and save, with an address and gap preview, and JEDEC for PLDs. |
 | Workspace | Chip picker with type filters, hex view with byte selection, image-versus-dump comparison, byte inspector, chip inspector, socket placement diagram, adapter guidance, activity panel, and a hardware-free demo mode. |
 | Packaging | An unsigned Apple Silicon DMG builds and runs. Signing and notarization are open. |
@@ -130,7 +130,7 @@ A family moves to Verified per programmer model after one full cycle (read, expo
 | MCU | 1,064 | pending | — | — |
 | PLD and GAL | 37 | ATF profiles enabled, hardware record missing | — | — |
 | SRAM test | 117 | AS6C4008 verified | — | — |
-| Logic IC test | 261 | Experimental, hardware run pending | — | — |
+| Logic IC test | 319 | Experimental, hardware run pending | — | — |
 | NAND flash | 2,167 | check model support first | — | — |
 | eMMC | 431 | check model support first | check model support first | — |
 | VGA/HDMI EDID | 30 | pending | — | — |

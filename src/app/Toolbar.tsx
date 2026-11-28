@@ -157,6 +157,7 @@ export default function Toolbar({
                     className="chip-button"
                     type="button"
                     disabled={busy}
+                    data-yields-space={mode === "logic" || undefined}
                     onClick={onPickChip}
                     aria-haspopup="dialog"
                     title={

@@ -9,7 +9,7 @@ use crate::support::{
     adapter::{self, AdapterGuide},
 };
 use minipro_core::{
-    database::{DatabasePaths, find_device},
+    database::find_device,
     device::{ChipConfig, Device},
     error::MiniproError,
 };
@@ -119,7 +119,7 @@ pub(crate) fn resolve_chip(
             Err(error) => return Err(error.to_string()),
         }
     }
-    let paths = DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
+    let paths = crate::logic_catalog::resolve_paths().map_err(|error| error.to_string())?;
     let chip = find_device(&paths, name, model).map_err(|error| error.to_string())?;
     Ok((chip, ChipSupport::unmatched(profile)))
 }

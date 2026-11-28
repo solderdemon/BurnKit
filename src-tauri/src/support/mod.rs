@@ -151,9 +151,7 @@ pub fn bundled_database() -> DatabasePaths {
         infoic: DbSource::Embedded(include_bytes!(
             "../../vendor/minipro-core/embedded/infoic.xml.gz"
         )),
-        logicic: DbSource::Embedded(include_bytes!(
-            "../../vendor/minipro-core/embedded/logicic.xml.gz"
-        )),
+        logicic: crate::logic_catalog::bundled(),
         algorithms: None,
     }
 }

@@ -18,6 +18,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 crc32fast = "1"
+flate2 = "1"
 minipro-core = { path = "vendor/minipro-core" }
 nusb = "0.1"
 tauri = { version = "2", features = [] }
