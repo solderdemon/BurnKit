@@ -1,100 +1,159 @@
-# BurnKit Product and Implementation Roadmap
+# BurnKit Roadmap
 
-BurnKit is a macOS-first desktop app for XGecu chip programmers. Start with one T48 over USB and a small, hardware-tested set of SPI NOR flash and EEPROM chips in ZIF adapters. The first release lets someone select the exact chip, read and save its contents, load an image, program the chip, and verify the result in a single window. Use XGPro as a reference for operation names and workflow. Give BurnKit its own layout, controls, and visual identity. [XGPro user guide, sections 4.9–4.10](https://probots.co.in/technical_data/XGecu%20T48%20Universal%20Programmer__Guide.pdf)
+BurnKit is a modern replacement for XGPro: one desktop app that drives every current XGecu programmer, exposes the whole chip catalog, and makes reading, programming, and testing chips fast and hard to get wrong. It starts on macOS and is built to be sold.
 
-## Starting point
+The goal is full XGPro coverage with a better workflow. BurnKit does not copy XGPro's layout. It keeps the operation names people already know and adds what XGPro lacks: a searchable catalog, clear socket placement, honest support status for each chip, safe destructive operations, and readable results.
 
-BurnKit already uses Tauri 2, React, TypeScript, and Rust. `check_programmer` opens and closes the first supported USB programmer. The lockfile resolves `minipro-core` 0.14.1. The crate is an open-source implementation of model-specific XGecu protocols. The T48 is XGecu hardware, and support for a particular operation depends on the model, firmware, chip, adapter, and available resources. Upstream `minipro-rs` also has a desktop GUI that can serve as a reference for library integration. [XGecu hardware overview](https://xgecu.myshopify.com/) · [MiniPro Rust project](https://github.com/Arcturus808/minipro-rs)
+## Where BurnKit stands
 
-The locked crate exposes chip lookup, buffer reads, writes, verification, and diagnostics. Its default `bundled-db` feature embeds `infoic.xml` and `logicic.xml` as fallbacks. Keep optional model-specific algorithm files separate from catalog availability. Before a public binary release, settle BurnKit's distribution terms for the GPL-3.0-or-later dependency and check the provenance and redistribution terms of bundled data, vendor algorithms, and firmware. [Published crate](https://docs.rs/crate/minipro-core/latest) · [Upstream license](https://github.com/Arcturus808/minipro-rs/blob/main/LICENSE)
+BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `minipro-core` 0.14.1 for programmer access.
 
-## Desktop workspace
-
-| Area | What belongs there |
+| Area | State |
 | --- | --- |
-| macOS menu bar | File, Edit, Device, Window, and Help. Use native Open and Save dialogs and standard shortcuts such as `⌘O`, `⌘S`, and `⌘F`. |
-| Toolbar | Chip picker followed by grouped actions. `Read`, `Verify`, and `Program` stay visible. `Read ID`, `Blank Check`, `Erase`, and diagnostics live in a secondary menu. Keep `Program` labeled and give `Erase` its own confirmation. |
-| Buffer workspace | A dense, scrollable hex table with address, bytes, and ASCII. Above it, show the source, size, and active memory region. Start with one region and add Flash, EEPROM, and Config tabs when they represent actual regions for the chip. |
-| Chip inspector | Exact part and package, capacity, detected versus expected ID when available, connection method, and verified socket placement. Display pin 1 and the required adapter where the mapping is known. Let the inspector collapse so the buffer gets the full width. |
-| Status and activity | Persistent programmer model and firmware, connection state, and current job. An expandable drawer shows phase, progress, elapsed time, and a copyable result or error. |
+| Programmer | T48 only, detected automatically. Firmware `00.1.39` is the tested version. |
+| Chip operations | Read, Read ID, Blank Check, Erase, Program, and Verify for the SST39SF040 DIP-32. Read, Program, Verify, and Erase for the ATF PLD profiles. |
+| Diagnostics | SRAM tests for three AS6C parts. The AS6C4008-55PCN is validated on hardware; the two smaller parts are pending. |
+| Files | Raw BIN open and save, and JEDEC for PLDs. |
+| Workspace | Chip picker with type filters, hex view, chip inspector, socket placement diagram, activity panel, and a hardware-free demo mode. |
+| Packaging | An unsigned Apple Silicon DMG builds and runs. Signing and notarization are open. |
 
-Use system light and dark appearances, a compact toolbar with text labels, and a monospace font for bytes and addresses. Keep focus visible and make the chip picker, hex search, and operation sheets usable from the keyboard. Give disabled actions a reason in the interface, such as `No image loaded`, `T48 disconnected`, or `Unsupported in ICSP mode`.
+See the [T48 integration record](docs/t48-integration.md) and the [macOS qualification record](docs/macos-release-qualification.md) for the hardware evidence.
 
-Prioritize conveniences that shorten repair workflows. Add recent chips and drag-and-drop for images after the first read/save flow works. Keep the loaded image and the latest chip dump available independently so the user can switch between them, compare changed addresses, and export a backup. Add a byte inspector showing binary and hex for the current selection. Treat named fuse fields and lock bits as a separate configuration workflow.
+### What the library already provides
 
-## Chip operations
+Most of the remaining XGPro coverage is exposure and qualification work, because `minipro-core` already implements it:
 
-| Operation | First-release behavior | Follow-up |
-| --- | --- | --- |
-| Select chip | Search the T48 catalog by part number. Show package, manufacturer, and memory size. Use the exact catalog entry and package for the job. | Favorites, filters, and SPI JEDEC detection that suggests matching entries for user confirmation. |
-| Read ID | Show expected and observed ID where supported. A mismatch blocks write and erase. For a chip with no electronic ID, state that it cannot be checked and require package and placement confirmation before writing. | Show masks and candidate matches where the backend provides them. |
-| Read | Read a complete supported memory region into a new buffer. Publish the dump only on success and offer `Save As…`. | Repeat reads for unstable parts and add additional regions or ranges where verified. |
-| Open and save image | Support raw BIN. Show size, checksum, and source. Reject empty data and images larger than the region before any hardware write. Pad a shorter image with `0xFF` to the full region for Program and Verify, as XGPro does. | Intel HEX with checksum and address validation, then S-Record and JEDEC for applicable parts. Preview how sparse regions and offsets will be handled. |
-| Verify | Compare the chip region to the selected image. Show the first mismatch with address and expected and actual bytes if provided by the backend. | Full dump comparison with next and previous difference navigation. |
-| Blank Check | Use the part's supported check and blank value. Report blank, non-blank, or an operation error. | Detailed mismatch locations where supported. |
-| Program and Erase | Show target, region, image, and whether erase is part of the job. Use the validated sequence for the part, with mandatory post-write verification. Offer standalone erase only for parts that support it. | Reusable operation presets, then sequential batch mode with pass/fail counts and optional serial-number injection. |
+- Protocols for the T48, T56, T76, TL866II+, and TL866A/CS.
+- A catalog of about 32,500 device names for the T56 and T76 and about 29,700 for the T48, grouped into 53 protocol families. It covers memories, NAND, MCUs, eMMC, SRAM, PLDs, and VGA/HDMI EDID parts, plus 261 logic ICs.
+- Intel HEX, S-Record, and JEDEC file formats.
+- MCU fuses and lock bits, SPI status registers, SPI autodetect, ICSP wiring tables, stable reads, pin contact checks, logic IC tests with auto-find, programmer self-test, firmware update, and batch writing with serial numbers.
+- NAND bad-block handling and eMMC access on the T76.
+- Extraction of the T56 and T76 FPGA algorithm files from the official XGPro installers.
 
-Treat pin contact, logic IC testing, SRAM testing, and programmer self-test as distinct operations. Enable contact checks where the crate supports the selected configuration. Add logic IC test results by vector and pin once a known part passes on the T48. Label SRAM tests that write patterns as destructive to existing memory. Put programmer self-test in Diagnostics and require the operator to remove the chip and disconnect ICSP wiring first. [XGPro user guide, sections 4.5–4.6](https://probots.co.in/technical_data/XGecu%20T48%20Universal%20Programmer__Guide.pdf) · [MiniPro Rust operation coverage](https://github.com/Arcturus808/minipro-rs)
+### What limits BurnKit today
 
-Add MCU Flash and EEPROM regions before editable config, fuses, user IDs, or lock bits. Present observed values alongside proposed changes and show the programming polarity for named bits. Require explicit confirmation before applying configuration that can disable programming access. Put PLD/JEDEC, NAND bad-block and spare-area handling, eMMC partitions, firmware updates, and additional programmer models after the core release. Validate each against the locked crate and real hardware before exposing write controls.
+- The backend is tied to `ProgrammerModel::T48` in six Rust modules.
+- [qualified_profiles.rs](src-tauri/src/qualified_profiles.rs) enables operations for a short list of named chips. Every other catalog entry is view-only.
+- No T56 or T76 hardware is available, so neither model has been run.
+- The USB layer in `minipro-core` is a concrete type, so hardware jobs cannot yet be tested without a programmer.
 
-## Backend contracts and job lifecycle
+## Principles
 
-- Keep MiniPro calls, USB selection, capability decisions, and transaction lifetime in Rust. React renders typed commands and responses. Connect by reading the model and firmware from the handle. The locked `MiniproHandle::open()` selects the first supported programmer, so the initial release targets a single attached programmer and checks the reported model before each hardware job.
-- Start with commands for programmer status, catalog search and detail, buffer metadata and byte ranges, and starting and querying a job. Give progress events a job ID, phase, and optional bytes done and total. Return typed terminal results for success, verification mismatch, and operation error. Reuse `DatabasePaths`, model-filtered catalog lookup, and the crate's in-memory read, write, and verify helpers.
-- Build a capability record from the detected model, exact chip entry, connection method, resource availability, and the parts validated for the release. Use the same record to explain action availability in React and recheck it in Rust. Keep chip catalog presence independent of the release's tested operation matrix.
-- Run one hardware job at a time on a blocking worker. Capture the target, region, and image revision at submission. Acquire and release the programmer through a common transaction path. Check cleanup after both successful and failed operations, including a partially started transaction, and invalidate the session if cleanup fails. A connection check may run on an invalid session; opening and interrogating a fresh handle after reconnecting revalidates it. Connection polling must share the same hardware ownership rules.
-- Define phases for preflight, erase when applicable, transfer, verification, and cleanup. MiniPro progress callbacks report counts. Only offer cancellation at boundaries the implementation can exit safely. On USB loss during erase or program, report that the target contents may have changed, preserve the source image, and require a fresh connection and preflight before manual retry.
-- Keep binary images in Rust and give React bounded ranges for the virtualized hex view. Track source, chip and region association, size, checksum, and revision. Use distinct buffers for a loaded image and a completed chip read. Revalidate the selected buffer against any new target before programming.
-- Implement a fake backend for UI development and tests, with explicit simulated status and scripted success, mismatch, and disconnect. Keep platform specifics near USB access, filesystem paths, dialogs, shortcuts, and packaging so the workflow can be reused on Linux and Windows.
+1. **Hardware evidence decides what is "Verified".** A chip family is Verified only after a real chip passes the full cycle on a real programmer, with the model, firmware, part, package, and adapter recorded.
+2. **Qualify by protocol family.** One protocol covers hundreds of parts. Validate one or two representative chips per family and package, then mark the family.
+3. **Show the support tier in the interface.** Every catalog entry is Verified, Experimental, or Unavailable. Experimental entries allow read-only operations first; destructive operations need an explicit confirmation that names the risk.
+4. **Never guess with voltages.** Programming voltage, pin mapping, and adapter come only from the catalog entry. A chip ID mismatch blocks writing.
+5. **Do not ship Xgecu's proprietary files.** Algorithm files and firmware are fetched from the official installer on the user's machine.
+6. **Keep hardware-free tests honest.** Emulation proves that BurnKit sends the right commands. It does not prove that a chip was programmed.
 
-## Agent work packages
+## Milestones
 
-- [x] **1. T48 integration spike**
+Each milestone ends in a usable build. Later milestones depend on milestone 1; milestones 4 and 5 also need the hardware listed below.
 
-    Inspect the locked crate and establish typed connection, catalog, capability, and job contracts. On macOS, detect the actual T48, resolve an exact test part, and read one known chip with clean transaction teardown. Record programmer firmware, chip, package, adapter, and result. The [integration record](docs/t48-integration.md) documents an SST39SF040 read and the reference range verified; full-image verification and write qualification remain open.
+### 1. Foundation for the full catalog
 
-- [x] **2. Workspace and chip picker** (depends on the contracts from task 1)
+- [ ] Replace the T48 constants with a model profile taken from the connected programmer: socket size, catalog section, capabilities, and algorithm requirements.
+- [ ] Replace the named-chip allowlist with support tiers keyed by programmer model, protocol family, and package. Record the evidence for each Verified entry in one data file.
+- [ ] Show the tier in the chip picker and inspector, and explain why an action is disabled.
+- [ ] Add a transport seam to the vendored USB layer so jobs can run against a scripted fake programmer.
+- [ ] Record the command stream of every job in a form that can be saved, replayed in tests, and attached to a bug report.
+- [ ] Run `bun run check` and the Rust tests in CI on every change.
 
-    Build the toolbar, search, inspector, status, and activity drawer in React. Use fake responses to exercise disconnected, ready, running, and failed states. Verify keyboard flow and light and dark appearance. The desktop workspace uses the T48 catalog. The browser demo verified the four states, keyboard selection and focus restoration, and both appearances at the default window size.
+### 2. T48 release: the sellable base
 
-- [x] **3. Buffer and file lifecycle** (depends on the contracts from task 1)
+- [ ] Qualify SPI NOR flash (25-series) in SOIC-8 and DIP-8 with an adapter, including SPI autodetect.
+- [ ] Qualify I²C (24-series), Microwire (93-series), and SPI (25/95-series) EEPROMs.
+- [ ] Qualify 27-series EPROMs, 28-series EEPROMs, and the remaining parallel NOR families.
+- [ ] Open and save Intel HEX and S-Record, with address and checksum validation and a preview of offsets and gaps.
+- [ ] Add stable reads, image-versus-dump comparison with difference navigation, and a byte inspector.
+- [ ] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram.
+- [ ] Validate the SRAM tests on the AS6C62256-55PCN and AS6C6264-55PCN.
+- [ ] Record a hardware validation of the ATF PLD profiles, which are enabled without one.
+- [ ] Close the open safety checks: a physical chip ID mismatch and a second simultaneous job must both be rejected before any destructive phase.
+- [ ] Sign, notarize, and staple the macOS build, then repeat the full cycle from a fresh download.
+- [ ] Settle licensing and notices (see [Selling BurnKit](#selling-burnkit)).
 
-    Rust owns the BIN image and chip dump buffers. The desktop app opened and saved the 512 KiB SST39SF040 dump byte for byte. The demo exercised switching buffers and preserving the last dump after a simulated disconnect. Rust tests cover separate buffer revisions and rejection of an image that does not fit the selected chip. Task 4 added completed hardware reads to the dump buffer.
+### 3. Full T48 catalog
 
-- [x] **4. Read, ID, and Blank Check** (depends on tasks 1–3)
+- [ ] Open the whole T48 catalog as Experimental: read-only operations by default, destructive operations behind confirmation.
+- [ ] MCU support: Flash and EEPROM regions first, then named fuses, lock bits, and user IDs, showing observed values beside proposed changes. Require confirmation before any setting that can disable programming access.
+- [ ] ICSP mode with a wiring diagram for each device class.
+- [ ] PLD and GAL parts beyond the ATF profiles.
+- [ ] Logic IC test with per-vector and per-pin results, and auto-find for unmarked parts.
+- [ ] Adapter guidance: show the required adapter and the placement on it for every package.
+- [ ] Programmer self-test and firmware update in a Diagnostics area.
 
-    Read, Read ID, and Blank Check are wired for the SST39SF040 DIP-32 on the T48. The macOS app reproduced the earlier 512 KiB dump byte for byte, matched ID `0xBFB7`, and distinguished a programmed chip from the same chip after erase. A full readback confirmed the original ODD firmware was restored. The demo verified wrong-ID and missing-contact placement guidance and preservation of the last dump after a simulated disconnect. See the [hardware record](docs/t48-integration.md).
+### 4. T56
 
-- [x] **5. Program, Erase, and Verify** (depends on task 4)
+- [ ] Add a first-run step that fetches the T56 algorithm files from the official XGPro installer, verifies them, and stores them in the user's data folder.
+- [ ] Add the 56-pin socket to the placement diagram and the T56 model profile.
+- [ ] Qualify the families already Verified on the T48, then NAND flash in TSOP-48.
+- [ ] Add NAND handling to the workspace: spare area, bad-block table, and skip policy.
 
-    Add the operation sheets and run the approved sequence on spare chips. Verify the entire selected region. Prove that an intentional mismatch appears in the UI and that an interrupted job cannot report success or retry on its own. The macOS desktop app passed Erase, Program, and full-region Verify on the base SST39SF040 DIP-32 profile on the T48. It reported an intentional mismatch at the last byte and restored the original firmware byte for byte. The demo passed the interruption and manual-retry checks. The operator confirmed that the physical USB interruption test passed. See the [hardware record](docs/t48-integration.md#program-erase-and-verify-desktop-validation).
+### 5. T76
 
-- [ ] **6. macOS release qualification** (depends on task 5)
+- [ ] Add the T76 algorithm setup and model profile, including 1.8 V parts.
+- [ ] Qualify the families Verified on the T56.
+- [ ] eMMC: partition selection (user area, boot 1, boot 2, RPMB), capacity display, and ISP wiring guidance.
+- [ ] Large images: stream NAND and eMMC data to disk rather than holding them in memory, and raise the 128 MiB image limit.
+- [ ] VGA and HDMI EDID read and write.
 
-    Run the hardware matrix on Apple Silicon, exercise installation and USB reconnection from the packaged app, and prepare the signing, notarization, and dependency notices for distribution. Validate Intel builds if they become a release target. See the [macOS qualification record](docs/macos-release-qualification.md) for results and pending checks.
+### 6. Production workflow
 
-- [ ] **7. Diagnostics and workflow extensions** (depends on task 5)
+- [ ] Projects: save the chip, image, regions, fuses, and operation sequence together and reopen them in one step.
+- [ ] Batch mode with pass and fail counts, automatic start on chip insertion where the model supports it, and serial-number injection.
+- [ ] Recent chips, favorites, drag and drop for images, and a full operation history with exportable logs.
+- [ ] Chip health check and multi-read comparison for failing parts.
 
-    Add and validate logic IC tests, SRAM tests, programmer self-test, image comparison, stable reads, MCU configuration, and batch workflows as separate changes.
+### 7. More platforms and programmers
 
-    - [x] Add **Test Chip…** with the reusable picker, a compact T48 placement hint, selectable quick bus tests and full memory scan, and per-test results.
-    - [x] Validate both quick tests and the seven-pattern AS6C4008-55PCN full scan on a physical T48. [Hardware validation record](docs/t48-integration.md#sram-diagnostics-implementation)
-    - [ ] Validate the quick tests and six-pattern full scans on physical AS6C62256-55PCN and AS6C6264-55PCN parts.
+- [ ] Windows: driver compatibility with XGPro's driver, installer, and code signing.
+- [ ] Linux: USB permissions through udev rules, AppImage and package builds.
+- [ ] TL866II+ as a model profile, then TL866A/CS.
 
-- [ ] **8. Linux, Windows, and more programmers** (depends on task 6)
+## Qualification matrix
 
-    Qualify USB permissions on Linux and driver compatibility on Windows before shipping installers. Then add TL866 variants, T56, and T76 as individually tested model profiles, including any algorithm-resource setup.
+A family moves to Verified per programmer model after one full cycle (read, export, blank check, erase, program, verify against a known image) on a real chip. Record each result in `docs/`.
 
-Once task 1 establishes the interfaces, tasks 2 and 3 can proceed independently. Give each agent one numbered task and its acceptance criteria. Ask it to report the checks run and record any hardware cases still pending. Keep interface changes coordinated through the shared contract before integrating parallel work. Run the repository's `bun run check` and the relevant Rust tests for implementation changes.
+| Family | Catalog entries (T76 section) | T48 | T56 | T76 |
+| --- | --- | --- | --- | --- |
+| Parallel NOR flash | part of 9,616 memories | SST39SF040 verified | — | — |
+| SPI NOR flash | part of 9,616 memories | pending | — | — |
+| Serial EEPROM (I²C, Microwire, SPI) | part of 9,616 memories | pending | — | — |
+| EPROM and parallel EEPROM | part of 9,616 memories | pending | — | — |
+| MCU | 1,064 | pending | — | — |
+| PLD and GAL | 37 | ATF profiles enabled, hardware record missing | — | — |
+| SRAM test | 117 | AS6C4008 verified | — | — |
+| Logic IC test | 261 | pending | — | — |
+| NAND flash | 2,167 | check model support first | — | — |
+| eMMC | 431 | check model support first | check model support first | — |
+| VGA/HDMI EDID | 30 | pending | — | — |
 
-## First release acceptance
+Split a row by protocol family as soon as work on it starts; the catalog has 53 families in total.
 
-- [ ] On a physical T48 with the required adapter, record supported operations for an exact SPI NOR part and complete the applicable read, export, blank check, write, and verify cycle with a known reference image.
-- [ ] On the same T48 with the required adapter, record supported operations for an exact EEPROM part and complete the applicable cycle with a known reference image.
-- [x] Confirm that an incorrect image size is rejected before a destructive phase.
-- [ ] Confirm that a chip ID mismatch on a part with electronic ID support is rejected before a destructive phase.
-- [ ] Confirm that a second simultaneous job is rejected before a destructive phase.
-- [x] Disconnect during a read and confirm that the previous complete buffer survives.
-- [x] Interrupt programming on a spare chip and confirm that reconnecting does not resume the job.
-- [ ] Complete the same workflow from the packaged app on the supported macOS architecture.
+## Development without hardware
+
+The T56 and T76 are not yet on the bench. Until they are, use these, in order of value:
+
+1. **Scripted fake programmer** (milestone 1). Exercises model detection, the job lifecycle, progress, errors, and USB loss for every model.
+2. **Trace replay.** Replay recorded command streams from real sessions as regression tests. Beta testers with a T56 or T76 can supply traces from BurnKit's own log.
+3. **Differential traces against XGPro.** Capture the USB traffic XGPro produces for a chip and operation, and compare it with BurnKit's command stream for the same job.
+
+None of these replaces a chip in a socket. The firmware and FPGA behavior of the programmers cannot be emulated, and electrical faults only appear on hardware. A model stays Experimental until someone runs it on a real programmer.
+
+## Hardware to acquire
+
+- A T56 and a T76, before milestones 4 and 5 can close.
+- Adapters: SOIC-8 clip and socket, TSOP-48, PLCC-32 and PLCC-44, and the eMMC BGA adapters for the T76.
+- Two or more spare chips per family in the matrix, with a known reference image for each.
+
+## Selling BurnKit
+
+- **License.** `minipro-core` is GPL-3.0-or-later, so BurnKit must be distributed under a compatible license with its source available. Selling signed builds, updates, and support is compatible with that. A closed-source BurnKit would require replacing the library.
+- **Catalog data.** `infoic.xml` carries a GPL header and names XGPro as its source; `logicic.xml` has no license header. Get the redistribution terms reviewed before the first paid release.
+- **Algorithm files and firmware.** These belong to Xgecu. BurnKit fetches them on the user's machine and does not bundle them.
+- **Before the first sale:** legal review of the points above, complete third-party notices for the exact build, a public support-status page generated from the tier data, and a way for users to send a job log with a bug report.
+
+## Working rules
+
+Take one checkbox at a time and state its acceptance criteria before starting. Run `bun run check` and the relevant Rust tests for every change. Record each hardware result with the programmer model, firmware, part, package, adapter, and outcome, and list any case still pending. Never mark a family Verified from a fake-programmer or trace test.
