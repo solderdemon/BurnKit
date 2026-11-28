@@ -237,6 +237,7 @@ function App() {
                 <ActivityPanel
                     entries={activityLog}
                     progress={progress}
+                    demo={demo}
                     onClear={() => setActivityLog([])}
                     onClose={() => setDrawerOpen(false)}
                 />

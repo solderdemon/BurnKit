@@ -23,6 +23,7 @@ use crate::{
     pld,
     programmer::HardwareLock,
     support::{self, ChipSupport, UNQUALIFIED_MODEL},
+    trace::{JobTrace, JobTraces},
     transaction::{self, TransactionError},
 };
 
@@ -65,6 +66,7 @@ struct JobUpdates {
     jobs: Arc<ChipJobs>,
     id: String,
     events: Channel<JobProgress>,
+    trace: JobTrace,
 }
 
 impl JobUpdates {
@@ -146,6 +148,7 @@ pub async fn start_job(
     jobs: State<'_, Arc<ChipJobs>>,
     buffers: State<'_, Arc<BufferStore>>,
     connected: State<'_, ConnectedModel>,
+    traces: State<'_, Arc<JobTraces>>,
 ) -> Result<String, JobRejection> {
     let profile = connected.profile();
     validate_request(&request, profile)?;
@@ -193,6 +196,7 @@ pub async fn start_job(
     let _ = on_progress.send(progress);
     let updates = JobUpdates {
         jobs: Arc::clone(&jobs),
+        trace: traces.begin_chip_job(&id, &request.operation, &request.chip_name),
         id: id.clone(),
         events: on_progress,
     };
@@ -224,6 +228,7 @@ pub async fn start_job(
                 target_may_have_changed,
             )
         });
+        updates.trace.finish(&result);
         if let Ok(mut history) = updates.jobs.history.lock()
             && let Some((job_id, status)) = history.statuses.back_mut()
             && *job_id == updates.id
@@ -268,7 +273,7 @@ fn run(
     buffers: &BufferStore,
     target_may_have_changed: &mut bool,
 ) -> JobResult {
-    let mut handle = match MiniproHandle::open() {
+    let mut handle = match updates.trace.open() {
         Ok(handle) => handle,
         Err(error) => return operation_error(error.to_string(), true, false, false),
     };

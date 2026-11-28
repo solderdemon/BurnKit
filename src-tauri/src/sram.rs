@@ -1,7 +1,10 @@
 mod bus;
 mod firmware;
 
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use minipro_core::{
     MiniproHandle,
@@ -16,6 +19,7 @@ use crate::{
     model_profile::ModelProfile,
     programmer::HardwareLock,
     support::{self, SupportTier},
+    trace::{JobTrace, JobTraces},
     transaction::{self, TransactionError},
 };
 
@@ -205,6 +209,7 @@ pub async fn test_sram(
     tests: Vec<SramTest>,
     on_progress: Channel<Progress>,
     lock: State<'_, HardwareLock>,
+    traces: State<'_, Arc<JobTraces>>,
 ) -> Result<SramReport, SramError> {
     let tests: Vec<_> = [
         SramTest::DataBus,
@@ -220,23 +225,46 @@ pub async fn test_sram(
     }
     let reservation = lock.reserve().map_err(|reason| reason.to_string())?;
     let invalid = lock.invalid.clone();
+    let traces = Arc::clone(&traces);
     tauri::async_runtime::spawn_blocking(move || {
         let _reservation = reservation;
-        let profiles = sram_profiles()?;
-        let profile = profiles.iter().find(|profile| profile.part == part)
-            .ok_or_else(|| "Select a supported SRAM part and package.".to_owned())?;
-        let mut handle = MiniproHandle::open().map_err(|error| SramError {
-            message: error.to_string(),
-            requires_reconnect: error.is_usb_communication_error(),
-        })?;
-        let chip = resolve_profile(profile, handle.info.model)?;
-        let firmware = handle.info.firmware_str.clone();
-        let use_firmware_cell_test = profile.cell_test_firmware.as_deref() == Some(firmware.as_str());
-        let result = transaction::run(&mut handle, |handle| {
+        let trace = traces.begin_sram_test(&tests, &part);
+        let result = run_tests(&part, &tests, &invalid, &on_progress, &trace);
+        trace.finish(&result);
+        result
+    })
+    .await
+    .map_err(|error| format!("SRAM worker failed: {error}"))?
+}
+
+fn run_tests(
+    part: &str,
+    tests: &[SramTest],
+    invalid: &AtomicBool,
+    on_progress: &Channel<Progress>,
+    trace: &JobTrace,
+) -> Result<SramReport, SramError> {
+    let profiles = sram_profiles()?;
+    let profile = profiles
+        .iter()
+        .find(|profile| profile.part == part)
+        .ok_or_else(|| "Select a supported SRAM part and package.".to_owned())?;
+    let mut handle = trace.open().map_err(|error| SramError {
+        message: error.to_string(),
+        requires_reconnect: error.is_usb_communication_error(),
+    })?;
+    let chip = resolve_profile(profile, handle.info.model)?;
+    let firmware = handle.info.firmware_str.clone();
+    let use_firmware_cell_test = profile.cell_test_firmware.as_deref() == Some(firmware.as_str());
+    let result = transaction::run(
+        &mut handle,
+        |handle| {
             handle.begin_transaction(Arc::new(chip))?;
-            run_selected_tests(handle, &tests, use_firmware_cell_test, &on_progress)
-        }, |handle| handle.end_transaction());
-        let report = result.map_err(|error| {
+            run_selected_tests(handle, tests, use_firmware_cell_test, on_progress)
+        },
+        |handle| handle.end_transaction(),
+    );
+    let report = result.map_err(|error| {
             let cleanup_failed = matches!(error, TransactionError::Cleanup(_) | TransactionError::CleanupPanicked);
             if cleanup_failed {
                 invalid.store(true, Ordering::SeqCst);
@@ -265,8 +293,10 @@ pub async fn test_sram(
             };
             SramError { message, requires_reconnect }
         })?;
-        Ok(SramReport { firmware, tests: report })
-    }).await.map_err(|error| format!("SRAM worker failed: {error}"))?
+    Ok(SramReport {
+        firmware,
+        tests: report,
+    })
 }
 
 #[cfg(test)]

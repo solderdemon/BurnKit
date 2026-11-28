@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use super::*;
 use crate::{
     device::{ProgrammerModel, ProgrammerStatus},
-    usb::{UsbDevice, T76_PID, TL866II_PID},
+    usb::{Transfer, TransferKind, UsbDevice, UsbObserver, T76_PID, TL866II_PID},
     MiniproHandle,
 };
 
@@ -180,6 +180,54 @@ fn payload_routing_matches_endpoint_layout() {
     transport.queue(EP_DATA2_IN, data.clone());
     assert_eq!(usb.read_payload(256).unwrap(), data);
     assert!(transport.failures().is_empty());
+}
+
+/// Collects what a [`UsbObserver`] sees as (endpoint, kind, data, failed).
+#[derive(Default)]
+struct Collector(std::sync::Mutex<Vec<(u8, TransferKind, Vec<u8>, bool)>>);
+
+impl UsbObserver for Collector {
+    fn transfer(&self, transfer: &Transfer<'_>) {
+        self.0.lock().unwrap().push((
+            transfer.endpoint,
+            transfer.kind,
+            transfer.data.to_vec(),
+            transfer.error.is_some(),
+        ));
+    }
+}
+
+#[test]
+fn observer_sees_every_scripted_transfer() {
+    let transport = ScriptedTransport::new();
+    let collector = std::sync::Arc::new(Collector::default());
+    let mut usb = UsbDevice::from_transport(transport.boxed(), TL866II_PID);
+    usb.set_observer(Some(collector.clone()));
+    transport.queue(EP_CMD_IN, t48_system_info());
+    let handle = MiniproHandle::open_with_device(usb).unwrap();
+    assert_eq!(handle.info.model, ProgrammerModel::T48);
+
+    let data: Vec<u8> = (0..=255).collect();
+    handle.usb.write_payload(&data[..128]).unwrap();
+    transport.queue_probe(EP_CMD_IN, vec![7]);
+    assert_eq!(handle.usb.msg_recv_probe(64, Duration::from_millis(1)), vec![7]);
+    assert!(handle.usb.msg_recv_probe(64, Duration::from_millis(1)).is_empty());
+    assert!(handle.usb.read_payload_limit(256, 0).is_err());
+
+    let out = TransferKind::Out;
+    let probe = TransferKind::Probe { requested: 64 };
+    assert_eq!(
+        *collector.0.lock().unwrap(),
+        vec![
+            (EP_CMD_OUT, out, vec![CMD_GET_INFO, 0, 0, 0, 0], false),
+            (EP_CMD_IN, TransferKind::In { requested: 80 }, t48_system_info(), false),
+            (EP_DATA2_OUT, out, data[..64].to_vec(), false),
+            (EP_DATA3_OUT, out, data[64..128].to_vec(), false),
+            (EP_CMD_IN, probe, vec![7], false),
+            (EP_CMD_IN, probe, vec![], false),
+            (EP_DATA2_IN, TransferKind::In { requested: 256 }, vec![], true),
+        ]
+    );
 }
 
 /// Real operations on a catalog chip from the embedded database.

@@ -11,6 +11,7 @@ mod program_log;
 mod programmer;
 mod sram;
 mod support;
+mod trace;
 mod transaction;
 
 use std::sync::Arc;
@@ -82,6 +83,7 @@ pub fn run() {
         .manage(programmer::HardwareLock::default())
         .manage(model_profile::ConnectedModel::default())
         .manage(Arc::new(chip_jobs::ChipJobs::default()))
+        .manage(Arc::new(trace::JobTraces::default()))
         .invoke_handler(tauri::generate_handler![
             localize_file_menu,
             programmer::check_programmer,
@@ -95,6 +97,7 @@ pub fn run() {
             chip_jobs::start_job,
             chip_jobs::job_status,
             program_log::save_program_log,
+            trace::save::save_job_trace,
             sram::test_sram
         ])
         .run(tauri::generate_context!())

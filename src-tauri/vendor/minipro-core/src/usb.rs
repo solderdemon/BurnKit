@@ -19,11 +19,13 @@
 //!
 //! BurnKit: a [`UsbDevice`] can also carry a [`UsbTransport`] in place of
 //! the nusb interface, so the protocol code runs unchanged against a
-//! scripted programmer in tests.
+//! scripted programmer in tests. An optional [`UsbObserver`] sees every
+//! transfer on either path.
 
 use log::trace;
 use nusb::transfer::RequestBuffer;
 use nusb::{DeviceInfo, Interface};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::{
@@ -174,6 +176,40 @@ pub trait UsbTransport: Send + Sync {
     }
 }
 
+/// How a transfer seen by a [`UsbObserver`] was made (BurnKit).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferKind {
+    /// A bulk OUT transfer.
+    Out,
+    /// A bulk IN transfer of at most `requested` bytes.
+    In { requested: usize },
+    /// A bulk IN poll that tolerates silence (trailing-byte probe, T76
+    /// pipe drain). Silence, including a timeout, is reported as empty data.
+    Probe { requested: usize },
+}
+
+/// One finished bulk transfer, successful or not (BurnKit).
+///
+/// Transfers the real path submits concurrently (EP2 and EP3) are
+/// reported after both complete, EP2 first.
+#[derive(Debug, Clone, Copy)]
+pub struct Transfer<'a> {
+    /// Endpoint address.
+    pub endpoint: u8,
+    /// Direction, and for reads the requested length.
+    pub kind: TransferKind,
+    /// Bytes sent (OUT) or received (IN); empty for a failed read.
+    pub data: &'a [u8],
+    /// Why the transfer failed, timeouts included.
+    pub error: Option<&'a MiniproError>,
+}
+
+/// Sees every transfer a [`UsbDevice`] makes (BurnKit).
+pub trait UsbObserver: Send + Sync {
+    /// Called once per transfer, after it finishes.
+    fn transfer(&self, transfer: &Transfer<'_>);
+}
+
 /// A claimed USB interface ready for transfers.
 #[derive(Default)]
 pub struct UsbDevice {
@@ -181,6 +217,8 @@ pub struct UsbDevice {
     /// BurnKit: replaces `interface` when the device runs on a scripted
     /// transport instead of real USB.
     transport: Option<Box<dyn UsbTransport>>,
+    /// BurnKit: told about every transfer when set.
+    observer: Option<Arc<dyn UsbObserver>>,
     /// The USB PID, used to select T76-specific payload endpoints.
     pid: u16,
 }
@@ -192,8 +230,19 @@ impl UsbDevice {
         Self {
             interface: None,
             transport: Some(transport),
+            observer: None,
             pid,
         }
+    }
+
+    /// Install or remove the observer told about every transfer.
+    pub fn set_observer(&mut self, observer: Option<Arc<dyn UsbObserver>>) {
+        self.observer = observer;
+    }
+
+    /// The installed observer, if any.
+    pub fn observer(&self) -> Option<Arc<dyn UsbObserver>> {
+        self.observer.clone()
     }
 
     /// True when this device runs on a [`UsbTransport`] rather than USB.
@@ -323,6 +372,7 @@ pub fn open_programmer() -> Result<(UsbDevice, ProgrammerModel)> {
                 UsbDevice {
                     interface: Some(interface),
                     transport: None,
+                    observer: None,
                     pid,
                 },
                 model,
@@ -349,17 +399,7 @@ impl UsbDevice {
             buf.len(),
             &buf[..buf.len().min(16)]
         );
-        if let Some(transport) = self.transport() {
-            return transport.bulk_out(CMD_EP_OUT, buf);
-        }
-        let completion = block_on_with_timeout(
-            self.iface()?.bulk_out(CMD_EP_OUT, buf.to_vec()),
-            USB_SEND_TIMEOUT,
-        )?;
-        completion
-            .status
-            .map_err(|e| MiniproError::Protocol(e.to_string()))?;
-        Ok(())
+        self.transfer_out(CMD_EP_OUT, buf)
     }
 
     /// Send an arbitrary-length packet to the command endpoint (EP 0x01).
@@ -367,7 +407,7 @@ impl UsbDevice {
     /// Unlike [`msg_send`], this does **not** pad or truncate the buffer.
     /// Used for T56/T76 FPGA bitstream upload where packets are larger than 64 B.
     pub fn msg_send_large(&self, buf: &[u8]) -> Result<()> {
-        self.bulk_out_raw(CMD_EP_OUT, buf.to_vec())
+        self.bulk_out_raw(CMD_EP_OUT, buf)
     }
 
     /// Receive a response packet (64 bytes by default; pass a larger size for
@@ -382,22 +422,7 @@ impl UsbDevice {
     /// within seconds or never will).
     pub fn msg_recv_timeout(&self, size: usize, timeout: Duration) -> Result<Vec<u8>> {
         trace!("msg_recv: waiting for {size} bytes on EP 0x81");
-        if let Some(transport) = self.transport() {
-            return transport.bulk_in(CMD_EP_IN, size, timeout);
-        }
-        let completion = block_on_with_timeout(
-            self.iface()?.bulk_in(CMD_EP_IN, RequestBuffer::new(size)),
-            timeout,
-        )?;
-        completion
-            .status
-            .map_err(|e| MiniproError::Protocol(e.to_string()))?;
-        trace!(
-            "msg_recv: got {} bytes: {:02x?}",
-            completion.data.len(),
-            &completion.data[..completion.data.len().min(16)]
-        );
-        Ok(completion.data)
+        self.transfer_in(CMD_EP_IN, size, timeout)
     }
 
     /// Probe EP 0x81 for unexpected trailing bytes, returning whatever
@@ -405,19 +430,8 @@ impl UsbDevice {
     /// detect reply-size mismatches that would desync the next command's
     /// response without hanging on a quiet endpoint.
     pub fn msg_recv_probe(&self, size: usize, timeout: Duration) -> Vec<u8> {
-        if let Some(transport) = self.transport() {
-            return transport
-                .bulk_in_probe(CMD_EP_IN, size, timeout)
-                .unwrap_or_default();
-        }
-        let iface = match self.iface() {
-            Ok(i) => i,
-            Err(_) => return Vec::new(),
-        };
-        match block_on_with_timeout(iface.bulk_in(CMD_EP_IN, RequestBuffer::new(size)), timeout) {
-            Ok(c) if c.status.is_ok() => c.data,
-            _ => Vec::new(),
-        }
+        self.transfer_probe(CMD_EP_IN, size, timeout)
+            .unwrap_or_default()
     }
 
     /// Write a payload to the chip.
@@ -434,34 +448,42 @@ impl UsbDevice {
     pub fn write_payload_limit(&self, data: &[u8], limit: usize) -> Result<()> {
         // T76 uses a single endpoint for writes
         if self.pid == T76_PID {
-            return self.bulk_out_raw(T76_DATA_EP_OUT, data.to_vec());
+            return self.bulk_out_raw(T76_DATA_EP_OUT, data);
         }
 
         // `limit == 0` means single-endpoint write (upstream `!limit` in
         // write_payload2 — used by the T48, which never services EP3-OUT).
         if limit == 0 || data.len() <= limit {
-            return self.bulk_out_raw(DATA_EP2_OUT, data.to_vec());
+            return self.bulk_out_raw(DATA_EP2_OUT, data);
         }
 
         // Split into two halves for EP2 / EP3 (see usb_nix.c write_payload2).
         // Both transfers must be submitted concurrently — the firmware
         // expects data on both endpoints simultaneously.
         let (ep2_len, ep3_len) = split_lengths(data.len());
-        if let Some(transport) = self.transport() {
-            transport.bulk_out(DATA_EP2_OUT, &data[..ep2_len])?;
-            return transport.bulk_out(DATA_EP3_OUT, &data[ep2_len..ep2_len + ep3_len]);
+        let (ep2_data, ep3_data) = (&data[..ep2_len], &data[ep2_len..ep2_len + ep3_len]);
+        if self.transport().is_some() {
+            self.transfer_out(DATA_EP2_OUT, ep2_data)?;
+            return self.transfer_out(DATA_EP3_OUT, ep3_data);
         }
-        let ep2_data = data[..ep2_len].to_vec();
-        let ep3_data = data[ep2_len..ep2_len + ep3_len].to_vec();
 
         let iface = self.iface()?;
-        let f2 = iface.bulk_out(DATA_EP2_OUT, ep2_data);
-        let f3 = iface.bulk_out(DATA_EP3_OUT, ep3_data);
-        let (c2, c3) = block_on_with_timeout(futures::future::join(f2, f3), USB_SEND_TIMEOUT)?;
-        c2.status
-            .map_err(|e| MiniproError::Protocol(e.to_string()))?;
-        c3.status
-            .map_err(|e| MiniproError::Protocol(e.to_string()))?;
+        let f2 = iface.bulk_out(DATA_EP2_OUT, ep2_data.to_vec());
+        let f3 = iface.bulk_out(DATA_EP3_OUT, ep3_data.to_vec());
+        let (c2, c3) = match block_on_with_timeout(futures::future::join(f2, f3), USB_SEND_TIMEOUT) {
+            Ok(completions) => completions,
+            Err(error) => {
+                self.observe(DATA_EP2_OUT, TransferKind::Out, ep2_data, Some(&error));
+                self.observe(DATA_EP3_OUT, TransferKind::Out, ep3_data, Some(&error));
+                return Err(error);
+            }
+        };
+        let r2 = c2.status.map_err(|e| MiniproError::Protocol(e.to_string()));
+        let r3 = c3.status.map_err(|e| MiniproError::Protocol(e.to_string()));
+        self.observe(DATA_EP2_OUT, TransferKind::Out, ep2_data, r2.as_ref().err());
+        self.observe(DATA_EP3_OUT, TransferKind::Out, ep3_data, r3.as_ref().err());
+        r2?;
+        r3?;
         Ok(())
     }
 
@@ -479,29 +501,14 @@ impl UsbDevice {
         if self.pid != T76_PID {
             return;
         }
-        if let Some(transport) = self.transport() {
-            for _ in 0..8 {
-                match transport.bulk_in_probe(DATA_EP2_IN, 64 * 1024, Duration::from_millis(100)) {
-                    Some(data) if !data.is_empty() => {
-                        trace!("drain_read_pipe: discarded {} stale bytes", data.len());
-                    }
-                    _ => break,
-                }
-            }
-            return;
-        }
-        let Ok(iface) = self.iface() else { return };
         for _ in 0..8 {
-            let Ok(c) = block_on_with_timeout(
-                iface.bulk_in(DATA_EP2_IN, RequestBuffer::new(64 * 1024)),
-                Duration::from_millis(100),
-            ) else {
-                break; // timed out — pipe is empty
-            };
-            if c.status.is_err() || c.data.is_empty() {
-                break;
+            // A timeout, an error, or an empty transfer means the pipe is empty.
+            match self.transfer_probe(DATA_EP2_IN, 64 * 1024, Duration::from_millis(100)) {
+                Some(data) if !data.is_empty() => {
+                    trace!("drain_read_pipe: discarded {} stale bytes", data.len());
+                }
+                _ => break,
             }
-            trace!("drain_read_pipe: discarded {} stale bytes", c.data.len());
         }
     }
 
@@ -514,59 +521,25 @@ impl UsbDevice {
     /// request exceeds `limit` bytes per transfer.
     pub fn read_payload_limit(&self, length: usize, limit: usize) -> Result<Vec<u8>> {
         trace!("read_payload_limit: length={length} limit={limit}");
-        if let Some(transport) = self.transport() {
-            return read_payload_scripted(transport, self.pid, length, limit);
+        if self.transport().is_some() {
+            return self.read_payload_scripted(length, limit);
         }
         // T76 uses EP 0x82 only for reads
         if self.pid == T76_PID {
             trace!("  -> T76 path: bulk_in(EP 0x82, {length})");
-            let c = block_on_with_timeout(
-                self.iface()?
-                    .bulk_in(DATA_EP2_IN, RequestBuffer::new(length)),
-                USB_RECV_TIMEOUT,
-            )?;
-            trace!(
-                "  <- EP 0x82 complete: {} bytes, status={:?}",
-                c.data.len(),
-                c.status
-            );
-            c.status
-                .map_err(|e| MiniproError::Protocol(e.to_string()))?;
-            return Ok(c.data);
+            return self.transfer_in(DATA_EP2_IN, length, USB_RECV_TIMEOUT);
         }
 
         // Small reads: single EP2 transfer
         if length < 64 {
             trace!("  -> small path: bulk_in(EP 0x82, 64)");
-            let c = block_on_with_timeout(
-                self.iface()?.bulk_in(DATA_EP2_IN, RequestBuffer::new(64)),
-                USB_RECV_TIMEOUT,
-            )?;
-            trace!(
-                "  <- EP 0x82 complete: {} bytes, status={:?}",
-                c.data.len(),
-                c.status
-            );
-            c.status
-                .map_err(|e| MiniproError::Protocol(e.to_string()))?;
-            return Ok(c.data[..length].to_vec());
+            let data = self.transfer_in(DATA_EP2_IN, 64, USB_RECV_TIMEOUT)?;
+            return Ok(data[..length].to_vec());
         }
 
         if length == 64 || length <= limit || limit == 0 {
             trace!("  -> single-EP2 path: bulk_in(EP 0x82, {length})");
-            let c = block_on_with_timeout(
-                self.iface()?
-                    .bulk_in(DATA_EP2_IN, RequestBuffer::new(length)),
-                USB_RECV_TIMEOUT,
-            )?;
-            trace!(
-                "  <- EP 0x82 complete: {} bytes, status={:?}",
-                c.data.len(),
-                c.status
-            );
-            c.status
-                .map_err(|e| MiniproError::Protocol(e.to_string()))?;
-            return Ok(c.data);
+            return self.transfer_in(DATA_EP2_IN, length, USB_RECV_TIMEOUT);
         }
 
         // Large reads: interleaved EP2 + EP3, then de-interleave.
@@ -579,78 +552,144 @@ impl UsbDevice {
         let iface = self.iface()?;
         let f2 = iface.bulk_in(DATA_EP2_IN, RequestBuffer::new(half));
         let f3 = iface.bulk_in(DATA_EP3_IN, RequestBuffer::new(half));
-        let (c2, c3) = block_on_with_timeout(futures::future::join(f2, f3), USB_RECV_TIMEOUT)?;
+        let kind = TransferKind::In { requested: half };
+        let (c2, c3) = match block_on_with_timeout(futures::future::join(f2, f3), USB_RECV_TIMEOUT) {
+            Ok(completions) => completions,
+            Err(error) => {
+                self.observe(DATA_EP2_IN, kind, &[], Some(&error));
+                self.observe(DATA_EP3_IN, kind, &[], Some(&error));
+                return Err(error);
+            }
+        };
         trace!(
             "  <- EP 0x82 complete: {} bytes, status={:?}",
             c2.data.len(),
             c2.status
         );
-        c2.status
-            .map_err(|e| MiniproError::Protocol(e.to_string()))?;
         trace!(
             "  <- EP 0x83 complete: {} bytes, status={:?}",
             c3.data.len(),
             c3.status
         );
-        c3.status
-            .map_err(|e| MiniproError::Protocol(e.to_string()))?;
+        let r2 = c2.status.map(|()| c2.data).map_err(|e| MiniproError::Protocol(e.to_string()));
+        let r3 = c3.status.map(|()| c3.data).map_err(|e| MiniproError::Protocol(e.to_string()));
+        self.observe_in(DATA_EP2_IN, half, &r2);
+        self.observe_in(DATA_EP3_IN, half, &r3);
+        let (ep2, ep3) = (r2?, r3?);
 
         // De-interleave 64-byte blocks: even blocks from EP2, odd from EP3
-        Ok(deinterleave(&c2.data, &c3.data, length))
+        Ok(deinterleave(&ep2, &ep3, length))
     }
 
-    fn bulk_out_raw(&self, ep: u8, data: Vec<u8>) -> Result<()> {
+    /// The endpoint routing of [`read_payload_limit`](Self::read_payload_limit)
+    /// on a [`UsbTransport`], one transfer at a time.
+    fn read_payload_scripted(&self, length: usize, limit: usize) -> Result<Vec<u8>> {
+        if self.pid == T76_PID {
+            return self.transfer_in(DATA_EP2_IN, length, USB_RECV_TIMEOUT);
+        }
+        if length < 64 {
+            let mut data = self.transfer_in(DATA_EP2_IN, 64, USB_RECV_TIMEOUT)?;
+            if data.len() < length {
+                return Err(MiniproError::ResponseTooShort {
+                    expected: length,
+                    actual: data.len(),
+                });
+            }
+            data.truncate(length);
+            return Ok(data);
+        }
+        if length == 64 || length <= limit || limit == 0 {
+            return self.transfer_in(DATA_EP2_IN, length, USB_RECV_TIMEOUT);
+        }
+        let half = length / 2;
+        let ep2 = self.transfer_in(DATA_EP2_IN, half, USB_RECV_TIMEOUT)?;
+        let ep3 = self.transfer_in(DATA_EP3_IN, half, USB_RECV_TIMEOUT)?;
+        if ep2.len() < half || ep3.len() < half {
+            return Err(MiniproError::ResponseTooShort {
+                expected: length,
+                actual: ep2.len() + ep3.len(),
+            });
+        }
+        Ok(deinterleave(&ep2, &ep3, length))
+    }
+
+    fn bulk_out_raw(&self, ep: u8, data: &[u8]) -> Result<()> {
         trace!(
             "bulk_out_raw: ep=0x{:02x} len={} data={:02x?}",
             ep,
             data.len(),
             &data[..data.len().min(16)]
         );
-        if let Some(transport) = self.transport() {
-            return transport.bulk_out(ep, &data);
-        }
-        let c = block_on_with_timeout(self.iface()?.bulk_out(ep, data), USB_SEND_TIMEOUT)?;
+        self.transfer_out(ep, data)
+    }
+
+    // BurnKit: every single transfer goes through one of the three
+    // `transfer_*` helpers, which pick the transport or nusb and then tell
+    // the observer. Only the concurrent EP2/EP3 paths above call `observe`
+    // themselves.
+
+    fn transfer_out(&self, ep: u8, data: &[u8]) -> Result<()> {
+        let result = match self.transport() {
+            Some(transport) => transport.bulk_out(ep, data),
+            None => self.nusb_out(ep, data),
+        };
+        self.observe(ep, TransferKind::Out, data, result.as_ref().err());
+        result
+    }
+
+    fn transfer_in(&self, ep: u8, len: usize, timeout: Duration) -> Result<Vec<u8>> {
+        let result = match self.transport() {
+            Some(transport) => transport.bulk_in(ep, len, timeout),
+            None => self.nusb_in(ep, len, timeout),
+        };
+        self.observe_in(ep, len, &result);
+        result
+    }
+
+    fn transfer_probe(&self, ep: u8, len: usize, timeout: Duration) -> Option<Vec<u8>> {
+        let data = match self.transport() {
+            Some(transport) => transport.bulk_in_probe(ep, len, timeout),
+            None => self.nusb_in(ep, len, timeout).ok(),
+        };
+        let kind = TransferKind::Probe { requested: len };
+        self.observe(ep, kind, data.as_deref().unwrap_or_default(), None);
+        data
+    }
+
+    fn nusb_out(&self, ep: u8, data: &[u8]) -> Result<()> {
+        let c = block_on_with_timeout(self.iface()?.bulk_out(ep, data.to_vec()), USB_SEND_TIMEOUT)?;
         c.status
             .map_err(|e| MiniproError::Protocol(e.to_string()))?;
         Ok(())
     }
-}
 
-/// The endpoint routing of [`UsbDevice::read_payload_limit`], with each
-/// transfer carried by `transport` instead of nusb.
-fn read_payload_scripted(
-    transport: &dyn UsbTransport,
-    pid: u16,
-    length: usize,
-    limit: usize,
-) -> Result<Vec<u8>> {
-    if pid == T76_PID {
-        return transport.bulk_in(DATA_EP2_IN, length, USB_RECV_TIMEOUT);
+    fn nusb_in(&self, ep: u8, len: usize, timeout: Duration) -> Result<Vec<u8>> {
+        let c = block_on_with_timeout(self.iface()?.bulk_in(ep, RequestBuffer::new(len)), timeout)?;
+        trace!(
+            "  <- EP 0x{:02x} complete: {} bytes, status={:?}",
+            ep,
+            c.data.len(),
+            c.status
+        );
+        c.status
+            .map_err(|e| MiniproError::Protocol(e.to_string()))?;
+        Ok(c.data)
     }
-    if length < 64 {
-        let mut data = transport.bulk_in(DATA_EP2_IN, 64, USB_RECV_TIMEOUT)?;
-        if data.len() < length {
-            return Err(MiniproError::ResponseTooShort {
-                expected: length,
-                actual: data.len(),
-            });
+
+    fn observe_in(&self, ep: u8, requested: usize, result: &Result<Vec<u8>>) {
+        let (data, error) = match result {
+            Ok(data) => (data.as_slice(), None),
+            Err(error) => (&[][..], Some(error)),
+        };
+        self.observe(ep, TransferKind::In { requested }, data, error);
+    }
+
+    #[inline]
+    fn observe(&self, endpoint: u8, kind: TransferKind, data: &[u8], error: Option<&MiniproError>) {
+        if let Some(observer) = &self.observer {
+            observer.transfer(&Transfer { endpoint, kind, data, error });
         }
-        data.truncate(length);
-        return Ok(data);
     }
-    if length == 64 || length <= limit || limit == 0 {
-        return transport.bulk_in(DATA_EP2_IN, length, USB_RECV_TIMEOUT);
-    }
-    let half = length / 2;
-    let ep2 = transport.bulk_in(DATA_EP2_IN, half, USB_RECV_TIMEOUT)?;
-    let ep3 = transport.bulk_in(DATA_EP3_IN, half, USB_RECV_TIMEOUT)?;
-    if ep2.len() < half || ep3.len() < half {
-        return Err(MiniproError::ResponseTooShort {
-            expected: length,
-            actual: ep2.len() + ep3.len(),
-        });
-    }
-    Ok(deinterleave(&ep2, &ep3, length))
 }
 
 // ── Payload split/deinterleave helpers ───────────────────────────────────────

@@ -1,23 +1,28 @@
 import { useTranslation } from "../../shared/i18n";
-import { Copy, Trash, X } from "@phosphor-icons/react";
+import { Copy, FloppyDisk, Trash, X } from "@phosphor-icons/react";
 import { useState } from "react";
+import { saveJobTrace } from "./jobTraceClient";
 import { type Activity, ActivityIcon } from "./StatusBar";
 
 export default function ActivityPanel({
     entries,
     progress,
+    demo,
     onClear,
     onClose,
 }: {
     entries: Activity[];
     progress: number | null;
+    demo: boolean;
     onClear: () => void;
     onClose: () => void;
 }) {
     const t = useTranslation();
-    const [copied, setCopied] = useState<{ id?: number; message: string }>();
+    const [notice, setNotice] = useState<{ id?: number; message: string }>();
+    const [savingTrace, setSavingTrace] = useState(false);
     const latest = entries[entries.length - 1];
-    const copyMessage = copied?.id === latest?.id ? copied?.message : "";
+    const noticeMessage = notice?.id === latest?.id ? notice?.message : "";
+    const running = latest?.state === "running";
 
     async function copyLog() {
         let message = t("activity.copied");
@@ -33,14 +38,33 @@ export default function ActivityPanel({
         } catch {
             message = t("activity.couldNotCopyTheLog");
         }
-        setCopied({ id: latest?.id, message });
+        setNotice({ id: latest?.id, message });
+    }
+
+    async function saveTrace() {
+        setSavingTrace(true);
+        let message = "";
+        try {
+            const saved = await saveJobTrace(
+                t("activity.saveUsbTraceTitle"),
+                t("activity.usbTraceFilter"),
+            );
+            if (saved) message = t("activity.usbTraceSaved");
+        } catch (error) {
+            message = t("activity.couldNotSaveUsbTrace", {
+                error: t(String(error)),
+            });
+        } finally {
+            setSavingTrace(false);
+        }
+        setNotice({ id: latest?.id, message });
     }
 
     return (
         <section className="activity" aria-label={t("activity.activity")}>
             <div className="activity-heading">
                 <h2>{t("activity.activity")}</h2>
-                <span role="status">{copyMessage}</span>
+                <span role="status">{noticeMessage}</span>
                 <button
                     type="button"
                     className="text-button"
@@ -49,10 +73,22 @@ export default function ActivityPanel({
                 >
                     <Copy size={14} aria-hidden="true" /> {t("activity.copy")}
                 </button>
+                {!demo && (
+                    <button
+                        type="button"
+                        className="text-button"
+                        title={t("activity.usbTraceHint")}
+                        disabled={!entries.length || running || savingTrace}
+                        onClick={() => void saveTrace()}
+                    >
+                        <FloppyDisk size={14} aria-hidden="true" />{" "}
+                        {t("activity.saveUsbTrace")}
+                    </button>
+                )}
                 <button
                     type="button"
                     className="text-button"
-                    disabled={!entries.length || latest?.state === "running"}
+                    disabled={!entries.length || running}
                     onClick={onClear}
                 >
                     <Trash size={14} aria-hidden="true" /> {t("activity.clear")}

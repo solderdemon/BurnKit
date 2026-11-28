@@ -21,7 +21,7 @@ use crate::{
     },
     usb::{
         model_for_pid, open_programmer, wait_for_disconnect, wait_for_reconnect, UsbDevice,
-        UsbTransport,
+        UsbObserver, UsbTransport,
     },
 };
 
@@ -66,10 +66,26 @@ impl MiniproHandle {
     /// [`open`](Self::open). Re-enumeration ([`reconnect`](Self::reconnect),
     /// and so firmware updates) fails on such a handle.
     pub fn open_with_transport(transport: Box<dyn UsbTransport>, pid: u16) -> Result<Self> {
+        Self::open_with_device(UsbDevice::from_transport(transport, pid))
+    }
+
+    /// Open a session on an already built device, such as a scripted one
+    /// with an observer installed (BurnKit). The device's PID selects the
+    /// initial model exactly as [`open_with_transport`](Self::open_with_transport) does.
+    pub fn open_with_device(usb: UsbDevice) -> Result<Self> {
+        let pid = usb.pid();
         let initial_model = model_for_pid(pid).ok_or_else(|| {
             MiniproError::Protocol(format!("unsupported programmer USB PID {pid:#06x}"))
         })?;
-        Self::open_on(UsbDevice::from_transport(transport, pid), initial_model, false)
+        Self::open_on(usb, initial_model, false)
+    }
+
+    /// Like [`open`](Self::open), with `observer` told about every transfer
+    /// from the system-info query on (BurnKit).
+    pub fn open_observed(observer: Arc<dyn UsbObserver>) -> Result<Self> {
+        let (mut usb, initial_model) = open_programmer()?;
+        usb.set_observer(Some(observer));
+        Self::open_on(usb, initial_model, false)
     }
 
     fn open_inner(allow_bootloader: bool) -> Result<Self> {
@@ -272,6 +288,7 @@ impl MiniproHandle {
             ));
         }
         let pid = self.usb.pid();
+        let observer = self.usb.observer();
         // Release the old handle before the device re-enumerates.  The
         // TL866A/CS has no USB serial number, so every enumeration reuses
         // the same port-scoped devnode: while a handle to the previous
@@ -289,7 +306,8 @@ impl MiniproHandle {
         // bootloader.  Give PnP a moment before claiming.
         std::thread::sleep(std::time::Duration::from_secs(1));
 
-        let (usb, initial_model) = open_programmer()?;
+        let (mut usb, initial_model) = open_programmer()?;
+        usb.set_observer(observer);
         let sys_info = if initial_model == ProgrammerModel::Tl866a {
             tl866a::get_system_info(&usb)?
         } else {
