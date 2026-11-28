@@ -1,7 +1,7 @@
 :root {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 13px;
-    color-scheme: light dark;
+    color-scheme: light;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --text: #1d232e;
     --muted-text: #586679;
@@ -30,31 +30,30 @@
     background: var(--window);
     -webkit-font-smoothing: antialiased;
 }
-@media (prefers-color-scheme: dark) {
-    :root {
-        --text: #e3e7ee;
-        --muted-text: #a6b3c6;
-        --window: #16181d;
-        --surface: #20242b;
-        --panel: #1a1d23;
-        --control: #2a2f38;
-        --line: #353b46;
-        --line-strong: #474f5d;
-        --active-fill: #303847;
-        --accent: #4a78e0;
-        --accent-hover: #5d88ea;
-        --accent-text: #a5bff7;
-        --accent-tint: #29384f;
-        --success-text: #91dab2;
-        --danger-text: #ff8f87;
-        --danger: #c9463e;
-        --danger-hover: #d9564e;
-        --warning-text: #f1bc78;
-        --notice: #2b323d;
-        --backdrop: #00000080;
-        --shadow-popover: 0 0 0 1px #ffffff14, 0 10px 30px #00000066;
-        --shadow-dialog: 0 0 0 1px #ffffff14, 0 24px 64px #00000099;
-    }
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --text: #e3e7ee;
+    --muted-text: #a6b3c6;
+    --window: #16181d;
+    --surface: #20242b;
+    --panel: #1a1d23;
+    --control: #2a2f38;
+    --line: #353b46;
+    --line-strong: #474f5d;
+    --active-fill: #303847;
+    --accent: #4a78e0;
+    --accent-hover: #5d88ea;
+    --accent-text: #a5bff7;
+    --accent-tint: #29384f;
+    --success-text: #91dab2;
+    --danger-text: #ff8f87;
+    --danger: #c9463e;
+    --danger-hover: #d9564e;
+    --warning-text: #f1bc78;
+    --notice: #2b323d;
+    --backdrop: #00000080;
+    --shadow-popover: 0 0 0 1px #ffffff14, 0 10px 30px #00000066;
+    --shadow-dialog: 0 0 0 1px #ffffff14, 0 24px 64px #00000099;
 }
 * {
     box-sizing: border-box;

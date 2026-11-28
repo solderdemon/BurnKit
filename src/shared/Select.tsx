@@ -10,7 +10,20 @@ import {
 import { useTypeahead } from "./useTypeahead";
 import "./select.css";
 
-export type SelectOption<T extends string> = { value: T; label: string };
+export type SelectOption<T extends string> = {
+    value: T;
+    label: string;
+    decoration?: string;
+};
+
+function optionLabel({ label, decoration }: SelectOption<string>) {
+    return (
+        <>
+            {decoration && <span aria-hidden="true">{decoration} </span>}
+            {label}
+        </>
+    );
+}
 
 const gap = 4;
 const margin = 8;
@@ -164,6 +177,10 @@ export default function Select<T extends string>({
                 aria-expanded={open}
                 aria-controls={open ? listId : undefined}
                 aria-activedescendant={open ? `${listId}-${active}` : undefined}
+                onMouseDown={(event) => {
+                    // WebKit can blur the trigger before the click toggles it.
+                    if (open && event.button === 0) event.preventDefault();
+                }}
                 onClick={() => (open ? setPosition(null) : show())}
                 onBlur={() => setPosition(null)}
                 onKeyDown={handleKey}
@@ -175,7 +192,7 @@ export default function Select<T extends string>({
                             key={option.value}
                             data-selected={option.value === value || undefined}
                         >
-                            {option.label}
+                            {optionLabel(option)}
                         </span>
                     ))}
                 </span>
@@ -209,7 +226,7 @@ export default function Select<T extends string>({
                             }}
                         >
                             <Check size={13} weight="bold" aria-hidden="true" />
-                            {option.label}
+                            <span>{optionLabel(option)}</span>
                         </div>
                     ))}
                 </div>

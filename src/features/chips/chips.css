@@ -322,14 +322,12 @@
     border-radius: 6px;
     background: var(--panel);
 }
-@media (prefers-color-scheme: dark) {
-    .zif-drawing {
-        --zif-frame: #6d798b;
-        --zif-body: #2a2f38;
-        --zif-groove: #414957;
-        --zif-slot: #1a1d23;
-        --zif-chip: #566175;
-    }
+:root[data-theme="dark"] .zif-drawing {
+    --zif-frame: #6d798b;
+    --zif-body: #2a2f38;
+    --zif-groove: #414957;
+    --zif-slot: #1a1d23;
+    --zif-chip: #566175;
 }
 .zif-drawing svg {
     display: block;

@@ -17,7 +17,7 @@ import {
     Stack,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import LanguageSettings from "./LanguageSettings";
+import Settings from "../features/settings/Settings";
 import burnKitLogo from "../../src-tauri/icons/128x128.png";
 import { operationLabels } from "../features/chip-jobs/chipJobs";
 import { chipNameParts } from "../features/chips/chipNames";
@@ -307,7 +307,7 @@ export default function Toolbar({
                         aria-hidden="true"
                     />
                 </button>
-                <LanguageSettings />
+                <Settings />
             </div>
         </header>
     );
