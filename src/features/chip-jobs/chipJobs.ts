@@ -10,7 +10,7 @@ import type {
     JobStatus,
 } from "../../shared/contracts";
 
-export const demoBlankCrc32 = "504BF849";
+import { demoBlankCrc32 } from "../buffers/bufferClient";
 
 export const operationLabels: Record<JobOperation, string> = {
     read: "Read",

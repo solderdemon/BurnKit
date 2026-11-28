@@ -1,5 +1,4 @@
 import { Check, MagnifyingGlass, X } from "@phosphor-icons/react";
-import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import type {
     CatalogEntry,
@@ -7,9 +6,9 @@ import type {
     ChipDetail,
 } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
+import { chipDetail, matchesSearch, searchCatalog } from "./catalogClient";
 import { chipCategories, chipCategoryTag } from "./chipCategories";
 import { ChipResultLabel } from "./chipNames";
-import { demoChip, demoEntries } from "./demoCatalog";
 import "./chips.css";
 
 // Entries the app handles itself, listed ahead of the programmer catalog.
@@ -24,23 +23,6 @@ type ChipPickerProps = {
     onSelect: (chip: ChipDetail) => void;
     onSelectPinned: (entry: PinnedEntry) => void;
 };
-
-function matchesSearch(
-    { name, manufacturer, category }: CatalogEntry,
-    query: string,
-    filter: ChipCategory | null,
-) {
-    return (
-        (!filter || category === filter) &&
-        query
-            .split(/\s+/)
-            .every(
-                (term) =>
-                    name.toLowerCase().includes(term) ||
-                    manufacturer.toLowerCase().includes(term),
-            )
-    );
-}
 
 export default function ChipPicker(props: ChipPickerProps) {
     const { demo, selectedName } = props;
@@ -80,14 +62,11 @@ export default function ChipPicker(props: ChipPickerProps) {
         const timer = window.setTimeout(
             async () => {
                 try {
-                    const entries = demo
-                        ? demoEntries.filter((entry) =>
-                              matchesSearch(entry, searchTerm, category),
-                          )
-                        : await invoke<CatalogEntry[]>("search_catalog", {
-                              query: searchTerm,
-                              category,
-                          });
+                    const entries = await searchCatalog(
+                        demo,
+                        searchTerm,
+                        category,
+                    );
                     if (active) {
                         setCatalog({ ...request, entries });
                     }
@@ -138,9 +117,7 @@ export default function ChipPicker(props: ChipPickerProps) {
         setSelectionError("");
         setLoadingChip(true);
         try {
-            const detail = demo
-                ? demoChip(entry)
-                : await invoke<ChipDetail>("chip_detail", { name: entry.name });
+            const detail = await chipDetail(demo, entry);
             if (request !== selection.current) return;
             props.onSelect(detail);
             closePicker();

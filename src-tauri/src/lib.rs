@@ -6,6 +6,7 @@ pub mod jobs;
 mod pld;
 mod program_log;
 mod programmer;
+mod qualified_profiles;
 mod sram;
 mod transaction;
 

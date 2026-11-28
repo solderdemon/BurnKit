@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{State, ipc::Channel};
 
 use crate::{
-    programmer::{HardwareLock, qualified_database},
+    programmer::HardwareLock,
+    qualified_profiles::qualified_database,
     transaction::{self, TransactionError},
 };
 

@@ -284,7 +284,7 @@ pub fn read(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::programmer::qualified_database;
+    use crate::qualified_profiles::qualified_database;
     use minipro_core::{database::find_device, device::ProgrammerModel};
 
     #[test]

@@ -391,7 +391,7 @@ mod tests {
 
     #[test]
     fn jedec_map_requires_the_matching_pld_profile() {
-        let paths = crate::programmer::qualified_database();
+        let paths = crate::qualified_profiles::qualified_database();
         let chip = find_device(&paths, "ATF22V10C(UES)", ProgrammerModel::T48).unwrap();
         let other = find_device(&paths, "ATF22V10C", ProgrammerModel::T48).unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn standard_atf16v8_jedec_survives_switching_to_the_fixed_powerdown_profile() {
-        let paths = crate::programmer::qualified_database();
+        let paths = crate::qualified_profiles::qualified_database();
         let model = ProgrammerModel::T48;
         let standard = find_device(&paths, "ATF16V8B", model).unwrap();
         let fixed = find_device(&paths, "ATF16V8C", model).unwrap();

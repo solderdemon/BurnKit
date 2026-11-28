@@ -1,9 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import type { BufferMetadata, ChipDetail } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import SocketDiagram from "../chips/SocketDiagram";
 import { bufferPadding } from "./chipJobs";
+import { saveProgramLog } from "./programLogClient";
 import { useProgramSound } from "./useProgramSound";
 import "./ProgramDialog.css";
 
@@ -96,21 +96,8 @@ export default function ProgramDialog({
         setSaving(true);
         setSaveMessage("");
         try {
-            if (demo) {
-                const url = URL.createObjectURL(
-                    new Blob([contents], { type: "text/plain" }),
-                );
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = "burnkit-program.log";
-                link.click();
-                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-            } else {
-                const saved = await invoke<boolean>("save_program_log", {
-                    contents,
-                });
-                if (saved) setSaveMessage("Log saved.");
-            }
+            const saved = await saveProgramLog(demo, contents);
+            if (saved) setSaveMessage("Log saved.");
         } catch (error) {
             setSaveMessage(`Could not save log. ${String(error)}`);
         } finally {

@@ -1,7 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
-import { demoBlankCrc32 } from "../chip-jobs/chipJobs";
 import type { BufferMetadata } from "../../shared/contracts";
+import { bufferRange } from "./bufferClient";
 
 const bytesPerRow = 16;
 const rowHeight = 22;
@@ -74,21 +73,12 @@ function HexPage({
         setError("");
         async function getRange() {
             try {
-                const bytes = demo
-                    ? Uint8Array.from({ length }, (_, index) =>
-                          id === "image"
-                              ? (offset + index) & 255
-                              : crc32 === demoBlankCrc32
-                                ? 255
-                                : 255 - ((offset + index) & 255),
-                      )
-                    : new Uint8Array(
-                          await invoke<ArrayBuffer>("buffer_range", {
-                              reference: { id, revision },
-                              offset,
-                              length,
-                          }),
-                      );
+                const bytes = await bufferRange(
+                    demo,
+                    { id, revision, crc32 },
+                    offset,
+                    length,
+                );
                 if (current) setRange({ offset, bytes });
             } catch (reason) {
                 if (current) setError(String(reason));

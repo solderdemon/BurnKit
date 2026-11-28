@@ -5,8 +5,6 @@ import {
     Info,
     Warning,
 } from "@phosphor-icons/react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import {
     type Dispatch,
     type SetStateAction,
@@ -14,24 +12,20 @@ import {
     useRef,
     useState,
 } from "react";
-import { bufferCompatibility, bufferPadding } from "../chip-jobs/chipJobs";
 import type {
     BufferList,
     BufferMetadata,
     ChipDetail,
 } from "../../shared/contracts";
+import { bufferCompatibility, bufferPadding } from "../chip-jobs/chipJobs";
+import {
+    listBuffers,
+    listenFileActions,
+    openImage as openBufferImage,
+    saveBuffer as saveBufferFile,
+} from "./bufferClient";
 import HexView from "./HexView";
 import "./buffers.css";
-
-const demoImage: BufferMetadata = {
-    id: "image",
-    revision: 1,
-    source: "sample.bin",
-    size: 8 * 1024 * 1024,
-    crc32: "B1C3DC4A",
-    chipName: null,
-    region: "code",
-};
 
 export default function BufferWorkspace({
     chip,
@@ -60,7 +54,7 @@ export default function BufferWorkspace({
     useEffect(() => {
         if (demo) return;
         let current = true;
-        invoke<BufferList>("list_buffers")
+        listBuffers()
             .then((list) => {
                 if (current)
                     setBuffers((existing) => ({
@@ -76,7 +70,7 @@ export default function BufferWorkspace({
                 if (current) setReady(true);
             });
 
-        const unlisten = listen<string>("file-action", ({ payload }) => {
+        const unlisten = listenFileActions((payload) => {
             if (payload === "open-bin") openButton.current?.click();
             if (payload === "save-bin") saveButton.current?.click();
         });
@@ -109,11 +103,7 @@ export default function BufferWorkspace({
 
     function openImage() {
         void runFileAction(async () => {
-            const image = demo
-                ? chip?.name === "SST39SF040"
-                    ? { ...demoImage, size: 524288, crc32: "D743A794" }
-                    : demoImage
-                : await invoke<BufferMetadata | null>("open_bin");
+            const image = await openBufferImage(demo, chip);
             if (!image) return;
             setBuffers((current) => ({ ...current, image }));
             setActive("image");
@@ -123,10 +113,7 @@ export default function BufferWorkspace({
     function saveBuffer() {
         if (!buffer) return;
         void runFileAction(async () => {
-            const { id, revision } = buffer;
-            const name = await invoke<string | null>("save_bin", {
-                reference: { id, revision },
-            });
+            const name = await saveBufferFile(buffer);
             if (name) setStatus({ error: false, message: `Saved ${name}.` });
         });
     }

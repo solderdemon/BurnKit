@@ -6,7 +6,7 @@ use std::{
 
 use minipro_core::{
     MiniproHandle,
-    database::{DatabasePaths, find_device},
+    database::DatabasePaths,
     device::{Device, ProgrammerModel},
     error::MiniproError,
     operations,
@@ -20,7 +20,8 @@ use crate::{
         JobStatus,
     },
     pld,
-    programmer::{HardwareLock, QUALIFIED_CHIP, qualified_database, supports_operation},
+    programmer::HardwareLock,
+    qualified_profiles::{self, qualified_database, supports_operation},
     transaction::{self, TransactionError},
 };
 
@@ -117,7 +118,7 @@ fn validate_request(request: &JobRequest) -> Result<(), JobRejection> {
             "Confirm the destructive operation before starting.",
         ));
     }
-    if request.chip_name != QUALIFIED_CHIP && !pld::is_atf_profile(&request.chip_name) {
+    if !qualified_profiles::is_candidate(&request.chip_name) {
         return Err(JobRejection::Unavailable {
             message: "This chip and operation are unavailable on the T48.".into(),
         });
@@ -142,7 +143,7 @@ pub async fn start_job(
     validate_request(&request)?;
     let reservation = hardware.reserve()?;
     let paths = qualified_database();
-    let chip = find_device(&paths, &request.chip_name, ProgrammerModel::T48).map_err(|error| {
+    let chip = qualified_profiles::find(&request.chip_name).map_err(|error| {
         JobRejection::Unavailable {
             message: error.to_string(),
         }
@@ -553,6 +554,7 @@ fn operation_error(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::qualified_profiles::QUALIFIED_CHIP;
 
     #[test]
     fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() {

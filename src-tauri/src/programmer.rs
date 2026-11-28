@@ -1,19 +1,16 @@
 use crate::chip_category::ChipCategory;
 use crate::jobs::{JobOperation, JobRejection};
+use crate::qualified_profiles::{self, ZifPlacement, placement, supports_operation};
 use minipro_core::{
     MiniproHandle,
     database::{DatabasePaths, DbSource, find_device, list_devices_for_model},
     device::{ChipConfig, Device, ProgrammerModel},
-    operations,
-    zif::{device_to_zif, zif_spec},
 };
 use serde::Serialize;
 use std::sync::{
     Arc, OnceLock,
     atomic::{AtomicBool, Ordering},
 };
-
-pub const QUALIFIED_CHIP: &str = "SST39SF040";
 
 #[derive(Clone, Default)]
 pub struct HardwareLock {
@@ -57,59 +54,6 @@ impl HardwareLock {
     pub fn revalidate(&self) {
         self.invalid.store(false, Ordering::Release);
     }
-}
-
-pub fn qualified_database() -> DatabasePaths {
-    DatabasePaths {
-        infoic: DbSource::Embedded(include_bytes!(
-            "../vendor/minipro-core/embedded/infoic.xml.gz"
-        )),
-        logicic: DbSource::Embedded(include_bytes!(
-            "../vendor/minipro-core/embedded/logicic.xml.gz"
-        )),
-        algorithms: None,
-    }
-}
-
-pub fn placement(chip: &Device) -> Option<ZifPlacement> {
-    let qualified_flash = chip.name == QUALIFIED_CHIP
-        && chip.package_details.pin_count == 32
-        && chip.package_details.adapter == 0
-        && chip.flags.has_chip_id
-        && chip.chip_id == 0xBFB7
-        && chip.code_memory_bytes() == 524_288;
-    if !qualified_flash && !crate::pld::supported(chip) {
-        return None;
-    }
-    let spec = zif_spec(ProgrammerModel::T48);
-    let pin_count = usize::from(chip.package_details.pin_count);
-    Some(ZifPlacement {
-        socket_pins: spec.pins,
-        chip_pin_to_socket: (1..=pin_count)
-            .filter_map(|pin| device_to_zif(&spec, pin, pin_count))
-            .collect(),
-    })
-}
-
-pub fn supports_operation(chip: &Device, operation: JobOperation) -> bool {
-    if crate::pld::supported(chip) {
-        return matches!(
-            operation,
-            JobOperation::Read | JobOperation::Program | JobOperation::Verify | JobOperation::Erase
-        );
-    }
-    placement(chip).is_some()
-        && (!operation.is_destructive()
-            || (chip.flags.can_erase
-                && chip.blank_value == 0xff
-                && operations::pin_check_gate_applies(ProgrammerModel::T48, false, chip)))
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ZifPlacement {
-    socket_pins: usize,
-    chip_pin_to_socket: Vec<usize>,
 }
 
 #[derive(Serialize)]
@@ -361,9 +305,9 @@ fn catalog_matches(
 pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let model = ProgrammerModel::T48;
-        let bundled = name == QUALIFIED_CHIP || crate::pld::is_atf_profile(&name);
+        let bundled = qualified_profiles::is_candidate(&name);
         let (chip, allow_jobs) = if bundled {
-            match find_device(&qualified_database(), &name, model) {
+            match qualified_profiles::find(&name) {
                 Ok(chip) => (chip, true),
                 Err(minipro_core::error::MiniproError::DeviceNotFound(_)) => {
                     let paths = DatabasePaths::resolve(None, None, None)
@@ -444,6 +388,7 @@ mod tests {
     }
 
     use super::*;
+    use crate::qualified_profiles::{QUALIFIED_CHIP, qualified_database};
 
     #[test]
     fn hardware_reservation_serializes_consumers_and_rejects_invalid_sessions() {
