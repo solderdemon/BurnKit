@@ -32,10 +32,11 @@ Most of the remaining XGPro coverage is exposure and qualification work, because
 
 ### What limits BurnKit today
 
-- The backend is tied to `ProgrammerModel::T48` in six Rust modules.
+- The programmer model now comes from the connected device, but every chip operation stays disabled off the T48 until that model is qualified.
 - The [support tier data](src-tauri/src/support/tiers.json) enables operations for the SST39SF040 and the DIP ATF profiles on the T48 only. Every other catalog entry is Unavailable.
 - No T56 or T76 hardware is available, so neither model has been run.
-- The USB layer in `minipro-core` is a concrete type, so hardware jobs cannot yet be tested without a programmer.
+- Jobs can run against a scripted fake programmer in tests, but its responses come from reading the protocol code, not from hardware captures.
+- The changes on the `roadmap-milestone-1` branch (model profile, support tiers, USB observation hook, image formats, comparison) have not been run in the packaged app or on a T48.
 
 ## Principles
 
@@ -52,12 +53,13 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 
 ### 1. Foundation for the full catalog
 
-- [ ] Replace the T48 constants with a model profile taken from the connected programmer: socket size, catalog section, capabilities, and algorithm requirements.
+- [x] Replace the T48 constants with a model profile taken from the connected programmer: socket size, catalog section, and capabilities. Algorithm requirements follow in milestones 4 and 5.
 - [x] Replace the named-chip allowlist with support tiers keyed by programmer model, protocol family, and package. Record the evidence for each Verified entry in one data file.
 - [x] Show the tier in the chip picker and inspector, and explain why an action is disabled.
-- [ ] Add a transport seam to the vendored USB layer so jobs can run against a scripted fake programmer.
-- [ ] Record the command stream of every job in a form that can be saved, replayed in tests, and attached to a bug report.
-- [ ] Run `bun run check` and the Rust tests in CI on every change.
+- [x] Add a transport seam to the vendored USB layer so jobs can run against a scripted fake programmer.
+- [ ] Record the command stream of every job in a form that can be saved, replayed in tests, and attached to a bug report. The code and replay tests are in; saving a trace from a real T48 job is still to be confirmed.
+- [ ] Run `bun run check` and the Rust tests in CI on every change. The workflow is added; its first run on GitHub is pending.
+- [ ] Smoke-test the branch on a physical T48 before building further: read the SST39SF040 and match the earlier dump, open a HEX image, compare, and save a USB trace.
 
 ### 2. T48 release: the sellable base
 
@@ -65,9 +67,9 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [ ] Qualify I²C (24-series), Microwire (93-series), and SPI (25/95-series) EEPROMs.
 - [ ] Qualify 27-series EPROMs, 28-series EEPROMs, and the remaining parallel NOR families.
 - [x] Open and save Intel HEX and S-Record, with address and checksum validation and a preview of offsets and gaps.
-- [ ] Add stable reads.
+- [ ] Add stable reads. Deferred until the T48 smoke test passes.
 - [x] Add image-versus-dump comparison with difference navigation, and a byte inspector.
-- [ ] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram.
+- [ ] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram. Deferred until the T48 smoke test passes.
 - [ ] Validate the SRAM tests on the AS6C62256-55PCN and AS6C6264-55PCN.
 - [ ] Record a hardware validation of the ATF PLD profiles, which are enabled without one.
 - [ ] Close the open safety checks: a physical chip ID mismatch and a second simultaneous job must both be rejected before any destructive phase.
