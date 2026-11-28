@@ -1,6 +1,5 @@
 {
     "operation": "Logic Test",
-    "runTest": "Run Logic Test",
     "space": "Space",
     "testing": "Testing…",
     "applyingVectors": "Applying test vectors…",
@@ -14,11 +13,7 @@
     "failedDetail": "{{failed}} of {{vectors}} vectors failed, with {{mismatches}} pin mismatches.",
     "summaryPassed": "All {{vectors}} vectors passed on {{pins}} checked output pins.",
     "summaryFailed": "{{failed}} of {{vectors}} vectors failed. Pins that differed: {{pins}}.",
-    "tableCaption": "Failing vectors",
     "vector": "Vector",
-    "pin": "Pin (ZIF)",
-    "expected": "Expected",
-    "observed": "Observed",
     "levelLow": "Low",
     "levelHigh": "High",
     "levelHighZ": "High impedance",
@@ -51,5 +46,8 @@
     "stoppedUnexpectedly": "The logic test stopped unexpectedly. The transaction ended.",
     "pinCountOption_one": "{{pins}} ({{count}} part)",
     "pinCountOption_other": "{{pins}} ({{count}} parts)",
-    "power": "Power pins"
+    "power": "Power pins",
+    "notTested": "Not tested",
+    "mismatch": "Pin {{pin}} (ZIF {{socket}}): expected {{expected}}, observed {{observed}}",
+    "key": "0 1 input · L H Z expected output · C clock · X ignored · V supply · G ground · H→L expected→observed"
 }

@@ -182,13 +182,17 @@ export function useChipJobWorkflow({
             });
         }
 
-        const finish = (detail: string, state: Activity["state"]) => {
+        const finish = (
+            detail: string,
+            state: Activity["state"],
+            openLog = true,
+        ) => {
             const seconds = ((performance.now() - started) / 1000).toFixed(1);
             const summary = `${detail} · ${seconds} ${t("app.seconds")}`;
             if (programming) {
                 appendLog(detail);
                 setProgramState(state);
-            } else if (state === "error") {
+            } else if (state === "error" && openLog) {
                 setDrawerOpen(true);
             }
             record(title, summary, state);
@@ -231,7 +235,8 @@ export function useChipJobWorkflow({
                     const { kind: _, ...report } = result;
                     const detail = logicSummary(report, t);
                     setLogicReport(report);
-                    finish(detail, report.passed ? "success" : "error");
+                    // The vector table shows the failure, so the log stays closed.
+                    finish(detail, report.passed ? "success" : "error", false);
                     // The workspace shows the pins; the dialog opens on request.
                     if (!report.passed)
                         setPlacementIssue({

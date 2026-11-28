@@ -284,6 +284,7 @@ function App() {
                 onOperation={handleOperation}
                 onStableRead={() => setStableReadOpen(true)}
                 onTest={() => setSramTestOpen(true)}
+                onAutoFind={openAutoFind}
                 onToggleInspector={() => setInspectorOpen(!inspectorOpen)}
             />
             {demo && (
@@ -323,7 +324,6 @@ function App() {
                         running={chipJobActive}
                         blockedReason={operationBlock("logicTest", null)}
                         onRun={() => void runOperation("logicTest", null)}
-                        onAutoFind={openAutoFind}
                     />
                 ) : (
                     <BufferWorkspace
@@ -347,7 +347,7 @@ function App() {
                         observedId={observedId}
                         placementIssue={placementIssue}
                     >
-                        {buffer && (
+                        {buffer && !chip?.logic && (
                             <ByteInspector
                                 demo={demo}
                                 buffer={buffer}

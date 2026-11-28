@@ -1,6 +1,5 @@
 {
     "operation": "Тест логіки",
-    "runTest": "Запустити тест логіки",
     "space": "Пробіл",
     "testing": "Тестування…",
     "applyingVectors": "Застосування тестових векторів…",
@@ -14,11 +13,7 @@
     "failedDetail": "Не пройдено векторів: {{failed}} з {{vectors}}, розбіжностей на виводах: {{mismatches}}.",
     "summaryPassed": "Усі вектори ({{vectors}}) пройдено на перевірених вихідних виводах ({{pins}}).",
     "summaryFailed": "Не пройдено векторів: {{failed}} з {{vectors}}. Виводи з розбіжностями: {{pins}}.",
-    "tableCaption": "Вектори з помилками",
     "vector": "Вектор",
-    "pin": "Вивід (ZIF)",
-    "expected": "Очікувано",
-    "observed": "Виміряно",
     "levelLow": "Низький",
     "levelHigh": "Високий",
     "levelHighZ": "Високий імпеданс",
@@ -57,5 +52,8 @@
     "pinCountOption_few": "{{pins}} ({{count}} мікросхеми)",
     "pinCountOption_many": "{{pins}} ({{count}} мікросхем)",
     "pinCountOption_other": "{{pins}} ({{count}} мікросхеми)",
-    "power": "Живлення"
+    "power": "Живлення",
+    "notTested": "Не перевірено",
+    "mismatch": "Вивід {{pin}} (ZIF {{socket}}): очікувано {{expected}}, виміряно {{observed}}",
+    "key": "0 1 вхід · L H Z очікуваний вихід · C такт · X не перевіряється · V живлення · G земля · H→L очікувано→виміряно"
 }

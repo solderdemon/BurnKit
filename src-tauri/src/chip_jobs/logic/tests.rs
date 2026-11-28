@@ -151,6 +151,8 @@ fn inconsistent_results_are_refused() {
 fn the_inspector_names_the_vectors_and_power_pins() {
     let detail = serde_json::to_value(detail(&chip("7400")).unwrap()).unwrap();
     assert_eq!(detail["vectorCount"], 4);
+    assert_eq!(detail["vectors"].as_array().unwrap().len(), 4);
+    assert_eq!(detail["vectors"][0], "0 0 H 0 0 H G H 0 0 H 0 0 V");
     assert_eq!(detail["supply"], "5");
     assert_eq!(detail["supplyPins"], serde_json::json!([14]));
     assert_eq!(detail["groundPins"], serde_json::json!([7]));

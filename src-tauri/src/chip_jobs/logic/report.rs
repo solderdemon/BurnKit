@@ -106,7 +106,8 @@ fn differs(expected: Expected, pull_up: u8, pull_down: u8) -> bool {
     }
 }
 
-fn pattern(states: &[u8]) -> String {
+/// A vector in the catalog's notation, pin 1 first.
+pub(super) fn pattern(states: &[u8]) -> String {
     states
         .iter()
         .map(|&state| {

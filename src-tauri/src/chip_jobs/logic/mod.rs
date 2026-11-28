@@ -35,6 +35,8 @@ const GROUND: u8 = 7;
 #[serde(rename_all = "camelCase")]
 pub struct LogicDetail {
     vector_count: usize,
+    /// Each vector in the catalog's notation, pin 1 first.
+    vectors: Vec<String>,
     /// The catalog supply voltage, in the library's notation (`5`, `3.3`).
     supply: Option<&'static str>,
     supply_pins: Vec<u16>,
@@ -69,6 +71,16 @@ fn power_pins(chip: &Device) -> (Vec<u16>, Vec<u16>) {
     (positions(SUPPLY), positions(GROUND))
 }
 
+fn vectors(chip: &Device) -> Vec<String> {
+    let pins = usize::from(chip.package_details.pin_count).max(1);
+    chip.vectors
+        .as_deref()
+        .unwrap_or_default()
+        .chunks_exact(pins)
+        .map(report::pattern)
+        .collect()
+}
+
 pub fn detail(chip: &Device) -> Option<LogicDetail> {
     if !is_logic(chip) {
         return None;
@@ -76,6 +88,7 @@ pub fn detail(chip: &Device) -> Option<LogicDetail> {
     let (supply_pins, ground_pins) = power_pins(chip);
     Some(LogicDetail {
         vector_count: chip.vector_count,
+        vectors: vectors(chip),
         supply: supply_name(chip.voltages.vcc),
         supply_pins,
         ground_pins,

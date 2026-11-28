@@ -1,3 +1,4 @@
+import { demoVectors } from "../logic-test/demoVectors";
 import type {
     AdapterGuide,
     ActionAvailability,
@@ -257,7 +258,13 @@ export function demoChip({
                     : blocked(support.reason ?? reasons.unsupported),
         },
         logic: logic
-            ? { vectorCount: 4, supply: "5", supplyPins: [14], groundPins: [7] }
+            ? {
+                  vectorCount: demoVectors.length,
+                  vectors: demoVectors,
+                  supply: "5",
+                  supplyPins: [14],
+                  groundPins: [7],
+              }
             : null,
     };
 }

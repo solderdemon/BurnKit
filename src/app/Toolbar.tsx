@@ -9,6 +9,7 @@ import {
     Fingerprint,
     type Icon,
     Lightning,
+    MagnifyingGlass,
     PlugsConnected,
     Pulse,
     Selection,
@@ -51,6 +52,7 @@ export default function Toolbar({
     onOperation,
     onStableRead,
     onTest,
+    onAutoFind,
     onToggleInspector,
 }: {
     chipName: string | null;
@@ -63,6 +65,7 @@ export default function Toolbar({
     onOperation: (operation: JobOperation) => void;
     onStableRead: () => void;
     onTest: () => void;
+    onAutoFind: () => void;
     onToggleInspector: () => void;
 }) {
     const t = useTranslation();
@@ -113,7 +116,16 @@ export default function Toolbar({
         const OperationIcon = stable ? Stack : operationIcons[operation];
         const inMenu = className === "menu-item";
         return (
-            <span title={reason ?? (inMenu ? undefined : label)}>
+            <span
+                title={
+                    reason ??
+                    (inMenu
+                        ? undefined
+                        : operation === "logicTest"
+                          ? `${label} (${t("logic.space")})`
+                          : label)
+                }
+            >
                 <button
                     type="button"
                     className={className}
@@ -183,41 +195,74 @@ export default function Toolbar({
                         {operationButton("read", "tool-button")}
                         {operationButton("verify", "tool-button")}
                         {operationButton("program", "tool-button accent")}
-                        <div className="menu" ref={menu}>
-                            <button
-                                ref={menuButton}
-                                type="button"
-                                className="tool-button icon-only"
-                                aria-label={t("app.moreOperations")}
-                                aria-haspopup="menu"
-                                aria-expanded={menuOpen}
-                                title={t("app.moreOperations")}
-                                onClick={() => setMenuOpen(!menuOpen)}
-                            >
-                                <DotsThree
-                                    size={18}
-                                    weight="bold"
-                                    aria-hidden="true"
-                                />
-                            </button>
-                            {menuOpen && (
-                                <div className="menu-popover" role="menu">
-                                    {operationButton("readId", "menu-item")}
-                                    {operationButton("blankCheck", "menu-item")}
-                                    {operationButton("read", "menu-item", true)}
-                                    {operationButton(
-                                        "checkContacts",
-                                        "menu-item",
-                                    )}
-                                    <div className="menu-separator" />
-                                    {operationButton("erase", "menu-item")}
-                                </div>
-                            )}
-                        </div>
                     </>
                 )}
                 {mode === "logic" &&
                     operationButton("logicTest", "tool-button accent")}
+                {mode !== "test" && (
+                    <div className="menu" ref={menu}>
+                        <button
+                            ref={menuButton}
+                            type="button"
+                            className="tool-button icon-only"
+                            data-yields-space={mode === "logic" || undefined}
+                            aria-label={t("app.moreOperations")}
+                            aria-haspopup="menu"
+                            aria-expanded={menuOpen}
+                            title={t("app.moreOperations")}
+                            onClick={() => setMenuOpen(!menuOpen)}
+                        >
+                            <DotsThree
+                                size={18}
+                                weight="bold"
+                                aria-hidden="true"
+                            />
+                        </button>
+                        {menuOpen && (
+                            <div className="menu-popover" role="menu">
+                                {mode === "logic" ? (
+                                    <button
+                                        type="button"
+                                        className="menu-item"
+                                        role="menuitem"
+                                        disabled={busy}
+                                        onClick={() => {
+                                            setMenuOpen(false);
+                                            onAutoFind();
+                                        }}
+                                    >
+                                        <MagnifyingGlass
+                                            size={16}
+                                            aria-hidden="true"
+                                        />
+                                        <span className="tool-label">
+                                            {t("logic.identifyUnmarked")}
+                                        </span>
+                                    </button>
+                                ) : (
+                                    <>
+                                        {operationButton("readId", "menu-item")}
+                                        {operationButton(
+                                            "blankCheck",
+                                            "menu-item",
+                                        )}
+                                        {operationButton(
+                                            "read",
+                                            "menu-item",
+                                            true,
+                                        )}
+                                        {operationButton(
+                                            "checkContacts",
+                                            "menu-item",
+                                        )}
+                                        <div className="menu-separator" />
+                                        {operationButton("erase", "menu-item")}
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
                 {mode === "test" && (
                     <button
                         type="button"

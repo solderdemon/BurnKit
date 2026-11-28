@@ -10,6 +10,7 @@ import type {
     LogicReport,
 } from "../../shared/contracts";
 import { type DemoResponse, runJob } from "../chip-jobs/chipJobs";
+import { demoVectors } from "./demoVectors";
 
 type Translate = (
     key: string,
@@ -61,14 +62,6 @@ export function autoFindSummary(report: AutoFindReport, t: Translate) {
     });
 }
 
-// The demo's 7400, with the catalog's vectors.
-const demoPatterns = [
-    "0 0 H 0 0 H G H 0 0 H 0 0 V",
-    "1 0 H 1 0 H G H 1 0 H 1 0 V",
-    "0 1 H 0 1 H G H 0 1 H 0 1 V",
-    "1 1 L 1 1 L G L 1 1 L 1 1 V",
-];
-
 /**
  * The demo logic test: "logicFail" leaves pin 3 stuck high and pin 8 open,
  * and every other scenario passes.
@@ -76,8 +69,8 @@ const demoPatterns = [
 export function demoLogicReport(scenario: DemoResponse): LogicReport {
     const failing = scenario === "logicFail";
     const failingVectors = failing
-        ? demoPatterns.map((pattern, vector) => {
-              const last = vector === demoPatterns.length - 1;
+        ? demoVectors.map((pattern, vector) => {
+              const last = vector === demoVectors.length - 1;
               return {
                   vector,
                   pattern,
@@ -105,7 +98,7 @@ export function demoLogicReport(scenario: DemoResponse): LogicReport {
     return {
         passed: !failing,
         pinCount: 14,
-        vectorCount: demoPatterns.length,
+        vectorCount: demoVectors.length,
         mismatchCount: failingVectors.reduce(
             (count, vector) => count + vector.pins.length,
             0,

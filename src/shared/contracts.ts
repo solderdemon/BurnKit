@@ -340,6 +340,8 @@ export interface ChipDetail extends ChipIdentity {
 
 export interface LogicDetail {
     vectorCount: number;
+    /** Each vector in catalog notation, pin 1 first. */
+    vectors: string[];
     supply: string | null;
     supplyPins: number[];
     groundPins: number[];

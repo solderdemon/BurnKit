@@ -2,94 +2,110 @@
     flex: 1;
     min-width: 0;
     display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 40px;
-    overflow: auto;
-    padding: 32px 24px;
+    flex-direction: column;
     background: var(--surface);
 }
-.logic-panel {
-    flex: 1;
-    min-width: 0;
-    max-width: 520px;
+.logic-heading,
+.logic-status,
+.logic-key {
+    margin: 0;
+    padding: 7px 12px;
+    color: var(--muted-text);
+    font-size: 12px;
+}
+.logic-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    border-bottom: 1px solid var(--line);
 }
 .logic-heading h2 {
     margin: 0;
-    font: 600 18px var(--mono);
+    color: var(--text);
+    font: 600 12px var(--mono);
     overflow-wrap: anywhere;
 }
-.logic-heading p,
-.logic-blocked,
-.logic-legend {
-    color: var(--muted-text);
+.logic-status {
+    border-bottom: 1px solid var(--line);
 }
-.logic-heading p {
-    margin: 4px 0 12px;
-}
-.logic-blocked,
-.logic-legend {
-    margin: 0 0 12px;
-    font-size: 12px;
-}
-.logic-socket {
-    flex: none;
-    width: 170px;
-}
-.logic-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 12px;
-}
-.logic-result {
-    margin-top: 8px;
-    border-top: 1px solid var(--line);
-    padding-top: 12px;
-}
-.logic-verdict {
-    margin: 0 0 12px;
-}
-.logic-verdict[data-passed="true"] strong {
+.logic-status [data-passed="true"] {
     color: var(--success-text);
 }
-.logic-verdict[data-passed="false"] strong {
+.logic-status [data-passed="false"] {
     color: var(--danger-text);
 }
-.logic-table {
-    width: 100%;
-    margin-bottom: 8px;
-    border-collapse: collapse;
+.logic-key {
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+}
+.logic-legend {
+    margin: 0 0 12px;
+    color: var(--muted-text);
     font-size: 12px;
 }
-.logic-table caption {
-    margin-bottom: 4px;
-    color: var(--muted-text);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-align: left;
-    text-transform: uppercase;
+.logic-vectors {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+.logic-table {
+    border-spacing: 0;
+    font: 12px var(--mono);
 }
 .logic-table th,
 .logic-table td {
-    padding: 5px 8px 5px 0;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-    vertical-align: top;
-}
-.logic-table tbody th {
-    font: 600 12px var(--mono);
-}
-.logic-table tbody th small {
-    display: block;
-    color: var(--muted-text);
+    min-width: 34px;
+    padding: 4px 3px;
     font-weight: 400;
+    text-align: center;
     white-space: nowrap;
 }
-.logic-table td[data-observed] {
+.logic-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--muted-text);
+}
+.logic-table th:first-child {
+    position: sticky;
+    left: 0;
+    padding: 4px 12px;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--muted-text);
+    text-align: right;
+}
+.logic-table thead th:first-child {
+    z-index: 2;
+}
+.logic-table tbody th span {
+    display: inline-block;
+    width: 1.5em;
+    text-align: left;
+}
+.logic-table [data-state="L"],
+.logic-table [data-state="H"],
+.logic-table [data-state="Z"] {
+    font-weight: 600;
+}
+.logic-table [data-state="V"],
+.logic-table [data-state="G"],
+.logic-table [data-state="X"] {
+    color: var(--muted-text);
+}
+.logic-table tbody th[data-result="passed"] span {
+    color: var(--success-text);
+}
+.logic-table tbody th[data-result="failed"],
+.logic-table thead th[data-failed] {
+    color: var(--danger-text);
+    font-weight: 600;
+}
+.logic-table td[data-failed] {
+    background: color-mix(in srgb, var(--danger-text) 14%, transparent);
     color: var(--danger-text);
 }
 .auto-find-fields {
@@ -140,9 +156,4 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 16px;
-}
-@media (max-width: 720px) {
-    .logic-socket {
-        display: none;
-    }
 }
