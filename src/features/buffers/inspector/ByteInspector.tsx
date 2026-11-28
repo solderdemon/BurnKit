@@ -56,6 +56,7 @@ export default function ByteInspector({
     const { values, error } = useSelectedBytes(demo, buffer, address);
     const outside = address !== null && address >= buffer.size;
     const view = values ? interpret(values) : null;
+    if (address === null) return null;
     const row = (label: string, value: string | null, detail?: string) => (
         <div key={label}>
             <dt>{label}</dt>
@@ -73,11 +74,7 @@ export default function ByteInspector({
             aria-labelledby="byte-inspector-title"
         >
             <h2 id="byte-inspector-title">{t("buffers.byteInspector")}</h2>
-            {address === null ? (
-                <p className="inspector-empty">
-                    {t("buffers.byteInspectorEmpty")}
-                </p>
-            ) : outside ? (
+            {outside ? (
                 <p className="inspector-empty">{t("buffers.byteOutside")}</p>
             ) : error ? (
                 <p className="inspector-empty" role="alert">

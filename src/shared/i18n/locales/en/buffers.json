@@ -94,7 +94,6 @@
     "previousRange": "Previous",
     "nextRange": "Next",
     "byteInspector": "Byte inspector",
-    "byteInspectorEmpty": "Click a byte in the hex view to inspect it, then move with the arrow keys.",
     "byteOutside": "The selected address is past the end of this buffer.",
     "byteHex": "Hex",
     "byteDecimal": "Decimal",
