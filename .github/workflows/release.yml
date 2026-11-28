@@ -1,0 +1,144 @@
+name: Release
+
+on:
+    workflow_dispatch:
+    push:
+        tags:
+            - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        name: Build ${{ matrix.name }}
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - name: macOS Universal
+                      runner: macos-15
+                      target: universal-apple-darwin
+                      rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+                      bundles: dmg
+                    - name: Linux x64
+                      runner: ubuntu-22.04
+                      target: x86_64-unknown-linux-gnu
+                      rust-targets: x86_64-unknown-linux-gnu
+                      bundles: deb,appimage
+                    - name: Linux ARM64
+                      runner: ubuntu-22.04-arm
+                      target: aarch64-unknown-linux-gnu
+                      rust-targets: aarch64-unknown-linux-gnu
+                      bundles: deb,appimage
+                    - name: Windows x64
+                      runner: windows-2025
+                      target: x86_64-pc-windows-msvc
+                      rust-targets: x86_64-pc-windows-msvc
+                      bundles: nsis
+                    - name: Windows ARM64
+                      runner: windows-11-arm
+                      target: aarch64-pc-windows-msvc
+                      rust-targets: aarch64-pc-windows-msvc
+                      bundles: nsis
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Install Linux packaging dependencies
+              if: runner.os == 'Linux'
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2 xdg-utils
+
+            - name: Install Bun
+              uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: '1.4.5'
+
+            - name: Install Rust toolchain
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: ${{ matrix.rust-targets }}
+
+            - name: Cache Cargo dependencies
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: src-tauri -> target
+                  key: ${{ matrix.target }}
+
+            - name: Install frontend dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Build installers
+              run: bun run tauri build --ci --target '${{ matrix.target }}' --bundles '${{ matrix.bundles }}' -- --locked
+
+            - name: Upload installers
+              uses: actions/upload-artifact@v7
+              with:
+                  name: burnkit-${{ matrix.target }}
+                  path: |
+                      src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+                      src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+                      src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+                      src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+                  if-no-files-found: error
+                  overwrite: true
+
+    release:
+        name: Create draft release
+        if: github.ref_type == 'tag'
+        needs: build
+        runs-on: ubuntu-24.04
+        permissions:
+            contents: write
+        steps:
+            - name: Download installers
+              uses: actions/download-artifact@v8
+              with:
+                  pattern: burnkit-*
+                  path: installers
+
+            - name: Attach installers to draft release
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  shopt -s globstar nullglob
+                  installers=(
+                      installers/burnkit-universal-apple-darwin/**/*.dmg
+                      installers/burnkit-x86_64-unknown-linux-gnu/**/*.deb
+                      installers/burnkit-x86_64-unknown-linux-gnu/**/*.AppImage
+                      installers/burnkit-aarch64-unknown-linux-gnu/**/*.deb
+                      installers/burnkit-aarch64-unknown-linux-gnu/**/*.AppImage
+                      installers/burnkit-x86_64-pc-windows-msvc/**/*.exe
+                      installers/burnkit-aarch64-pc-windows-msvc/**/*.exe
+                  )
+                  if [[ ${#installers[@]} -ne 7 ]]; then
+                      echo 'Expected seven installers across the five build jobs.' >&2
+                      exit 1
+                  fi
+
+                  tag="$GITHUB_REF_NAME"
+                  if status=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
+                      if [[ "$status" != true ]]; then
+                          echo "Release $tag has already been published." >&2
+                          exit 1
+                      fi
+                      gh release upload "$tag" "${installers[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+                  else
+                      gh release create "$tag" "${installers[@]}" --verify-tag \
+                          --repo "$GITHUB_REPOSITORY" --draft \
+                          --title "BurnKit ${tag#v}" --notes-file - <<'NOTES'
+                  BurnKit is a desktop app for the XGecu T48 chip programmer. This release includes installers for macOS (Intel and Apple Silicon), Linux (x64 and ARM64), and Windows (x64 and ARM64).
+
+                  These builds lack release signing and macOS notarization. Check T48 access with the existing XGPro driver on Windows and with regular user permissions on Linux. Use the SST39SF040 integration procedure in the repository to verify read, erase, program, and verify on each platform.
+                  NOTES
+                  fi
+
+                  url=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
+                  printf 'Download the installers from [the draft release](%s).\n' "$url" >> "$GITHUB_STEP_SUMMARY"
