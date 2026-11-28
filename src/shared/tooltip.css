@@ -1,0 +1,25 @@
+[role="tooltip"] {
+    position: fixed;
+    inset: auto;
+    width: max-content;
+    max-width: min(360px, calc(100vw - 12px));
+    margin: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    box-shadow: var(--shadow-popover);
+}
+.tooltip-anchor {
+    display: flex;
+    min-width: 0;
+}
+/* The wrapper gets the pointer events that a disabled control would drop. */
+[data-tooltip] > button:disabled {
+    pointer-events: none;
+}

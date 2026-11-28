@@ -1,3 +1,4 @@
+import Select from "../shared/Select";
 import { useTranslation } from "../shared/i18n";
 import type { DemoImage } from "../features/buffers/bufferClient";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
@@ -9,6 +10,24 @@ const states: [DemoState, string][] = [
     ["ready", "Ready"],
     ["running", "Running"],
     ["failed", "Failed"],
+];
+
+const scenarios: [DemoResponse, string][] = [
+    ["normal", "app.usedChip"],
+    ["blank", "app.blankChip"],
+    ["wrongId", "app.idMismatch"],
+    ["badContact", "app.missingContact"],
+    ["emptySocket", "app.emptySocket"],
+    ["mismatch", "app.verificationMismatch"],
+    ["unstable", "app.unstableRead"],
+    ["logicFail", "app.failingLogicIc"],
+    ["selfTestFail", "app.failingSelfTest"],
+    ["disconnect", "app.usbDisconnect"],
+];
+
+const images: [DemoImage, string][] = [
+    ["bin", "app.demoRawBin"],
+    ["basedHex", "app.demoBasedHex"],
 ];
 
 export default function DemoControls({
@@ -43,36 +62,26 @@ export default function DemoControls({
                     {t(label)}
                 </button>
             ))}
-            <select
+            <Select
                 aria-label={t("app.demoChipResponse")}
                 value={scenario}
                 disabled={disabled}
-                onChange={(event) =>
-                    onScenario(event.target.value as DemoResponse)
-                }
-            >
-                <option value="normal">{t("app.usedChip")}</option>
-                <option value="blank">{t("app.blankChip")}</option>
-                <option value="wrongId">{t("app.idMismatch")}</option>
-                <option value="badContact">{t("app.missingContact")}</option>
-                <option value="emptySocket">{t("app.emptySocket")}</option>
-                <option value="mismatch">
-                    {t("app.verificationMismatch")}
-                </option>
-                <option value="unstable">{t("app.unstableRead")}</option>
-                <option value="logicFail">{t("app.failingLogicIc")}</option>
-                <option value="selfTestFail">{t("app.failingSelfTest")}</option>
-                <option value="disconnect">{t("app.usbDisconnect")}</option>
-            </select>
-            <select
+                onChange={onScenario}
+                options={scenarios.map(([value, label]) => ({
+                    value,
+                    label: t(label),
+                }))}
+            />
+            <Select
                 aria-label={t("app.demoImage")}
                 value={image}
                 disabled={disabled}
-                onChange={(event) => onImage(event.target.value as DemoImage)}
-            >
-                <option value="bin">{t("app.demoRawBin")}</option>
-                <option value="basedHex">{t("app.demoBasedHex")}</option>
-            </select>
+                onChange={onImage}
+                options={images.map(([value, label]) => ({
+                    value,
+                    label: t(label),
+                }))}
+            />
             <button type="button" disabled={disabled} onClick={onWelcome}>
                 {t("welcome.demoNotice")}
             </button>

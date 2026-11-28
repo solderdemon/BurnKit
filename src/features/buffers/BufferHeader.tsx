@@ -19,7 +19,7 @@ export default function BufferHeader({ buffer }: { buffer: BufferMetadata }) {
     return (
         <>
             <div className="buffer-meta selectable">
-                <strong title={buffer.source}>{buffer.source}</strong>
+                <strong data-tooltip={buffer.source}>{buffer.source}</strong>
                 <span>
                     {buffer.size.toLocaleString()}{" "}
                     {fuses ? t("buffers.fuses") : t("buffers.bytes")}
@@ -61,7 +61,7 @@ export default function BufferHeader({ buffer }: { buffer: BufferMetadata }) {
                 {buffer.stablePasses && (
                     <span
                         className="buffer-stable"
-                        title={t("buffers.stableDumpHint", {
+                        data-tooltip={t("buffers.stableDumpHint", {
                             count: buffer.stablePasses,
                         })}
                     >

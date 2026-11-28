@@ -85,7 +85,7 @@ export default function StatusBar({
                     className="status-diagnostics"
                     aria-haspopup="dialog"
                     aria-label={t("selfTest.openDiagnostics")}
-                    title={t("selfTest.openDiagnostics")}
+                    data-tooltip={t("selfTest.openDiagnostics")}
                     onClick={onDiagnostics}
                 >
                     <Stethoscope size={14} aria-hidden="true" />
@@ -102,7 +102,7 @@ export default function StatusBar({
                         : t("activity.showActivityLog")
                 }
                 data-state={activity?.state}
-                title={
+                data-tooltip={
                     activity
                         ? `${activity.title}: ${activity.detail}`
                         : undefined

@@ -12,7 +12,7 @@ import { useTranslation } from "../../../shared/i18n";
 import { bufferRange } from "../bufferClient";
 import { type ComparisonSummary, comparisonWindow } from "./compareClient";
 
-/** The Compare action; its title gives the reason when it is unavailable. */
+/** The Compare action; its tooltip gives the reason when it is unavailable. */
 export function CompareButton({
     blockedReason,
     disabled,
@@ -26,7 +26,7 @@ export function CompareButton({
 }) {
     const t = useTranslation();
     return (
-        <span title={t(blockedReason ?? "buffers.compareTitle")}>
+        <span data-tooltip={t(blockedReason ?? "buffers.compareTitle")}>
             <button
                 type="button"
                 className="secondary"
@@ -173,7 +173,7 @@ export default function CompareBar({
                             type="button"
                             className="secondary compare-step"
                             aria-label={t("buffers.previousDifference")}
-                            title={t("buffers.previousDifference")}
+                            data-tooltip={t("buffers.previousDifference")}
                             onClick={() => onJump(false)}
                         >
                             <CaretUp size={14} aria-hidden="true" />
@@ -182,7 +182,7 @@ export default function CompareBar({
                             type="button"
                             className="secondary compare-step"
                             aria-label={t("buffers.nextDifference")}
-                            title={t("buffers.nextDifference")}
+                            data-tooltip={t("buffers.nextDifference")}
                             onClick={() => onJump(true)}
                         >
                             <CaretDown size={14} aria-hidden="true" />

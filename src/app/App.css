@@ -182,7 +182,8 @@
     margin-right: 4px;
 }
 .demo-controls button,
-.demo-controls select {
+.demo-controls .select-button {
+    min-height: 0;
     padding: 2px 8px;
     border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
     border-radius: 5px;

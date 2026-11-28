@@ -6,6 +6,7 @@ import type {
     AutoFindReport,
     ChipIdentity,
 } from "../../shared/contracts";
+import Select from "../../shared/Select";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import { chipJobError } from "../chip-jobs/chipJobs";
 import {
@@ -153,46 +154,45 @@ export default function AutoFindDialog({
                     <label htmlFor="auto-find-pins">
                         {t("logic.pinCount")}
                     </label>
-                    <select
+                    <Select
                         id="auto-find-pins"
-                        value={pins}
-                        onChange={(event) => {
-                            setPins(Number(event.target.value));
+                        value={String(pins)}
+                        onChange={(value) => {
+                            setPins(Number(value));
                             setConfirmed(false);
                             setReport(null);
                         }}
-                    >
-                        {options.pinCounts.map((entry) => (
-                            <option key={entry.pins} value={entry.pins}>
-                                {t("logic.pinCountOption", {
-                                    pins: entry.pins,
-                                    count: entry.candidates,
-                                })}
-                            </option>
-                        ))}
-                    </select>
+                        options={options.pinCounts.map((entry) => ({
+                            value: String(entry.pins),
+                            label: t("logic.pinCountOption", {
+                                pins: entry.pins,
+                                count: entry.candidates,
+                            }),
+                        }))}
+                    />
                     <label htmlFor="auto-find-supply">
                         {t("logic.supply")}
                     </label>
-                    <select
+                    <Select
                         id="auto-find-supply"
                         value={supply}
-                        onChange={(event) => {
-                            setSupply(event.target.value);
+                        onChange={(value) => {
+                            setSupply(value);
                             setConfirmed(false);
                         }}
-                    >
-                        <option value={catalogSupply}>
-                            {t("logic.catalogVoltage", {
-                                supply: catalogVoltage,
-                            })}
-                        </option>
-                        {options.supplies.map((value) => (
-                            <option key={value} value={value}>
-                                {t("logic.volts", { supply: value })}
-                            </option>
-                        ))}
-                    </select>
+                        options={[
+                            {
+                                value: catalogSupply,
+                                label: t("logic.catalogVoltage", {
+                                    supply: catalogVoltage,
+                                }),
+                            },
+                            ...options.supplies.map((value) => ({
+                                value,
+                                label: t("logic.volts", { supply: value }),
+                            })),
+                        ]}
+                    />
                     <span>{t("logic.power")}</span>
                     <span>{layouts}</span>
                 </fieldset>

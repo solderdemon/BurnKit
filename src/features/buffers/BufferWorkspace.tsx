@@ -179,23 +179,24 @@ export default function BufferWorkspace({
                     />
                 </div>
                 <div className="file-actions">
-                    <button
-                        type="button"
-                        className="secondary"
-                        ref={openButton}
-                        disabled={blocked}
-                        title={t("buffers.openImageShortcut")}
-                        onClick={() => openImage()}
+                    <span
+                        className="tooltip-anchor"
+                        data-tooltip={t("buffers.openImageShortcut")}
                     >
-                        <FolderOpen size={15} aria-hidden="true" />
-                        {t("buffers.openImage")}
-                    </button>
-                    <button
-                        type="button"
-                        className="secondary"
-                        ref={saveButton}
-                        disabled={blocked || demo || !buffer || fuses}
-                        title={
+                        <button
+                            type="button"
+                            className="secondary"
+                            ref={openButton}
+                            disabled={blocked}
+                            onClick={() => openImage()}
+                        >
+                            <FolderOpen size={15} aria-hidden="true" />
+                            {t("buffers.openImage")}
+                        </button>
+                    </span>
+                    <span
+                        className="tooltip-anchor"
+                        data-tooltip={
                             demo
                                 ? t("buffers.saveIsAvailableInThe")
                                 : !buffer
@@ -204,11 +205,18 @@ export default function BufferWorkspace({
                                     ? t("buffers.fuseMapsCannotBeSaved")
                                     : t("buffers.saveTheBufferAsA")
                         }
-                        onClick={() => buffer && startSave(buffer)}
                     >
-                        <FloppyDisk size={15} aria-hidden="true" />
-                        {t("buffers.saveAs")}
-                    </button>
+                        <button
+                            type="button"
+                            className="secondary"
+                            ref={saveButton}
+                            disabled={blocked || demo || !buffer || fuses}
+                            onClick={() => buffer && startSave(buffer)}
+                        >
+                            <FloppyDisk size={15} aria-hidden="true" />
+                            {t("buffers.saveAs")}
+                        </button>
+                    </span>
                 </div>
             </div>
             {status && (

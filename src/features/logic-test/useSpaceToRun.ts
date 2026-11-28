@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 
 // Open overlays and controls that use Space themselves.
-const overlays = 'dialog[open], [role="menu"], [popover]:popover-open';
+const overlays =
+    'dialog[open], [role="menu"], [popover]:popover-open:not([role="tooltip"])';
 const controls =
     'button, input, select, textarea, summary, a[href], [contenteditable="true"], [role="button"], [role="separator"]';
 

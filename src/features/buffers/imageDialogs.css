@@ -119,7 +119,6 @@
 }
 .save-formats input {
     margin: 2px 0 0;
-    accent-color: var(--accent);
 }
 .save-formats span {
     display: grid;

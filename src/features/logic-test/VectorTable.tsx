@@ -83,7 +83,24 @@ export default function VectorTable({
                                         key={pin}
                                         data-state={state}
                                         data-failed={!!wrong || undefined}
-                                        title={
+                                        aria-description={
+                                            wrong &&
+                                            t("logic.mismatch", {
+                                                pin: wrong.pin,
+                                                socket: wrong.socketPin ?? "—",
+                                                expected: t(
+                                                    expectedLabels[
+                                                        wrong.expected
+                                                    ],
+                                                ),
+                                                observed: t(
+                                                    observedLabels[
+                                                        wrong.observed
+                                                    ],
+                                                ),
+                                            })
+                                        }
+                                        data-tooltip={
                                             wrong &&
                                             t("logic.mismatch", {
                                                 pin: wrong.pin,

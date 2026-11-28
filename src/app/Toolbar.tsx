@@ -117,7 +117,7 @@ export default function Toolbar({
         const inMenu = className === "menu-item";
         return (
             <span
-                title={
+                data-tooltip={
                     reason ??
                     (inMenu
                         ? undefined
@@ -166,29 +166,35 @@ export default function Toolbar({
                 aria-label={t("app.chipOperations")}
                 data-tauri-drag-region
             >
-                <button
-                    className="chip-button"
-                    type="button"
-                    disabled={busy}
-                    data-yields-space={mode === "logic" || undefined}
-                    onClick={onPickChip}
-                    aria-haspopup="dialog"
-                    title={
+                <span
+                    className="tooltip-anchor"
+                    data-tooltip={
                         chipName
                             ? `${chipName} — ${t("app.changeChipF")}`
                             : t("app.selectAChipF")
                     }
                 >
-                    <Cpu size={16} aria-hidden="true" />
-                    <span
-                        className="chip-button-label"
-                        data-empty={!chip || undefined}
+                    <button
+                        className="chip-button"
+                        type="button"
+                        disabled={busy}
+                        data-yields-space={mode === "logic" || undefined}
+                        onClick={onPickChip}
+                        aria-haspopup="dialog"
                     >
-                        {chip ? chip.partNumber : t("app.selectAChip")}
-                        {chip?.packageName && <small>{chip.packageName}</small>}
-                    </span>
-                    <CaretDown size={12} aria-hidden="true" />
-                </button>
+                        <Cpu size={16} aria-hidden="true" />
+                        <span
+                            className="chip-button-label"
+                            data-empty={!chip || undefined}
+                        >
+                            {chip ? chip.partNumber : t("app.selectAChip")}
+                            {chip?.packageName && (
+                                <small>{chip.packageName}</small>
+                            )}
+                        </span>
+                        <CaretDown size={12} aria-hidden="true" />
+                    </button>
+                </span>
                 <span className="toolbar-spacer" data-tauri-drag-region />
                 {mode === "program" && (
                     <>
@@ -209,7 +215,7 @@ export default function Toolbar({
                             aria-label={t("app.moreOperations")}
                             aria-haspopup="menu"
                             aria-expanded={menuOpen}
-                            title={t("app.moreOperations")}
+                            data-tooltip={t("app.moreOperations")}
                             onClick={() => setMenuOpen(!menuOpen)}
                         >
                             <DotsThree
@@ -264,26 +270,30 @@ export default function Toolbar({
                     </div>
                 )}
                 {mode === "test" && (
-                    <button
-                        type="button"
-                        className="tool-button accent"
-                        disabled={busy}
-                        title={t("diagnostics.sramTest")}
-                        aria-label={t("diagnostics.sramTest")}
-                        onClick={onTest}
+                    <span
+                        className="tooltip-anchor"
+                        data-tooltip={t("diagnostics.sramTest")}
                     >
-                        <Pulse size={16} aria-hidden="true" />
-                        <span className="tool-label">
-                            {t("diagnostics.test")}
-                        </span>
-                    </button>
+                        <button
+                            type="button"
+                            className="tool-button accent"
+                            disabled={busy}
+                            aria-label={t("diagnostics.sramTest")}
+                            onClick={onTest}
+                        >
+                            <Pulse size={16} aria-hidden="true" />
+                            <span className="tool-label">
+                                {t("diagnostics.test")}
+                            </span>
+                        </button>
+                    </span>
                 )}
                 <button
                     type="button"
                     className="tool-button icon-only"
                     aria-label={t("app.chipInspector")}
                     aria-pressed={inspectorOpen}
-                    title={
+                    data-tooltip={
                         inspectorOpen
                             ? t("app.hideInspector")
                             : t("app.showInspector")

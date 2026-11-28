@@ -74,16 +74,20 @@ export default function ActivityPanel({
                     <Copy size={14} aria-hidden="true" /> {t("activity.copy")}
                 </button>
                 {!demo && (
-                    <button
-                        type="button"
-                        className="text-button"
-                        title={t("activity.usbTraceHint")}
-                        disabled={!entries.length || running || savingTrace}
-                        onClick={() => void saveTrace()}
+                    <span
+                        className="tooltip-anchor"
+                        data-tooltip={t("activity.usbTraceHint")}
                     >
-                        <FloppyDisk size={14} aria-hidden="true" />{" "}
-                        {t("activity.saveUsbTrace")}
-                    </button>
+                        <button
+                            type="button"
+                            className="text-button"
+                            disabled={!entries.length || running || savingTrace}
+                            onClick={() => void saveTrace()}
+                        >
+                            <FloppyDisk size={14} aria-hidden="true" />{" "}
+                            {t("activity.saveUsbTrace")}
+                        </button>
+                    </span>
                 )}
                 <button
                     type="button"

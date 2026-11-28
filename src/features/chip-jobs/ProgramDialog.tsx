@@ -79,7 +79,7 @@ export default function ProgramDialog({
         >
             <header className="program-heading">
                 <h2 id="program-title">{chip.name}</h2>
-                <p title={image.source}>{image.source}</p>
+                <p data-tooltip={image.source}>{image.source}</p>
             </header>
             {fuseNotice && <p className="notice">{fuseNotice}</p>}
             <div className="program-body">

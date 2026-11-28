@@ -57,7 +57,10 @@ export const HexRow = memo(function HexRow({
                           data-address={at}
                           data-state={state}
                           data-selected={at === selected || undefined}
-                          title={state ? otherTitle(other) : undefined}
+                          aria-description={
+                              state ? otherTitle(other) : undefined
+                          }
+                          data-tooltip={state ? otherTitle(other) : undefined}
                       >
                           {render(byte, at)}
                       </span>
