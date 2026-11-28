@@ -21,7 +21,7 @@ use tauri::ipc::Channel;
 use super::{ChipJobs, ChipTarget, execute, updates::JobUpdates};
 use crate::{
     buffers::BufferStore,
-    jobs::{JobOperation, JobResult},
+    jobs::{JobOperation, JobResult, ProgramOptions},
     programmer::HardwareLock,
     support,
     trace::JobTraces,
@@ -89,6 +89,24 @@ fn run(
     operation: JobOperation,
     buffers: &BufferStore,
 ) -> (JobResult, bool) {
+    run_program(
+        transport,
+        chip,
+        operation,
+        buffers,
+        ProgramOptions::default(),
+    )
+}
+
+fn run_program(
+    transport: &ScriptedTransport,
+    chip: Device,
+    operation: JobOperation,
+    buffers: &BufferStore,
+    program: ProgramOptions,
+) -> (JobResult, bool) {
+    let image = (operation == JobOperation::Program)
+        .then(|| Arc::from(vec![0u8; chip.code_memory_bytes()]));
     let updates = JobUpdates::new(
         Arc::new(ChipJobs::default()),
         "1".into(),
@@ -98,9 +116,10 @@ fn run(
     let target = ChipTarget {
         chip: Arc::new(chip),
         paths: support::bundled_database(),
-        image: None,
+        image,
         operation,
         passes: None,
+        program,
         model: ProgrammerModel::T48,
         library_write_sequence: true,
     };
@@ -281,4 +300,42 @@ fn microcontrollers_read_their_code_memory() {
         assert!(!commands(&transport).contains(&ERASE), "{name}");
         assert!(transport.failures().is_empty(), "{name}");
     }
+}
+
+#[test]
+fn switched_off_program_steps_send_nothing() {
+    let part = chip("SST39SF010A");
+    // No ID reply is queued: the job must not ask for one.
+    let mut silent = part.clone();
+    silent.flags.has_chip_id = false;
+    let transport = fake_t48(&silent, |_| 0x00);
+    let (result, changed) = run_program(
+        &transport,
+        part,
+        JobOperation::Program,
+        &BufferStore::default(),
+        ProgramOptions {
+            check_id: false,
+            erase: false,
+            ..Default::default()
+        },
+    );
+    // The blank check finds the old contents before anything is written.
+    assert!(
+        matches!(
+            result,
+            JobResult::OperationError {
+                target_may_have_changed: false,
+                requires_reconnect: false,
+                ..
+            }
+        ),
+        "{result:?}"
+    );
+    assert!(!changed);
+    let commands = commands(&transport);
+    assert!(!commands.contains(&READ_CHIP_ID));
+    assert!(!commands.contains(&ERASE));
+    assert!(transport.failures().is_empty());
+    assert_eq!(transport.pending(), 0);
 }

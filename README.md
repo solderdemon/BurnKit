@@ -31,7 +31,7 @@ A report that a part reads and writes correctly is as useful as a bug report: it
 
 ## Features
 
-- **Chip operations:** Read, Read ID, Blank Check, Erase, Program, and Verify, with a chip ID check before any write.
+- **Chip operations:** Read, Read ID, Blank Check, Erase, Program, and Verify, with a chip ID check before any write (Program can switch it off).
 - **Image files:** BIN, Intel HEX, and Motorola S-Record, with address, checksum, and gap validation; JEDEC for PLDs.
 - **Hex view and comparison:** image against chip dump, with difference navigation and a byte inspector.
 - **Socket guidance:** a placement diagram for the ZIF socket, the required adapter for other packages, and a pin contact check that shows which pins have no contact.

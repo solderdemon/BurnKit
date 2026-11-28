@@ -28,7 +28,7 @@ use crate::{
     buffers::BufferStore,
     jobs::{
         ConnectionMethod, JobOperation, JobPhase, JobProgress, JobRejection, JobRequest, JobResult,
-        JobStatus,
+        JobStatus, ProgramOptions,
     },
     model_profile::{ConnectedModel, ModelProfile},
     pld,
@@ -68,6 +68,23 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
         }));
     }
     stable::validate(request).map_err(invalid_request)?;
+    if let Some(options) = request.program {
+        if request.operation != JobOperation::Program {
+            return Err(invalid_request(
+                "Program options only apply to programming.",
+            ));
+        }
+        // Blocks left unwritten must be known to be blank.
+        if options.skip_blank && !options.erase && !options.blank_check {
+            return Err(invalid_request(
+                "Skipping blank blocks needs an erase or a blank check.",
+            ));
+        }
+        // PLDs have no blank state to write over.
+        if request.region == "fuses" && !options.erase {
+            return Err(invalid_request("A PLD is always erased first."));
+        }
+    }
     if request.operation.is_destructive() && !request.confirmed {
         return Err(invalid_request(
             "Confirm the destructive operation before starting.",
@@ -162,6 +179,7 @@ pub async fn start_job(
         image,
         operation: request.operation,
         passes: request.passes,
+        program: request.program.unwrap_or_default(),
         model: profile.model(),
         library_write_sequence,
     };
@@ -278,6 +296,7 @@ struct ChipTarget {
     operation: JobOperation,
     /// The pass count of a stable read.
     passes: Option<u8>,
+    program: ProgramOptions,
     /// The model the request was validated for.
     model: ProgrammerModel,
     /// Restart the transaction after the erase and before the verification

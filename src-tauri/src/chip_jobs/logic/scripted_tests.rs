@@ -147,6 +147,7 @@ fn test_7400(faults: Vec<(usize, Fault)>) -> (JobResult, ScriptedTransport) {
         image: None,
         operation: JobOperation::LogicTest,
         passes: None,
+        program: Default::default(),
         model: ProgrammerModel::T48,
         library_write_sequence: false,
     };

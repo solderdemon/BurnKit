@@ -114,6 +114,7 @@ fn run(transport: &ScriptedTransport, chip: Device, operation: JobOperation) -> 
         image: None,
         operation,
         passes: None,
+        program: Default::default(),
         model: ProgrammerModel::T48,
         library_write_sequence: false,
     };
@@ -276,6 +277,7 @@ fn check_request(chip_name: &str) -> JobRequest {
         image: None,
         confirmed: false,
         passes: None,
+        program: None,
     }
 }
 

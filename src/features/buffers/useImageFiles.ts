@@ -44,6 +44,10 @@ export function useImageFiles({
     const [previewError, setPreviewError] = useState<string | null>(null);
     const [saving, setSaving] = useState<BufferMetadata | null>(null);
     const fileAction = useRef(false);
+    /** What to do with the image being opened, once it is loaded. */
+    const afterOpen = useRef<((image: BufferMetadata) => void) | undefined>(
+        undefined,
+    );
 
     async function runFileAction(
         action: () => Promise<void>,
@@ -66,10 +70,14 @@ export function useImageFiles({
     function showImage(image: BufferMetadata) {
         setBuffers((current) => ({ ...current, image }));
         setActive("image");
+        const onLoaded = afterOpen.current;
+        afterOpen.current = undefined;
+        onLoaded?.(image);
     }
 
-    function openImage() {
+    function openImage(onLoaded?: (image: BufferMetadata) => void) {
         void runFileAction(async () => {
+            afterOpen.current = onLoaded;
             const outcome = await openBufferImage(
                 demo,
                 chip,
@@ -102,6 +110,7 @@ export function useImageFiles({
         if (!preview) return;
         const current = preview;
         setPreview(null);
+        afterOpen.current = undefined;
         void cancelImport(demo !== null, current).catch((reason) =>
             setStatus({ error: true, message: String(reason) }),
         );

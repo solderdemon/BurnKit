@@ -17,6 +17,8 @@ export type JobOperation =
 export type ConnectionMethod = "zif" | "icsp";
 export type JobPhase =
     | "preflight"
+    | "contacts"
+    | "chipId"
     | "erase"
     | "transfer"
     | "verification"
@@ -31,6 +33,19 @@ export interface JobRequest {
     confirmed: boolean;
     /** Set for a stable read: the number of passes that must agree. */
     passes?: number;
+    /** The steps of a Program job; all of them when not set. */
+    program?: ProgramOptions;
+}
+
+/** The steps around the write of a Program job, in the order they run. */
+export interface ProgramOptions {
+    checkContacts: boolean;
+    checkId: boolean;
+    erase: boolean;
+    blankCheck: boolean;
+    /** Do not write blocks that only hold the blank value. */
+    skipBlank: boolean;
+    verify: boolean;
 }
 
 export interface JobProgress {
@@ -294,6 +309,8 @@ export type AdditionalRegion =
 export interface ChipDetail extends ChipIdentity {
     programmerModel: string;
     codeMemoryBytes: number;
+    /** The value of an erased byte. */
+    blankValue: number;
     fuseCount: number | null;
     standardFuseCount: number | null;
     omittedSignature: { fullFuseCount: number; profile: string } | null;

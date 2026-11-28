@@ -53,6 +53,35 @@ pub struct JobRequest {
     /// it only when every pass agrees. `None` is a single read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passes: Option<u8>,
+    /// The steps of a Program job. `None` runs all of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<ProgramOptions>,
+}
+
+/// The steps around the write of a Program job, in the order they run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgramOptions {
+    pub check_contacts: bool,
+    pub check_id: bool,
+    pub erase: bool,
+    pub blank_check: bool,
+    /// Do not write blocks that only hold the blank value.
+    pub skip_blank: bool,
+    pub verify: bool,
+}
+
+impl Default for ProgramOptions {
+    fn default() -> Self {
+        Self {
+            check_contacts: true,
+            check_id: true,
+            erase: true,
+            blank_check: true,
+            skip_blank: true,
+            verify: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,6 +95,9 @@ pub struct BufferReference {
 #[serde(rename_all = "camelCase")]
 pub enum JobPhase {
     Preflight,
+    /// The pin contact and chip ID checks of a Program job.
+    Contacts,
+    ChipId,
     Erase,
     Transfer,
     Verification,
@@ -218,6 +250,7 @@ mod tests {
             }),
             confirmed: true,
             passes: None,
+            program: None,
         };
         let json = serde_json::to_value(&request).unwrap();
         assert_eq!(json["chipName"], "example (DIP8)");

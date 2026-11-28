@@ -157,6 +157,16 @@ const patterns: Pattern[] = [
         fields: ["count"],
     },
     {
+        expression: /^Programmed all (\d+) bytes\. Not verified\.$/,
+        key: "operations.writtenBytes",
+        fields: ["count"],
+    },
+    {
+        expression: /^Programmed all (\d+) fuses\. Not verified\.$/,
+        key: "operations.writtenFuses",
+        fields: ["count"],
+    },
+    {
         expression: /^Verified all (\d+) fuses\.$/,
         key: "operations.verifiedFuses",
         fields: ["count"],

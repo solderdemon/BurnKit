@@ -23,6 +23,10 @@ export function phaseDetail(
     switch (phase) {
         case "preflight":
             return preflightDetail(operation, t);
+        case "contacts":
+            return t("operations.checkingPinContacts");
+        case "chipId":
+            return t("operations.checkingChipId");
         case "erase":
             return t("operations.erasingCodeMemory");
         case "transfer":

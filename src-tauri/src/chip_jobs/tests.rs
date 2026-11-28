@@ -15,6 +15,7 @@ fn jobs_are_unavailable_on_unqualified_models() {
         image: None,
         confirmed: false,
         passes: None,
+        program: None,
     };
     assert!(validate_request(&request, ModelProfile::new(ProgrammerModel::T48)).is_ok());
     for model in [
@@ -40,6 +41,7 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
         image: None,
         confirmed: false,
         passes: None,
+        program: None,
     };
     assert!(validate_request(&request, t48).is_ok());
     request.operation = JobOperation::Program;
@@ -137,6 +139,7 @@ fn request(chip_name: &str, operation: JobOperation, region: &str) -> JobRequest
             }),
         confirmed: operation.is_destructive(),
         passes: None,
+        program: None,
     }
 }
 
@@ -198,4 +201,35 @@ fn confirmed_writes_are_still_refused_where_the_chip_cannot_be_written() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn program_options_that_could_leave_wrong_contents_are_refused() {
+    let off = ProgramOptions {
+        check_contacts: false,
+        check_id: false,
+        erase: false,
+        blank_check: false,
+        skip_blank: false,
+        verify: false,
+    };
+    let with = |name: &str, operation, region: &str, program| {
+        let mut request = request(name, operation, region);
+        request.program = Some(program);
+        admitted(&request)
+    };
+    let program = JobOperation::Program;
+    assert!(with(QUALIFIED_CHIP, program, "code", off).is_ok());
+    let skip_blank = ProgramOptions {
+        skip_blank: true,
+        ..off
+    };
+    assert!(with(QUALIFIED_CHIP, program, "code", skip_blank).is_err());
+    let checked = ProgramOptions {
+        blank_check: true,
+        ..skip_blank
+    };
+    assert!(with(QUALIFIED_CHIP, program, "code", checked).is_ok());
+    assert!(with("ATF22V10C", program, "fuses", off).is_err());
+    assert!(with(QUALIFIED_CHIP, JobOperation::Erase, "code", off).is_err());
 }

@@ -37,12 +37,21 @@ pub(super) fn transfer(
     if pld::supported(chip) {
         return transfer_pld(handle, target, updates, hardware, target_may_have_changed);
     }
-    if let Some(stop) = contacts::gate(handle, chip, paths, *operation)? {
-        return Ok(ChipOutcome::Report(stop));
+    let programming = *operation == JobOperation::Program;
+    if !programming || target.program.check_contacts {
+        if programming {
+            updates.progress(JobPhase::Contacts, None);
+        }
+        if let Some(stop) = contacts::gate(handle, chip, paths, *operation)? {
+            return Ok(ChipOutcome::Report(stop));
+        }
     }
     // A chip without an electronic ID is never sent the ID command, as in
     // the library's own ID check. A mismatching ID stops every other job.
-    if chip.flags.has_chip_id {
+    if chip.flags.has_chip_id && (!programming || target.program.check_id) {
+        if programming {
+            updates.progress(JobPhase::ChipId, None);
+        }
         let id = operations::chip_id_info(handle)?;
         if *operation == JobOperation::ReadId || !id.is_match {
             return Ok(ChipOutcome::Report(JobResult::ChipId {
@@ -87,21 +96,30 @@ pub(super) fn transfer(
         JobOperation::Program | JobOperation::Verify => {
             let image = image.as_deref().ok_or(MiniproError::UnsupportedOperation)?;
             if *operation == JobOperation::Program {
-                updates.progress(JobPhase::Erase, None);
+                let options = target.program;
+                if options.erase {
+                    updates.progress(JobPhase::Erase, None);
+                    *target_may_have_changed = true;
+                    operations::erase_chip(handle)?;
+                    restart(handle)?;
+                }
+                if options.blank_check {
+                    updates.progress(JobPhase::Verification, None);
+                    operations::blank_check(handle)?;
+                }
                 *target_may_have_changed = true;
-                operations::erase_chip(handle)?;
-                restart(handle)?;
-                updates.progress(JobPhase::Verification, None);
-                operations::blank_check(handle)?;
                 let mut progress = updates.byte_progress(JobPhase::Transfer, image.len());
                 operations::write_chip_bytes(
                     handle,
                     image.to_vec(),
                     0,
                     operations::SizeMismatch::Error,
-                    true,
+                    options.skip_blank,
                     Some(&mut progress),
                 )?;
+                if !options.verify {
+                    return Ok(written(image.len(), "bytes"));
+                }
                 restart(handle)?;
             }
             let mut progress = updates.byte_progress(JobPhase::Verification, image.len());
@@ -111,6 +129,13 @@ pub(super) fn transfer(
         }
         _ => Err(MiniproError::UnsupportedOperation),
     }
+}
+
+/// The result of a Program job whose verification is switched off.
+fn written(count: usize, unit: &str) -> ChipOutcome {
+    ChipOutcome::Report(JobResult::Success {
+        message: format!("Programmed all {count} {unit}. Not verified."),
+    })
 }
 
 /// Ends and begins the transaction again. A failed end leaves the
@@ -155,6 +180,9 @@ fn transfer_pld(
         let mut progress =
             updates.byte_progress(JobPhase::Transfer, pld::write_row_count(chip, image)?);
         pld::write(handle, chip, image, &mut progress)?;
+        if !target.program.verify {
+            return Ok(written(image.len(), "fuses"));
+        }
         restart(handle)?;
     }
     let rows = pld::read_row_count(chip)?;

@@ -152,6 +152,15 @@
 .hex-table tbody tr:hover:not(.hex-spacer) > * {
     color: var(--text);
 }
+.blank-field {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.blank-field .hex-byte:not([data-selected]) {
+    color: var(--muted-text);
+}
 .hex-pages {
     display: flex;
     align-items: center;

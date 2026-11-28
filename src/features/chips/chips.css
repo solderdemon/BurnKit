@@ -310,15 +310,11 @@
     color: var(--muted-text);
 }
 .zif-drawing {
-    --zif-body: #e4e8ee;
-    --zif-groove: #d3d9e2;
-    --zif-slot: #b9c2cf;
-    --zif-leg: #7f8da3;
-    --zif-chip: #353c48;
-    --zif-chip-edge: #232830;
-    --zif-chip-text: #dfe5ee;
-    --zif-pin-one: #275bba;
-    --zif-missing: #c23b33;
+    --zif-frame: #8791a0;
+    --zif-body: #f0f2f5;
+    --zif-groove: #d5dae1;
+    --zif-slot: #ffffff;
+    --zif-chip: #4a5260;
     display: grid;
     justify-items: center;
     padding: 10px 0 8px;
@@ -328,15 +324,11 @@
 }
 @media (prefers-color-scheme: dark) {
     .zif-drawing {
-        --zif-body: #2c323c;
-        --zif-groove: #242932;
-        --zif-slot: #14171c;
-        --zif-leg: #a9b5c8;
-        --zif-chip: #0f1115;
-        --zif-chip-edge: #5d6879;
-        --zif-chip-text: #c5cedb;
-        --zif-pin-one: #93b6ff;
-        --zif-missing: #ff837b;
+        --zif-frame: #6d798b;
+        --zif-body: #2a2f38;
+        --zif-groove: #414957;
+        --zif-slot: #1a1d23;
+        --zif-chip: #566175;
     }
 }
 .zif-drawing svg {
@@ -358,37 +350,56 @@
 .zif-drawing .zif-number[data-pin-one] {
     font-weight: 700;
     font-size: 11px;
-    fill: var(--zif-pin-one);
+    fill: var(--accent-text);
 }
 .zif-body {
     fill: var(--zif-body);
-    stroke: var(--line-strong);
+    stroke: var(--zif-frame);
+    stroke-width: 2.5;
+}
+.zif-lever {
+    fill: none;
+    stroke: var(--zif-frame);
+    stroke-width: 3;
 }
 .zif-groove {
     fill: var(--zif-groove);
 }
 .zif-slot {
     fill: var(--zif-slot);
-}
-.zif-leg {
-    fill: var(--zif-leg);
-}
-[data-pin-one] > .zif-leg {
-    fill: var(--zif-pin-one);
-}
-[data-state="missing"] > .zif-leg {
-    stroke: var(--zif-missing);
+    stroke: var(--zif-frame);
     stroke-width: 0.75;
 }
-.zif-hatch-ground {
-    fill: var(--zif-body);
+.zif-leg {
+    fill: var(--zif-frame);
 }
-.zif-hatch-line {
-    fill: var(--zif-missing);
+[data-pin-one] > .zif-leg {
+    fill: var(--accent);
+}
+[data-pin-one] > .zif-slot {
+    stroke: var(--accent);
+}
+[data-state="missing"] > .zif-leg {
+    fill: var(--danger);
+}
+[data-state="missing"] > .zif-slot {
+    fill: color-mix(in srgb, var(--danger) 30%, var(--zif-slot));
+    stroke: var(--danger);
+    stroke-width: 1.25;
+}
+.zif-chip {
+    fill: var(--zif-chip);
+}
+.zif-notch {
+    fill: var(--zif-groove);
+}
+.zif-dot {
+    fill: #ffffff;
+    opacity: 0.6;
 }
 .zif-drawing .zif-missing-number {
     font-weight: 700;
-    fill: var(--zif-missing);
+    fill: var(--danger-text);
 }
 /* The text list of pins without contact, for screen readers. */
 .zif-missing-list {
@@ -399,35 +410,9 @@
     clip-path: inset(50%);
     white-space: nowrap;
 }
-[data-state="missing"] > .zif-slot {
-    fill: none;
-    stroke: var(--zif-missing);
-    stroke-width: 1.5;
-    stroke-dasharray: 2 1;
-}
-.zif-chip {
-    fill: var(--zif-chip);
-    stroke: var(--zif-chip-edge);
-}
-.zif-notch {
-    fill: var(--zif-groove);
-    stroke: var(--zif-chip-edge);
-}
-.zif-dot {
-    fill: var(--zif-chip-text);
-    opacity: 0.75;
-}
 .zif-drawing .zif-chip-label {
-    fill: var(--zif-chip-text);
+    fill: #ffffff;
     font-weight: 600;
-}
-.zif-lever-base {
-    fill: var(--zif-body);
-    stroke: var(--line-strong);
-}
-.zif-lever-arm,
-.zif-lever-knob {
-    fill: var(--zif-leg);
 }
 .zif-figure.zif-compact {
     grid-template-columns: 1fr;

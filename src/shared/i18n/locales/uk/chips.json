@@ -49,8 +49,6 @@
     "selected": "Вибрано",
     "connection": "Підключення",
     "adapter": "Адаптер",
-    "usbEnd": "Бік USB",
-    "lever": "Важіль",
     "unsupportedFamily": "Сімейство не підтримується.",
     "packageNotSupported": "Корпус не підтримується.",
     "noContactCheck": "Перевірки контактів для цієї мікросхеми немає.",

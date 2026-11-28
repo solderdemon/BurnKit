@@ -2,6 +2,7 @@ import { useTranslation } from "../../shared/i18n";
 import { X } from "@phosphor-icons/react";
 import type { ChipDetail, ZifPlacement } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
+import { chipNameParts } from "./chipNames";
 import SocketDiagram from "./SocketDiagram";
 import "./chips.css";
 
@@ -49,6 +50,7 @@ export default function PlacementDialog({
             )}
             <SocketDiagram
                 placement={chip.placement}
+                label={chipNameParts(chip.name).partNumber}
                 badPins={placementIssue?.badPins ?? []}
                 badPinsLabel={placementIssue?.badPinsLabel}
                 compact

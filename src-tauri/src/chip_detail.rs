@@ -22,6 +22,8 @@ pub struct ChipDetail {
     name: String,
     manufacturer: String,
     code_memory_bytes: usize,
+    /// The value of an erased byte, as Blank Check expects it.
+    blank_value: u8,
     fuse_count: Option<usize>,
     standard_fuse_count: Option<usize>,
     omitted_signature: Option<OmittedSignature>,
@@ -145,6 +147,7 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
     ChipDetail {
         programmer_model: profile.model().to_string(),
         code_memory_bytes: chip.code_memory_bytes(),
+        blank_value: chip.blank_value as u8,
         fuse_count: crate::pld::fuse_count(&chip),
         standard_fuse_count: crate::pld::standard_fuse_count(&chip),
         omitted_signature: crate::pld::omitted_signature(&chip).map(

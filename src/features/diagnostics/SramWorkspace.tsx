@@ -1,220 +1,68 @@
-import { useTranslation } from "../../shared/i18n";
-import { Play } from "@phosphor-icons/react";
 import { useState } from "react";
-import { hex, size } from "../../shared/format";
-import SocketDiagram from "../chips/SocketDiagram";
-import { sramPlacement } from "./sramCatalog";
-import {
-    hasFirmwareCellTest,
-    type SramProfile,
-    type SramReport,
-    type SramTest,
-    sramTestOrder,
-    sramTests,
-} from "./sramTest";
-import "./SramWorkspace.css";
+import { useTranslation } from "../../shared/i18n";
+import BlankField from "../buffers/hex/BlankField";
+import type { Reveal } from "../buffers/hex/HexPage";
+import SramTestDialog from "./SramTestDialog";
+import type { SramEntry } from "./sramCatalog";
+import { type RunSramTest, useSramTest } from "./useSramTest";
 
-function differingBits(expected: number, actual: number) {
-    return Array.from({ length: 8 }, (_, bit) => bit)
-        .filter((bit) => ((expected ^ actual) & (1 << bit)) !== 0)
-        .map((bit) => `D${bit}`)
-        .join(", ");
-}
-
+/** An SRAM as an unread hex field, and the dialog that tests it. */
 export default function SramWorkspace({
-    profile,
+    sram,
+    demo,
     busy,
     connectionMessage,
     firmware,
+    testOpen,
     onTest,
+    onCloseTest,
 }: {
-    profile: SramProfile;
+    sram: SramEntry;
+    demo: boolean;
     busy: boolean;
     connectionMessage: string | null;
     firmware: string | undefined;
-    onTest: (
-        profile: SramProfile,
-        tests: SramTest[],
-        progress: (percent: number | null) => void,
-    ) => Promise<SramReport>;
+    testOpen: boolean;
+    onTest: RunSramTest;
+    onCloseTest: () => void;
 }) {
     const t = useTranslation();
-    const [selected, setSelected] = useState<SramTest[]>([
-        "dataBus",
-        "addressBus",
-    ]);
-    const [progress, setProgress] = useState<number | null>();
-    const [report, setReport] = useState<SramReport | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const firmwareCellTest = hasFirmwareCellTest(profile, firmware);
-    const available = sramTestOrder.filter(
-        (id) => id !== "patternScan" || firmwareCellTest,
-    );
-    const testsToRun = available.filter((id) => selected.includes(id));
-    const running = progress !== undefined;
-
-    async function test() {
-        if (!testsToRun.length || busy || connectionMessage) return;
-        setReport(null);
-        setError(null);
-        setProgress(0);
-        try {
-            setReport(await onTest(profile, testsToRun, setProgress));
-        } catch (reason) {
-            setError(reason instanceof Error ? reason.message : String(reason));
-        } finally {
-            setProgress(undefined);
-        }
-    }
+    const { profile } = sram;
+    const test = useSramTest(profile, firmware, onTest);
+    const [selection, setSelection] = useState<number | null>(null);
+    const [reveal, setReveal] = useState<Reveal | null>(null);
 
     return (
-        <section className="sram" aria-labelledby="sram-title">
-            <div className="sram-panel">
-                <header className="sram-heading">
-                    <h2 id="sram-title" className="selectable">
-                        {profile.part}
-                    </h2>
-                    <p>
-                        SRAM · DIP-{profile.pins} ·{" "}
-                        {size(profile.bytes, t("buffers.bytes"))}
-                    </p>
-                </header>
-
-                <fieldset className="sram-tests" disabled={busy}>
-                    <legend>{t("diagnostics.tests")}</legend>
-                    {available.map((id) => {
-                        const scope =
-                            id === "memoryCells" && firmwareCellTest
-                                ? "On-device"
-                                : sramTests[id].scope;
-                        const result = report?.tests.find(
-                            (entry) => entry.test === id,
-                        );
-                        const status = result
-                            ? result.failures.length
-                                ? "Failed"
-                                : "Passed"
-                            : undefined;
-                        return (
-                            <div className="sram-test-row" key={id}>
-                                <label className="sram-test">
-                                    <input
-                                        type="checkbox"
-                                        checked={selected.includes(id)}
-                                        onChange={(event) =>
-                                            setSelected(
-                                                event.target.checked
-                                                    ? [...selected, id]
-                                                    : selected.filter(
-                                                          (test) => test !== id,
-                                                      ),
-                                            )
-                                        }
-                                    />
-                                    <span>{t(sramTests[id].label)}</span>
-                                    <small
-                                        aria-live="polite"
-                                        data-result={status}
-                                    >
-                                        {t(status ?? scope)}
-                                    </small>
-                                </label>
-                                {result?.failures.map((failure, index) => {
-                                    const key = `${id}-${index}`;
-                                    if (failure.kind === "memoryCell") {
-                                        return (
-                                            <p
-                                                className="sram-mismatch selectable"
-                                                key={key}
-                                            >
-                                                {t(
-                                                    "Cell failed at {{address}}",
-                                                    {
-                                                        address: hex(
-                                                            failure.address,
-                                                            6,
-                                                        ),
-                                                    },
-                                                )}
-                                            </p>
-                                        );
-                                    }
-                                    const { pattern, mismatch } = failure;
-                                    return (
-                                        <p
-                                            className="sram-mismatch selectable"
-                                            key={key}
-                                        >
-                                            {pattern && `${pattern} · `}
-                                            {hex(mismatch.address, 6)} ·
-                                            {t(
-                                                "Expected {{expected}}, read {{actual}}",
-                                                {
-                                                    expected: hex(
-                                                        mismatch.expected,
-                                                        2,
-                                                    ),
-                                                    actual: hex(
-                                                        mismatch.actual,
-                                                        2,
-                                                    ),
-                                                },
-                                            )}
-                                            {id !== "addressBus" &&
-                                                ` · ${differingBits(mismatch.expected, mismatch.actual)}`}
-                                        </p>
-                                    );
-                                })}
-                            </div>
-                        );
-                    })}
-                </fieldset>
-
-                <footer className="sram-footer">
-                    <span role="status">
-                        {t(connectionMessage ?? "Overwrites SRAM data.")}
-                    </span>
-                    <button
-                        type="button"
-                        className="primary"
-                        disabled={
-                            busy || !testsToRun.length || !!connectionMessage
-                        }
-                        onClick={() => void test()}
-                    >
-                        <Play size={13} weight="fill" aria-hidden="true" />
-                        {running
-                            ? t("diagnostics.testing")
-                            : t("diagnostics.runTests")}
-                    </button>
-                </footer>
-                {running && (
-                    <div className="sram-progress">
-                        <progress
-                            aria-label={t("diagnostics.sramTestProgress")}
-                            max={100}
-                            value={progress ?? undefined}
-                        />
-                        {progress !== null && <span>{progress}%</span>}
-                    </div>
-                )}
-                {error && (
-                    <p className="sram-error" role="alert">
-                        <strong>{t("diagnostics.testInterrupted")}</strong>{" "}
-                        {t(error)}
-                    </p>
-                )}
-            </div>
-            <aside
-                className="sram-socket"
-                aria-label={t("chips.socketPlacement")}
-            >
-                <SocketDiagram
-                    placement={sramPlacement(profile)}
-                    badPins={[]}
-                    compact
+        <section className="buffer" aria-label={t("buffers.memoryBuffer")}>
+            <BlankField
+                size={profile.bytes}
+                value={0xff}
+                title="SRAM"
+                detail={t("diagnostics.notRead")}
+                demo={demo}
+                selection={selection}
+                reveal={reveal}
+                onSelect={(address, align) => {
+                    setSelection(address);
+                    if (align)
+                        setReveal((last) => ({
+                            address,
+                            align,
+                            nonce: (last?.nonce ?? 0) + 1,
+                        }));
+                }}
+                onTopAddress={() => {}}
+            />
+            {testOpen && (
+                <SramTestDialog
+                    profile={profile}
+                    test={test}
+                    demo={demo}
+                    busy={busy}
+                    connectionMessage={connectionMessage}
+                    onClose={onCloseTest}
                 />
-            </aside>
+            )}
         </section>
     );
 }

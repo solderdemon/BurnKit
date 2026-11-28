@@ -2,15 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ActivityPanel from "../features/activity/ActivityPanel";
 import StatusBar, { type Activity } from "../features/activity/StatusBar";
 import type { DemoImage } from "../features/buffers/bufferClient";
-import BufferWorkspace from "../features/buffers/BufferWorkspace";
+import BufferWorkspace, {
+    type BufferWorkspaceHandle,
+} from "../features/buffers/BufferWorkspace";
 import ByteInspector from "../features/buffers/inspector/ByteInspector";
 import ConfirmationDialog from "../features/chip-jobs/ConfirmationDialog";
 import StableReadDialog from "../features/chip-jobs/StableReadDialog";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
-import {
-    type ProgramCheckResult,
-    useChipJobWorkflow,
-} from "../features/chip-jobs/useChipJobWorkflow";
+import { useChipJobWorkflow } from "../features/chip-jobs/useChipJobWorkflow";
 import ProgramDialog from "../features/chip-jobs/ProgramDialog";
 import ChipInspector from "../features/chips/ChipInspector";
 import ChipPicker from "../features/chips/ChipPicker";
@@ -20,6 +19,7 @@ import {
     type SramEntry,
     sramEntries,
 } from "../features/diagnostics/sramCatalog";
+import SramInspector from "../features/diagnostics/SramInspector";
 import SramWorkspace from "../features/diagnostics/SramWorkspace";
 import AutoFindDialog from "../features/logic-test/AutoFindDialog";
 import LogicWorkspace from "../features/logic-test/LogicWorkspace";
@@ -33,7 +33,13 @@ import {
     firstLaunchDismissed,
     rememberFirstLaunchDismissed,
 } from "../features/welcome/firstLaunch";
-import type { BufferList, ChipDetail, JobResult } from "../shared/contracts";
+import type {
+    BufferList,
+    BufferMetadata,
+    ChipDetail,
+    JobOperation,
+    JobResult,
+} from "../shared/contracts";
 import { defaultModel } from "../shared/supportTiers";
 import DemoControls from "./DemoControls";
 import Toolbar from "./Toolbar";
@@ -52,6 +58,7 @@ function App() {
     );
     const [chip, setChip] = useState<ChipDetail | null>(null);
     const [sram, setSram] = useState<SramEntry | null>(null);
+    const [sramTestOpen, setSramTestOpen] = useState(false);
     const [inspectorOpen, setInspectorOpen] = useState(true);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [activityLog, setActivityLog] = useState<Activity[]>([]);
@@ -129,8 +136,10 @@ function App() {
         setProgramCount,
         logicReport,
         setLogicReport,
+        chipBlock,
         operationBlock,
         runOperation,
+        openProgram,
         startOperation,
     } = useChipJobWorkflow({
         chip,
@@ -193,6 +202,7 @@ function App() {
                     !eraseOpen &&
                     !stableReadOpen &&
                     !programDialog &&
+                    !sramTestOpen &&
                     !autoFindOpen &&
                     !diagnosticsOpen &&
                     !busy
@@ -207,10 +217,46 @@ function App() {
         eraseOpen,
         stableReadOpen,
         programDialog,
+        sramTestOpen,
         autoFindOpen,
         diagnosticsOpen,
         busy,
     ]);
+
+    const modalOpen =
+        pickerOpen ||
+        placementOpen ||
+        eraseOpen ||
+        stableReadOpen ||
+        sramTestOpen ||
+        programDialog !== null;
+    const bufferWorkspace = useRef<BufferWorkspaceHandle>(null);
+    // Choosing a file takes a while: the chip and dialogs may have changed
+    // by the time the image loads, so the continuation reads the latest ones.
+    const programOpened = useRef<(image: BufferMetadata, name: string) => void>(
+        () => {},
+    );
+    useEffect(() => {
+        programOpened.current = (image, name) => {
+            if (
+                chip?.name === name &&
+                !modalOpen &&
+                !autoFindOpen &&
+                !diagnosticsOpen
+            )
+                openProgram(image);
+        };
+    });
+
+    function handleOperation(operation: JobOperation) {
+        if (operation === "program" && chip && !buffer) {
+            bufferWorkspace.current?.openImage((image) =>
+                programOpened.current(image, chip.name),
+            );
+        } else {
+            startOperation(operation);
+        }
+    }
 
     const simulateDemoState = useDemoState({
         setProgrammer,
@@ -229,10 +275,15 @@ function App() {
                 mode={sram ? "test" : chip?.logic ? "logic" : "program"}
                 busy={busy}
                 inspectorOpen={inspectorOpen}
-                blockedReason={(operation) => operationBlock(operation, buffer)}
+                blockedReason={(operation) =>
+                    operation === "program" && !buffer
+                        ? chipBlock(operation)
+                        : operationBlock(operation, buffer)
+                }
                 onPickChip={() => setPickerOpen(true)}
-                onOperation={startOperation}
+                onOperation={handleOperation}
                 onStableRead={() => setStableReadOpen(true)}
+                onTest={() => setSramTestOpen(true)}
                 onToggleInspector={() => setInspectorOpen(!inspectorOpen)}
             />
             {demo && (
@@ -250,7 +301,8 @@ function App() {
                 {sram ? (
                     <SramWorkspace
                         key={sram.name}
-                        profile={sram.profile}
+                        sram={sram}
+                        demo={demo}
                         busy={busy}
                         firmware={demo ? "demo" : programmer?.firmware}
                         connectionMessage={
@@ -258,7 +310,9 @@ function App() {
                                 ? null
                                 : "Connect a T48 to run tests."
                         }
+                        testOpen={sramTestOpen}
                         onTest={testSram}
+                        onCloseTest={() => setSramTestOpen(false)}
                     />
                 ) : chip?.logic ? (
                     <LogicWorkspace
@@ -273,16 +327,11 @@ function App() {
                     />
                 ) : (
                     <BufferWorkspace
+                        ref={bufferWorkspace}
                         chip={chip}
                         demo={demo}
                         demoImage={demoImage}
-                        modalOpen={
-                            pickerOpen ||
-                            placementOpen ||
-                            eraseOpen ||
-                            stableReadOpen ||
-                            programDialog !== null
-                        }
+                        modalOpen={modalOpen}
                         buffers={buffers}
                         setBuffers={setBuffers}
                         buffer={buffer}
@@ -291,6 +340,7 @@ function App() {
                         setSelection={setSelection}
                     />
                 )}
+                {inspectorOpen && sram && <SramInspector sram={sram} />}
                 {inspectorOpen && !sram && (
                     <ChipInspector
                         chip={chip}
@@ -389,21 +439,10 @@ function App() {
                     count={programCount}
                     onClose={() => setProgramDialog(null)}
                     nextBlocked={operationBlock("program", programDialog.image)}
-                    checkBlocked={(operation) =>
-                        operationBlock(operation, null)
-                    }
-                    onCheck={async (operation) => {
-                        let result: ProgramCheckResult | undefined;
-                        await runOperation(operation, null, {
-                            onProgramCheck: (outcome) => {
-                                result = outcome;
-                            },
-                        });
-                        return result;
-                    }}
-                    onNext={() =>
+                    onNext={(program) =>
                         void runOperation("program", programDialog.image, {
                             confirmed: true,
+                            program,
                         })
                     }
                 />

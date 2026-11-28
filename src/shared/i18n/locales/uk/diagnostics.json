@@ -12,7 +12,6 @@
     "passed": "Успішно",
     "runningTestsOverwritesSramData": "Перезаписує дані SRAM.",
     "testing": "Тестування…",
-    "runTests": "Запустити тести",
     "programmerDisconnectedDuringTheSram": "Програматор від’єднано під час тестування SRAM.",
     "sramTest": "Тест SRAM",
     "sramTestComplete": "Тест SRAM завершено",
@@ -22,5 +21,12 @@
     "runningSelectedTests": "{{part}} · Виконання вибраних тестів…",
     "testsPassedST48Firmware": "{{part}} · Успішних тестів: {{passed}} / {{total}} · {{seconds}} с · Прошивка T48 {{firmware}}",
     "message": "{{part}} · {{error}}",
-    "tests": "Тести"
+    "tests": "Тести",
+    "test": "Тест",
+    "testNext": "Тестувати наступний",
+    "notRead": "Не зчитано",
+    "testCount": "Протестовано: {{count}}",
+    "seconds": "{{seconds}} с",
+    "testLog": "Журнал тесту SRAM",
+    "saveLogTitle": "Зберегти журнал тесту SRAM"
 }

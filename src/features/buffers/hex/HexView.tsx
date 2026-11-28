@@ -23,6 +23,7 @@ function keyStep(key: string, rows: number) {
 
 export default function HexView({
     buffer,
+    fill,
     demo,
     comparison,
     selection,
@@ -31,6 +32,7 @@ export default function HexView({
     onTopAddress,
 }: {
     buffer: BufferMetadata;
+    fill?: number;
     demo: boolean;
     comparison: ComparisonSummary | null;
     selection: number | null;
@@ -74,6 +76,7 @@ export default function HexView({
             <HexPage
                 key={page}
                 buffer={buffer}
+                fill={fill}
                 demo={demo}
                 page={page}
                 comparison={comparison}

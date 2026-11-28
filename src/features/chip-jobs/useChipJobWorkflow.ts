@@ -12,6 +12,7 @@ import type {
     JobResult,
     LogicReport,
     ProgrammerStatus,
+    ProgramOptions,
 } from "../../shared/contracts";
 import { hex } from "../../shared/format";
 import {
@@ -30,18 +31,18 @@ import type { PlacementIssue } from "../chips/PlacementDialog";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
-export type ProgramCheck = "checkContacts" | "readId" | "blankCheck";
-export type ProgramCheckResult = {
-    detail: string;
-    state: Activity["state"];
-};
-
 export interface RunOptions {
-    onProgramCheck?: (result: ProgramCheckResult) => void;
     /** The destructive confirmation. */
     confirmed?: boolean;
     /** Set for a stable read. */
     passes?: number;
+    /** The steps of a Program job. */
+    program?: ProgramOptions;
+}
+
+/** A programming log line: the seconds since the job started, and what began. */
+function logLine(elapsed: number, detail: string) {
+    return `${(elapsed / 1000).toFixed(1).padStart(5)}  ${detail}`;
 }
 
 export function useChipJobWorkflow({
@@ -99,14 +100,21 @@ export function useChipJobWorkflow({
           : !programmer?.supported
             ? t("operations.connectASupportedT48First")
             : null;
-    function operationBlock(
-        operation: JobOperation,
-        image: BufferMetadata | null,
-    ) {
+    /** Why the chip cannot run the operation, whatever the image. */
+    function chipBlock(operation: JobOperation) {
         const capability = chip?.capabilities[operation];
         if (blockedReason) return blockedReason;
         if (!chip || !capability?.available)
             return t(capability?.reason ?? unavailable.reason);
+        return null;
+    }
+
+    function operationBlock(
+        operation: JobOperation,
+        image: BufferMetadata | null,
+    ) {
+        const blocked = chipBlock(operation);
+        if (blocked || !chip) return blocked;
         if (operation === "program" || operation === "verify") {
             return image
                 ? bufferCompatibility(image, chip, t)
@@ -118,7 +126,7 @@ export function useChipJobWorkflow({
     async function runOperation(
         operation: JobOperation,
         image: BufferMetadata | null,
-        { confirmed = false, passes, onProgramCheck }: RunOptions = {},
+        { confirmed = false, passes, program }: RunOptions = {},
     ) {
         if (!chip || operationBlock(operation, image)) return;
         const destructive = operation === "program" || operation === "erase";
@@ -130,11 +138,12 @@ export function useChipJobWorkflow({
             image: image && { id: image.id, revision: image.revision },
             confirmed,
             ...(passes ? { passes } : {}),
+            ...(program ? { program } : {}),
         };
         const programming = operation === "program";
         const preflight = preflightDetail(operation, t);
         if (programming) {
-            setProgramLog([preflight]);
+            setProgramLog([logLine(0, preflight)]);
             setProgramState("running");
         }
         setBusy(true);
@@ -146,6 +155,11 @@ export function useChipJobWorkflow({
             ? t("operations.stableRead")
             : t(operationLabels[operation]);
         const started = performance.now();
+        let lastDetail = preflight;
+        const appendLog = (detail: string) => {
+            const line = logLine(performance.now() - started, detail);
+            setProgramLog((current) => [...current, line]);
+        };
         record(title, preflight, "running");
 
         function progressChanged(update: JobProgress) {
@@ -157,11 +171,8 @@ export function useChipJobWorkflow({
             );
             const detail = phaseDetail(operation, update, t);
             if (programming) {
-                setProgramLog((current) =>
-                    current[current.length - 1] === detail
-                        ? current
-                        : [...current, detail],
-                );
+                if (detail !== lastDetail) appendLog(detail);
+                lastDetail = detail;
             }
             setActivityLog((log) => {
                 const current = log[log.length - 1];
@@ -175,10 +186,8 @@ export function useChipJobWorkflow({
             const seconds = ((performance.now() - started) / 1000).toFixed(1);
             const summary = `${detail} · ${seconds} ${t("app.seconds")}`;
             if (programming) {
-                setProgramLog((current) => [...current, summary]);
+                appendLog(detail);
                 setProgramState(state);
-            } else if (onProgramCheck) {
-                onProgramCheck({ detail, state });
             } else if (state === "error") {
                 setDrawerOpen(true);
             }
@@ -187,7 +196,7 @@ export function useChipJobWorkflow({
 
         function showPlacement(issue: PlacementIssue) {
             setPlacementIssue(issue);
-            if (!programming && !onProgramCheck) setPlacementOpen(true);
+            if (!programming) setPlacementOpen(true);
         }
 
         try {
@@ -353,12 +362,17 @@ export function useChipJobWorkflow({
         }
     }
 
+    function openProgram(image: BufferMetadata) {
+        if (!chip || operationBlock("program", image)) return;
+        setProgramLog([]);
+        setProgramState(undefined);
+        setPlacementIssue(undefined);
+        setProgramDialog({ chip, image });
+    }
+
     function startOperation(operation: JobOperation) {
-        if (operation === "program" && chip && buffer) {
-            setProgramLog([]);
-            setProgramState(undefined);
-            setPlacementIssue(undefined);
-            setProgramDialog({ chip, image: buffer });
+        if (operation === "program") {
+            if (buffer) openProgram(buffer);
         } else if (operation === "erase") {
             setDestructiveConfirmed(false);
             setEraseOpen(true);
@@ -390,8 +404,10 @@ export function useChipJobWorkflow({
         setProgramCount,
         logicReport,
         setLogicReport,
+        chipBlock,
         operationBlock,
         runOperation,
+        openProgram,
         startOperation,
     };
 }

@@ -1,21 +1,29 @@
-import { useId } from "react";
 import { useTranslation } from "../../shared/i18n";
 import type { ZifPlacement } from "../../shared/contracts";
 import "./chips.css";
 
-const width = 150;
+const width = 160;
 const center = width / 2;
 const pitch = 9;
-const bodyTop = 20;
-const bodyPad = 8;
+const bodyTop = 2;
+const leverLength = 22;
+const bodyPad = 14;
+const slot = { width: 30, height: 4.5, left: 35, right: 95 };
+// The chip covers the inner end of the slots; its legs reach into them.
+const chip = { left: 58, width: 44, leg: 5 };
+const labelSize = 11;
+const notch = 5;
 
 /**
- * The chip in the ZIF socket. `badPins` are chip pins without contact, or
+ * The chip in the ZIF socket, seen with the lever at the bottom, so pin 1
+ * is at the top left. `badPins` are chip pins without contact, or
  * the pins that `badPinsLabel` names (a plural message with `pins`): they
- * are drawn hatched and numbered, and listed in text for screen readers.
+ * are drawn in red and numbered, and listed in text for screen readers.
  *
  * With `adapter`, the drawn DIP is the DIP side of an adapter, and the
  * caption says how to seat the adapter.
+ *
+ * `label` is written along the chip; by default, its package.
  *
  * A placement without chip pins draws the empty socket. `badPins` are then
  * socket positions, marked on their contacts, and `note` replaces the
@@ -28,6 +36,7 @@ export default function SocketDiagram({
     compact = false,
     note,
     adapter = false,
+    label,
 }: {
     placement: ZifPlacement;
     badPins: number[];
@@ -35,9 +44,9 @@ export default function SocketDiagram({
     compact?: boolean;
     note?: string;
     adapter?: boolean;
+    label?: string;
 }) {
     const t = useTranslation();
-    const hatchId = `zif-hatch-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
     const half = placement.socketPins / 2;
     const seated = placement.chipPinToSocket.length > 0;
     const firstSocketPin = placement.chipPinToSocket[0] ?? 1;
@@ -69,133 +78,82 @@ export default function SocketDiagram({
                 : String(socketPin),
         )
         .join(", ");
+    // Row 1 is the one farthest from the lever.
     const rowY = (row: number) => bodyTop + bodyPad + pitch * (row - 0.5);
     const bodyHeight = half * pitch + bodyPad * 2;
     const bodyBottom = bodyTop + bodyHeight;
-    const chipTop = rowY(firstSocketPin) - pitch / 2 + 0.5;
-    const chipBottom = rowY(firstSocketPin + lastChipRow - 1) + pitch / 2 - 0.5;
+    const firstY = rowY(firstSocketPin);
+    const lastY = rowY(firstSocketPin + lastChipRow - 1);
+    const chipTop = firstY - pitch / 2;
+    const chipBottom = lastY + pitch / 2;
+    // The label shrinks to the chip, clear of the notch.
+    const text = label ?? `DIP-${chipPins}`;
+    const room = chipBottom - notch - chipTop - 8;
+    const textSize = Math.min(labelSize, room / (text.length * 0.62));
     // A pin without contact carries its own number label.
     const corners = [
-        { pin: 1, left: true, y: chipTop },
-        { pin: chipPins, left: false, y: chipTop },
-        { pin: lastChipRow, left: true, y: chipBottom },
-        { pin: lastChipRow + 1, left: false, y: chipBottom },
+        { pin: 1, left: true, y: firstY },
+        { pin: chipPins, left: false, y: firstY },
+        { pin: lastChipRow, left: true, y: lastY },
+        { pin: lastChipRow + 1, left: false, y: lastY },
     ].filter(({ pin }) => seated && !badPins.includes(pin));
 
     return (
         <figure className={compact ? "zif-figure zif-compact" : "zif-figure"}>
             <div className="zif-drawing" aria-hidden="true">
                 <svg
-                    viewBox={`0 0 ${width} ${bodyBottom + 36}`}
+                    viewBox={`0 0 ${width} ${bodyBottom + leverLength}`}
                     role="presentation"
                 >
-                    <defs>
-                        <pattern
-                            id={hatchId}
-                            width={3}
-                            height={3}
-                            patternUnits="userSpaceOnUse"
-                            patternTransform="rotate(45)"
-                        >
-                            <rect
-                                className="zif-hatch-ground"
-                                width={3}
-                                height={3}
-                            />
-                            <rect
-                                className="zif-hatch-line"
-                                width={1.5}
-                                height={3}
-                            />
-                        </pattern>
-                    </defs>
-                    <text className="zif-label" x={center} y={11}>
-                        {t("chips.usbEnd")}
-                    </text>
+                    <path className="zif-lever" d={`M124 ${bodyBottom}v10`} />
+                    <circle
+                        className="zif-lever"
+                        cx={124}
+                        cy={bodyBottom + 15}
+                        r={5}
+                    />
                     <rect
                         className="zif-body"
-                        x={30}
+                        x={28}
                         y={bodyTop}
-                        width={90}
+                        width={104}
                         height={bodyHeight}
                         rx={6}
                     />
                     <rect
                         className="zif-groove"
-                        x={58}
-                        y={bodyTop + 5}
-                        width={34}
-                        height={bodyHeight - 10}
-                        rx={3}
+                        x={center - 4}
+                        y={bodyTop + 1.25}
+                        width={8}
+                        height={bodyHeight - 2.5}
                     />
-                    <rect
-                        className="zif-lever-base"
-                        x={103}
-                        y={bodyBottom - 3}
-                        width={12}
-                        height={9}
-                        rx={2}
-                    />
-                    <rect
-                        className="zif-lever-arm"
-                        x={107.5}
-                        y={bodyBottom + 6}
-                        width={3}
-                        height={14}
-                    />
-                    <rect
-                        className="zif-lever-knob"
-                        x={104.5}
-                        y={bodyBottom + 18}
-                        width={9}
-                        height={14}
-                        rx={4.5}
-                    />
-                    <text
-                        className="zif-label zif-label-end"
-                        x={98}
-                        y={bodyBottom + 28}
-                    >
-                        {t("chips.lever")}
-                    </text>
                     {contacts.map(({ socketPin, chipPin, left, row }) => {
-                        const state = marked(chipPin, socketPin)
-                            ? "missing"
-                            : chipPin
-                              ? "seated"
-                              : "unused";
+                        const missing = marked(chipPin, socketPin);
                         return (
                             <g
                                 key={socketPin}
-                                data-state={state}
+                                data-state={missing ? "missing" : undefined}
                                 data-pin-one={chipPin === 1 || undefined}
                             >
                                 <rect
                                     className="zif-slot"
-                                    x={left ? 37 : 99}
-                                    y={rowY(row) - 3}
-                                    width={14}
-                                    height={6}
+                                    x={left ? slot.left : slot.right}
+                                    y={rowY(row) - slot.height / 2}
+                                    width={slot.width}
+                                    height={slot.height}
                                     rx={1.5}
-                                    style={
-                                        state === "missing" && !seated
-                                            ? { fill: `url(#${hatchId})` }
-                                            : undefined
-                                    }
                                 />
                                 {chipPin > 0 && (
                                     <rect
                                         className="zif-leg"
-                                        x={left ? 40 : 96}
-                                        y={rowY(row) - 2}
-                                        width={14}
-                                        height={4}
-                                        rx={1}
-                                        style={
-                                            state === "missing"
-                                                ? { fill: `url(#${hatchId})` }
-                                                : undefined
+                                        x={
+                                            left
+                                                ? chip.left - chip.leg
+                                                : chip.left + chip.width
                                         }
+                                        y={rowY(row) - slot.height / 2}
+                                        width={chip.leg}
+                                        height={slot.height}
                                     />
                                 )}
                             </g>
@@ -205,28 +163,29 @@ export default function SocketDiagram({
                         <>
                             <rect
                                 className="zif-chip"
-                                x={52}
+                                x={chip.left}
                                 y={chipTop}
-                                width={46}
+                                width={chip.width}
                                 height={chipBottom - chipTop}
-                                rx={2.5}
+                                rx={3}
                             />
                             <path
                                 className="zif-notch"
-                                d={`M${center - 5} ${chipTop}a5 5 0 0 0 10 0z`}
+                                d={`M${center - notch} ${chipTop}a${notch} ${notch} 0 0 0 ${2 * notch} 0z`}
                             />
                             <circle
                                 className="zif-dot"
-                                cx={59}
-                                cy={chipTop + 7}
-                                r={2}
+                                cx={chip.left + 7}
+                                cy={chipTop + 8}
+                                r={2.5}
                             />
                             <text
                                 className="zif-chip-label"
-                                x={center}
-                                y={(chipTop + chipBottom) / 2 + 3.5}
+                                style={{ fontSize: textSize }}
+                                transform={`translate(${center} ${(chipTop + chipBottom + notch) / 2}) rotate(-90)`}
+                                y={textSize * 0.35}
                             >
-                                DIP-{chipPins}
+                                {text}
                             </text>
                         </>
                     )}
@@ -238,7 +197,7 @@ export default function SocketDiagram({
                                     ? "zif-number zif-missing-number zif-label-end"
                                     : "zif-number zif-missing-number zif-label-start"
                             }
-                            x={left ? 26 : 124}
+                            x={left ? 23 : 137}
                             y={rowY(row) + 3}
                         >
                             ×{seated ? chipPin : socketPin}
@@ -253,12 +212,8 @@ export default function SocketDiagram({
                                     : "zif-number zif-label-start"
                             }
                             data-pin-one={pin === 1 || undefined}
-                            x={left ? 26 : 124}
-                            y={
-                                y === chipTop
-                                    ? chipTop + pitch / 2 + 3
-                                    : chipBottom - pitch / 2 + 3.5
-                            }
+                            x={left ? 23 : 137}
+                            y={y + 3}
                         >
                             {pin}
                         </text>

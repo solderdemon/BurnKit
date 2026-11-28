@@ -8,8 +8,10 @@ import {
 } from "@phosphor-icons/react";
 import {
     type Dispatch,
+    type Ref,
     type SetStateAction,
     useEffect,
+    useImperativeHandle,
     useRef,
     useState,
 } from "react";
@@ -23,6 +25,7 @@ import BufferHeader from "./BufferHeader";
 import { type DemoImage, listBuffers, listenFileActions } from "./bufferClient";
 import CompareBar, { CompareButton } from "./compare/CompareBar";
 import { useComparison } from "./compare/useComparison";
+import BlankField, { hasBlankField } from "./hex/BlankField";
 import HexView from "./hex/HexView";
 import ImportPreviewDialog from "./ImportPreviewDialog";
 import SaveImageDialog from "./SaveImageDialog";
@@ -30,7 +33,13 @@ import { useBufferNavigation } from "./useBufferNavigation";
 import { useImageFiles } from "./useImageFiles";
 import "./buffers.css";
 
+export interface BufferWorkspaceHandle {
+    /** Asks for an image file; `onLoaded` runs unless the user cancels. */
+    openImage: (onLoaded: (image: BufferMetadata) => void) => void;
+}
+
 export default function BufferWorkspace({
+    ref,
     chip,
     demo,
     demoImage,
@@ -42,6 +51,7 @@ export default function BufferWorkspace({
     selection,
     setSelection,
 }: {
+    ref?: Ref<BufferWorkspaceHandle>;
     chip: ChipDetail | null;
     demo: boolean;
     demoImage: DemoImage;
@@ -114,6 +124,11 @@ export default function BufferWorkspace({
 
     const blocked =
         !ready || pending || modalOpen || preview !== null || saving !== null;
+    useImperativeHandle(ref, () => ({
+        openImage: (onLoaded) => {
+            if (!blocked) openImage(onLoaded);
+        },
+    }));
     const comparing = useComparison(demo, buffers, chip);
     const comparison = comparing.comparison;
     const navigation = useBufferNavigation({
@@ -170,7 +185,7 @@ export default function BufferWorkspace({
                         ref={openButton}
                         disabled={blocked}
                         title={t("buffers.openImageShortcut")}
-                        onClick={openImage}
+                        onClick={() => openImage()}
                     >
                         <FolderOpen size={15} aria-hidden="true" />
                         {t("buffers.openImage")}
@@ -259,6 +274,19 @@ export default function BufferWorkspace({
                         onTopAddress={navigation.onTopAddress}
                     />
                 </>
+            ) : ready && hasBlankField(chip) ? (
+                <BlankField
+                    key={chip.name}
+                    size={chip.codeMemoryBytes}
+                    value={chip.blankValue}
+                    title={t("buffers.noImageLoaded")}
+                    detail={t("buffers.code")}
+                    demo={demo}
+                    selection={selection}
+                    reveal={navigation.reveal}
+                    onSelect={navigation.select}
+                    onTopAddress={navigation.onTopAddress}
+                />
             ) : (
                 <div className="empty-state">
                     {ready ? (
@@ -274,7 +302,7 @@ export default function BufferWorkspace({
                                 type="button"
                                 className="secondary"
                                 disabled={blocked}
-                                onClick={openImage}
+                                onClick={() => openImage()}
                             >
                                 {t("buffers.openImage")}
                             </button>

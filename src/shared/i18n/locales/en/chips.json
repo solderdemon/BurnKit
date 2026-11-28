@@ -49,8 +49,6 @@
     "selected": "Selected",
     "connection": "Connection",
     "adapter": "Adapter",
-    "usbEnd": "USB end",
-    "lever": "Lever",
     "unsupportedFamily": "Chip family not supported.",
     "packageNotSupported": "Package not supported.",
     "noContactCheck": "No contact check for this chip.",

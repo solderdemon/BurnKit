@@ -123,6 +123,7 @@ fn request(chip: &str, operation: JobOperation, passes: Option<u8>) -> JobReques
         image: None,
         confirmed: false,
         passes,
+        program: None,
     }
 }
 

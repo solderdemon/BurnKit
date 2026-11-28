@@ -1,131 +1,131 @@
 .dialog.program-dialog {
-    width: min(510px, calc(100% - 36px));
+    width: min(clamp(760px, 76vw, 1080px), calc(100% - 36px));
     padding: 0;
 }
-.program-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 124px;
-    gap: 20px;
-    padding: 18px;
-}
-.program-main {
-    min-width: 0;
+.program-heading {
+    padding: 16px 18px 0;
 }
 .program-heading h2,
 .program-heading p {
+    margin: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.program-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.program-title-row h2 {
-    margin: 0;
-}
 .program-heading p {
-    margin: 4px 0 0;
+    margin-top: 4px;
 }
-.program-status span,
-.program-footer > span,
-.program-counter > span {
-    color: var(--muted-text);
+.program-dialog > .notice {
+    margin: 10px 18px 0;
 }
-.program-status {
+.program-body {
     display: grid;
-    gap: 3px;
-    margin-top: 16px;
+    grid-template-columns: auto minmax(0, 1fr) clamp(
+            150px,
+            min(24vw, 38vh),
+            320px
+        );
+    gap: 20px;
+    padding: 16px 18px;
 }
-.program-status strong {
-    font-size: 14px;
-}
-.program-status[data-result="error"] {
-    color: var(--danger-text);
-}
-.program-status[data-result="success"] strong {
-    color: var(--success-text);
-}
-.program-main .notice {
-    margin-top: 10px;
-}
-.program-checks {
+.program-options {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
     min-width: 0;
-    margin: 12px 0 0;
+    margin: 0;
     padding: 0;
     border: 0;
 }
-.program-checks legend {
-    margin-bottom: 6px;
+.program-options legend {
+    height: 24px;
     padding: 0;
     color: var(--muted-text);
 }
-.program-check-actions {
+.program-options label {
     display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
 }
-.program-check-result {
-    margin: 8px 0 0;
+.program-options label:has(input:disabled) {
     color: var(--muted-text);
 }
-.program-check-result[data-result="error"] {
-    color: var(--danger-text);
+.program-options input {
+    margin: 0;
 }
-.program-progress {
-    width: 100%;
-    margin-top: 10px;
-}
-.program-details {
-    margin-top: 9px;
-}
-.program-details summary {
-    cursor: pointer;
-    color: var(--muted-text);
+.program-options .program-beep {
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
 }
 .program-log {
-    max-height: 145px;
-    margin: 6px 0 3px;
-    padding: 7px;
-    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     border: 1px solid var(--line);
-    border-radius: 4px;
-    font: 11px / 1.5 var(--mono);
+    border-radius: 6px;
+}
+/* The log takes the height of the row instead of setting it. */
+.program-log-lines {
+    flex: 1 1 0;
+    min-height: clamp(150px, 38vh, 340px);
+    padding: 10px 12px;
+    overflow: auto;
+    font: 11px / 1.6 var(--mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    background: var(--panel);
+}
+.program-log footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 4px 12px 8px;
+    color: var(--muted-text);
+}
+.program-log-lines > [data-result="success"],
+.program-status [data-result="success"] {
+    color: var(--success-text);
+}
+.program-log-lines > [data-result="error"],
+.program-status [data-result="error"] {
+    color: var(--danger-text);
+}
+.program-side {
+    align-self: center;
 }
 .program-side .zif-drawing {
     padding: 0;
     border: 0;
     background: transparent;
 }
-.program-counter {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 2px 5px;
-    margin-top: 8px;
+.program-side .zif-drawing svg {
+    width: 100%;
+}
+.program-side figcaption > strong {
+    display: none;
 }
 .program-footer {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 12px;
-    padding: 10px 14px;
+    padding: 10px 14px 10px 18px;
     border-top: 1px solid var(--line);
     background: var(--panel);
 }
-.program-footer > span {
-    font-size: 11px;
+.program-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
 }
-.program-beep {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    white-space: nowrap;
+.program-status progress {
+    width: 180px;
+    align-self: center;
+}
+.program-status span {
+    color: var(--muted-text);
 }
 .program-actions {
     display: flex;

@@ -50,11 +50,11 @@ export default function Toolbar({
     onPickChip,
     onOperation,
     onStableRead,
+    onTest,
     onToggleInspector,
 }: {
     chipName: string | null;
-    // Chips that can only be tested have no programming operations; logic
-    // ICs have their test.
+    // SRAM and logic ICs have their test instead of programming operations.
     mode: "program" | "logic" | "test";
     busy: boolean;
     inspectorOpen: boolean;
@@ -62,6 +62,7 @@ export default function Toolbar({
     onPickChip: () => void;
     onOperation: (operation: JobOperation) => void;
     onStableRead: () => void;
+    onTest: () => void;
     onToggleInspector: () => void;
 }) {
     const t = useTranslation();
@@ -217,27 +218,40 @@ export default function Toolbar({
                 )}
                 {mode === "logic" &&
                     operationButton("logicTest", "tool-button accent")}
-                {mode !== "test" && (
+                {mode === "test" && (
                     <button
                         type="button"
-                        className="tool-button icon-only"
-                        aria-label={t("app.chipInspector")}
-                        aria-pressed={inspectorOpen}
-                        title={
-                            inspectorOpen
-                                ? t("app.hideInspector")
-                                : t("app.showInspector")
-                        }
-                        onClick={onToggleInspector}
+                        className="tool-button accent"
+                        disabled={busy}
+                        title={t("diagnostics.sramTest")}
+                        aria-label={t("diagnostics.sramTest")}
+                        onClick={onTest}
                     >
-                        <SidebarSimple
-                            size={17}
-                            mirrored
-                            weight={inspectorOpen ? "fill" : "regular"}
-                            aria-hidden="true"
-                        />
+                        <Pulse size={16} aria-hidden="true" />
+                        <span className="tool-label">
+                            {t("diagnostics.test")}
+                        </span>
                     </button>
                 )}
+                <button
+                    type="button"
+                    className="tool-button icon-only"
+                    aria-label={t("app.chipInspector")}
+                    aria-pressed={inspectorOpen}
+                    title={
+                        inspectorOpen
+                            ? t("app.hideInspector")
+                            : t("app.showInspector")
+                    }
+                    onClick={onToggleInspector}
+                >
+                    <SidebarSimple
+                        size={17}
+                        mirrored
+                        weight={inspectorOpen ? "fill" : "regular"}
+                        aria-hidden="true"
+                    />
+                </button>
                 <LanguageSettings />
             </div>
         </header>

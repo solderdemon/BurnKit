@@ -227,6 +227,7 @@ export function demoChip({
         programmerModel: demoModel,
         support,
         codeMemoryBytes: part?.bytes ?? 0,
+        blankValue: 0xff,
         fuseCount: null,
         standardFuseCount: null,
         omittedSignature: null,

@@ -5,6 +5,7 @@ import type {
     LogicDetail,
     LogicReport,
 } from "../../shared/contracts";
+import { chipNameParts } from "../chips/chipNames";
 import SocketDiagram from "../chips/SocketDiagram";
 import { expectedLabels, failingPinsLabel, observedLabels } from "./logicTest";
 import { useSpaceToRun } from "./useSpaceToRun";
@@ -85,6 +86,7 @@ export default function LogicWorkspace({
                 >
                     <SocketDiagram
                         placement={chip.placement}
+                        label={chipNameParts(chip.name).partNumber}
                         badPins={report?.failingPins ?? []}
                         badPinsLabel={failingPinsLabel}
                         compact

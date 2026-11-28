@@ -193,13 +193,24 @@ export async function simulateChipJob(
             };
         return { kind: "logicTest", ...demoLogicReport(scenario) };
     }
+    // Other operations have no options and run every step.
+    const steps = request.program;
+    const step = async (phase: JobProgress["phase"]) => {
+        onProgress({ jobId, phase, bytesDone: null, bytesTotal: null });
+        await delay(170);
+    };
     const contacts = demoContactReport(scenario);
-    if (operation === "checkContacts" || contacts.outcome !== "contact") {
+    if (steps?.checkContacts) await step("contacts");
+    if (
+        operation === "checkContacts" ||
+        (contacts.outcome !== "contact" && steps?.checkContacts !== false)
+    ) {
         return { kind: "pinContact", ...contacts };
     }
+    if (steps?.checkId) await step("chipId");
     if (
         (operation === "readId" && scenario !== "disconnect") ||
-        scenario === "wrongId"
+        (scenario === "wrongId" && steps?.checkId !== false)
     ) {
         return {
             kind: "chipId",
@@ -216,14 +227,17 @@ export async function simulateChipJob(
             onProgress,
         );
     }
-    if (destructive) {
-        onProgress({
-            jobId,
-            phase: "erase",
-            bytesDone: null,
-            bytesTotal: null,
-        });
-        await delay(240);
+    if (destructive && steps?.erase !== false) await step("erase");
+    if (steps?.blankCheck) {
+        await step("verification");
+        if (!steps.erase && scenario !== "blank")
+            return {
+                kind: "operationError",
+                message: "Chip is not blank at 0x00000001",
+                targetMayHaveChanged: false,
+                requiresReconnect: false,
+                checkPlacement: false,
+            };
     }
     if (operation !== "erase" && operation !== "verify") {
         onProgress({
@@ -243,7 +257,7 @@ export async function simulateChipJob(
             checkPlacement: false,
         };
     }
-    if (destructive || operation === "verify") {
+    if ((destructive && steps?.verify !== false) || operation === "verify") {
         onProgress({
             jobId,
             phase: "verification",
@@ -258,6 +272,11 @@ export async function simulateChipJob(
         return {
             kind: "success",
             message: "Code memory erased and checked blank.",
+        };
+    if (operation === "program" && steps?.verify === false)
+        return {
+            kind: "success",
+            message: `Programmed all ${total} bytes. Not verified.`,
         };
     if (operation === "verify" || operation === "program") {
         if (scenario === "mismatch") {

@@ -32,6 +32,7 @@ const columnHeader = Array.from({ length: bytesPerRow }, (_, i) => hex(i))
 
 export default function HexPage({
     buffer,
+    fill,
     demo,
     page,
     comparison,
@@ -42,6 +43,8 @@ export default function HexPage({
     onTopAddress,
 }: {
     buffer: BufferMetadata;
+    /** The value of every byte of a buffer that does not exist yet. */
+    fill?: number;
     demo: boolean;
     page: number;
     comparison: ComparisonSummary | null;
@@ -82,6 +85,7 @@ export default function HexPage({
         comparison,
         offset,
         length,
+        fill,
     );
     const otherName = t(
         buffer.id === "image" ? "buffers.chipDump" : "buffers.image",

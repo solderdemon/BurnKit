@@ -13,13 +13,17 @@ export interface HexWindow {
     other: Uint8Array | null;
 }
 
-/** Fetches the bytes on screen, and the other buffer's values when comparing. */
+/**
+ * Fetches the bytes on screen, and the other buffer's values when comparing.
+ * With `fill`, nothing is fetched: every byte has that value.
+ */
 export function useHexWindow(
     buffer: BufferMetadata,
     demo: boolean,
     comparison: ComparisonSummary | null,
     offset: number,
     length: number,
+    fill?: number,
 ) {
     const [range, setRange] = useState<HexWindow>();
     const [error, setError] = useState("");
@@ -31,7 +35,14 @@ export function useHexWindow(
         async function load() {
             try {
                 const [bytes, other] = await Promise.all([
-                    bufferRange(demo, { id, revision, crc32 }, offset, length),
+                    fill === undefined
+                        ? bufferRange(
+                              demo,
+                              { id, revision, crc32 },
+                              offset,
+                              length,
+                          )
+                        : new Uint8Array(length).fill(fill),
                     comparison
                         ? comparisonWindow(demo, comparison, id, offset, length)
                         : null,
@@ -45,7 +56,7 @@ export function useHexWindow(
         return () => {
             current = false;
         };
-    }, [demo, id, revision, crc32, comparison, offset, length]);
+    }, [demo, id, revision, crc32, comparison, offset, length, fill]);
 
     return { range, error };
 }

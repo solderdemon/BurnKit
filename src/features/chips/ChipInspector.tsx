@@ -9,6 +9,7 @@ import { hex, size } from "../../shared/format";
 import AdapterNotice from "./AdapterNotice";
 import { packageLabel } from "./adapterGuide";
 import type { PlacementIssue } from "./PlacementDialog";
+import { chipNameParts } from "./chipNames";
 import SocketDiagram from "./SocketDiagram";
 import "./chips.css";
 
@@ -152,6 +153,7 @@ export default function ChipInspector({
                             <h2>{t("chips.socketPlacement")}</h2>
                             <SocketDiagram
                                 placement={chip.placement}
+                                label={chipNameParts(chip.name).partNumber}
                                 badPins={placementIssue?.badPins ?? []}
                                 badPinsLabel={placementIssue?.badPinsLabel}
                                 compact

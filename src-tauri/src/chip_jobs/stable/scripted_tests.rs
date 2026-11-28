@@ -114,6 +114,7 @@ fn run_read(transport: ScriptedTransport, passes: Option<u8>, buffers: &BufferSt
         image: None,
         operation: JobOperation::Read,
         passes,
+        program: Default::default(),
         model: ProgrammerModel::T48,
         library_write_sequence: false,
     };

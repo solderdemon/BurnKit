@@ -1,0 +1,8 @@
+.program-options.sram-options label {
+    align-items: flex-start;
+}
+.sram-options small {
+    display: block;
+    color: var(--muted-text);
+    font-size: 11px;
+}
