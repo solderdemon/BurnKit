@@ -1,7 +1,18 @@
-import type { ChipDetail, JobResult } from "../../shared/contracts";
+import type {
+    AdditionalRegion,
+    ChipDetail,
+    JobResult,
+} from "../../shared/contracts";
 import { hex, size } from "../../shared/format";
 import SocketDiagram from "./SocketDiagram";
 import "./chips.css";
+
+const regionLabels: Record<AdditionalRegion, string> = {
+    dataMemory: "Data memory",
+    dataMemory2: "Secondary data memory",
+    configuration: "Configuration",
+    lockBits: "Lock bits",
+};
 
 export default function ChipInspector({
     chip,
@@ -34,6 +45,16 @@ export default function ChipInspector({
                                     : size(chip.codeMemoryBytes)}
                             </dd>
                         </div>
+                        {chip.additionalRegions.length > 0 && (
+                            <div>
+                                <dt>Unavailable to program</dt>
+                                <dd>
+                                    {chip.additionalRegions
+                                        .map((region) => regionLabels[region])
+                                        .join(", ")}
+                                </dd>
+                            </div>
+                        )}
                         <div>
                             <dt>Package pins</dt>
                             <dd>{chip.pinCount || "Unknown"}</dd>

@@ -101,7 +101,9 @@ fn validate_request(request: &JobRequest) -> Result<(), JobRejection> {
     if request.connection != ConnectionMethod::Zif
         || !matches!(request.region.as_str(), "code" | "fuses")
     {
-        return Err(invalid_request("Chip jobs use ZIF and the code region."));
+        return Err(invalid_request(
+            "Chip jobs use ZIF and the code or fuse region.",
+        ));
     }
     if request.operation.uses_image() != request.image.is_some() {
         return Err(invalid_request(if request.operation.uses_image() {
@@ -115,7 +117,7 @@ fn validate_request(request: &JobRequest) -> Result<(), JobRejection> {
             "Confirm the destructive operation before starting.",
         ));
     }
-    if request.chip_name != QUALIFIED_CHIP && !pld::PARTS.contains(&request.chip_name.as_str()) {
+    if request.chip_name != QUALIFIED_CHIP && !pld::is_atf_profile(&request.chip_name) {
         return Err(JobRejection::Unavailable {
             message: "This chip and operation are unavailable on the T48.".into(),
         });
@@ -151,7 +153,7 @@ pub async fn start_job(
         });
     }
     if request.region
-        != if pld::supported(&chip) {
+        != if pld::fuse_count(&chip).is_some() {
             "fuses"
         } else {
             "code"
@@ -424,6 +426,13 @@ fn transfer_pld(
     changed: &mut bool,
 ) -> minipro_core::error::Result<ChipOutcome> {
     let chip = &target.chip;
+    let restart = |handle: &mut MiniproHandle| {
+        if let Err(error) = handle.end_transaction() {
+            hardware.invalid.store(true, Ordering::Release);
+            return Err(error);
+        }
+        handle.begin_transaction(Arc::clone(chip))
+    };
     if target.operation == JobOperation::Erase || target.operation == JobOperation::Program {
         updates.progress(JobPhase::Erase, None);
         operations::check_ovc(handle)?;
@@ -439,13 +448,11 @@ fn transfer_pld(
             .image
             .as_deref()
             .ok_or(MiniproError::UnsupportedOperation)?;
-        let mut progress = updates.byte_progress(JobPhase::Transfer, 46);
+        restart(handle)?;
+        let mut progress =
+            updates.byte_progress(JobPhase::Transfer, pld::write_row_count(chip, image)?);
         pld::write(handle, chip, image, &mut progress)?;
-        if let Err(error) = handle.end_transaction() {
-            hardware.invalid.store(true, Ordering::Release);
-            return Err(error);
-        }
-        handle.begin_transaction(Arc::clone(chip))?;
+        restart(handle)?;
     }
     let mut progress = updates.byte_progress(
         if target.operation == JobOperation::Read {
@@ -453,7 +460,7 @@ fn transfer_pld(
         } else {
             JobPhase::Verification
         },
-        46,
+        pld::read_row_count(chip)?,
     );
     let actual = pld::read(handle, chip, &mut progress)?;
     if target.operation == JobOperation::Read {

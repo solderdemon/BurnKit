@@ -58,8 +58,9 @@ export default function SocketDiagram({
                             }}
                         />
                     ))}
+                    <span className="zif-handle" />
                 </div>
-                <span className="zif-end zif-lever">Lever end</span>
+                <span className="zif-end zif-lever">ZIF lever</span>
             </div>
             <figcaption>
                 <strong>Pin 1 → ZIF {firstSocketPin}</strong>

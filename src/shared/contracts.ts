@@ -99,9 +99,18 @@ export interface ZifPlacement {
     chipPinToSocket: number[];
 }
 
+export type AdditionalRegion =
+    | "dataMemory"
+    | "dataMemory2"
+    | "configuration"
+    | "lockBits";
+
 export interface ChipDetail extends ChipIdentity {
     codeMemoryBytes: number;
     fuseCount: number | null;
+    standardFuseCount: number | null;
+    omittedSignature: { fullFuseCount: number; profile: string } | null;
+    additionalRegions: AdditionalRegion[];
     pinCount: number;
     adapterCode: number;
     expectedId: number | null;

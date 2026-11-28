@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BufferMetadata, ChipDetail } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import SocketDiagram from "../chips/SocketDiagram";
+import { bufferPadding } from "./chipJobs";
 import { useProgramSound } from "./useProgramSound";
 import "./ProgramDialog.css";
 
@@ -37,6 +38,8 @@ export default function ProgramDialog({
     const [saving, setSaving] = useState(false);
     const [saveMessage, setSaveMessage] = useState("");
     const programButton = useRef<HTMLButtonElement>(null);
+    const fuseNotice =
+        image.region === "fuses" ? bufferPadding(image, chip) : null;
     const status = running
         ? "Programming…"
         : state === "success"
@@ -135,14 +138,7 @@ export default function ProgramDialog({
                         <strong>{status}</strong>
                         {!running && nextBlocked && <span>{nextBlocked}</span>}
                     </div>
-                    {chip.name === "ATF22V10C" &&
-                        image.region === "fuses" &&
-                        image.size === 5892 && (
-                            <p className="notice">
-                                Use ATF22V10C(UES) to preserve the 64 signature
-                                fuses. This mode clears them.
-                            </p>
-                        )}
+                    {fuseNotice && <p className="notice">{fuseNotice}</p>}
                     {chip.fuseCount !== null && (
                         <p className="notice">Experimental T48 PLD support.</p>
                     )}

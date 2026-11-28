@@ -975,13 +975,17 @@ impl Protocol for Tl866iiPlusProtocol {
         usb.msg_recv(size)
     }
 
-    fn erase(&self, usb: &UsbDevice, _device: &Device, num_fuses: u8, is_pld: bool) -> Result<()> {
+    fn erase(&self, usb: &UsbDevice, device: &Device, num_fuses: u8, is_pld: bool) -> Result<()> {
         // Upstream tl866iiplus_erase / t48_erase (identical): num_fuses at
         // msg[2], pld flag at msg[4], 15-byte command packet.
         let mut pkt = [0u8; 15];
         pkt[0] = CMD_ERASE;
         pkt[2] = num_fuses;
-        pkt[4] = is_pld as u8;
+        pkt[4] = match (is_pld, device.protocol_id) {
+            (false, _) => 0,
+            (true, 0x2c) => 0x3d, // GAL22 erase mode
+            (true, _) => 0x3f,    // GAL16/GAL20 erase mode
+        };
         usb.msg_send(&pkt)?;
         usb.msg_recv(64)?;
         Ok(())

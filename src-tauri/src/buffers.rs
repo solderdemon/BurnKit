@@ -110,22 +110,22 @@ impl BufferStore {
     }
 
     fn load_bin(&self, path: &Path) -> Result<BufferMetadata, String> {
-        let file = File::open(path).map_err(|error| format!("Could not open BIN. {error}"))?;
+        let file = File::open(path).map_err(|error| format!("Could not open image. {error}"))?;
         let file_metadata = file
             .metadata()
-            .map_err(|error| format!("Could not inspect BIN. {error}"))?;
+            .map_err(|error| format!("Could not inspect image. {error}"))?;
         if !file_metadata.is_file() {
             return Err("Select a regular file.".into());
         }
         if file_metadata.len() > MAX_IMAGE_BYTES as u64 {
-            return Err("BIN files larger than 128 MiB are unsupported.".into());
+            return Err("Images larger than 128 MiB are unsupported.".into());
         }
         let mut bytes = Vec::with_capacity(file_metadata.len() as usize);
         file.take(MAX_IMAGE_BYTES as u64 + 1)
             .read_to_end(&mut bytes)
-            .map_err(|error| format!("Could not read BIN. {error}"))?;
+            .map_err(|error| format!("Could not read image. {error}"))?;
         if bytes.len() > MAX_IMAGE_BYTES {
-            return Err("BIN files larger than 128 MiB are unsupported.".into());
+            return Err("Images larger than 128 MiB are unsupported.".into());
         }
         let jedec = path
             .extension()
@@ -146,7 +146,7 @@ impl BufferStore {
             format!("{} dump", chip.name),
             Some(chip.name.clone()),
             bytes,
-            if crate::pld::supported(chip) {
+            if crate::pld::fuse_count(chip).is_some() {
                 "fuses"
             } else {
                 REGION
@@ -177,14 +177,23 @@ impl BufferStore {
             return Err("The dump belongs to a different chip.".into());
         }
         let expected = chip.code_memory_bytes();
-        if crate::pld::supported(chip) {
+        if crate::pld::fuse_count(chip).is_some() {
             if metadata.region != "fuses" {
                 return Err("Select a JEDEC fuse map for this PLD.".into());
             }
-            if !is_dump && chip.name == "ATF22V10C" && bytes.len() == 5892 {
-                return Ok(Arc::from(&bytes[..expected]));
-            }
-            validate_size(bytes.len(), expected)?;
+            let bytes = if !is_dump
+                && crate::pld::omitted_signature(chip)
+                    .is_some_and(|(count, _)| bytes.len() == count)
+            {
+                Arc::from(&bytes[..expected])
+            } else if !is_dump && crate::pld::standard_fuse_count(chip) == Some(bytes.len()) {
+                let mut fuses = bytes.to_vec();
+                fuses.push(0);
+                Arc::from(fuses)
+            } else {
+                bytes
+            };
+            crate::pld::validate_image(chip, &bytes).map_err(|error| error.to_string())?;
             return Ok(bytes);
         }
         if is_dump {
@@ -308,7 +317,7 @@ pub async fn open_bin(
             .file()
             .set_parent(&window)
             .set_title("Open Image")
-            .add_filter("Firmware images", &["bin", "jed"])
+            .add_filter("Firmware images", &["bin", "rom", "jed"])
             .blocking_pick_file()
         else {
             return Ok(None);
@@ -407,6 +416,54 @@ mod tests {
                 .capture_for_job(&image.reference, &chip, "code")
                 .is_err()
         );
+    }
+
+    #[test]
+    fn standard_atf16v8_jedec_survives_switching_to_the_fixed_powerdown_profile() {
+        let paths = crate::programmer::qualified_database();
+        let model = ProgrammerModel::T48;
+        let standard = find_device(&paths, "ATF16V8B", model).unwrap();
+        let fixed = find_device(&paths, "ATF16V8C", model).unwrap();
+        let extended = find_device(&paths, "ATF16V8CEXT", model).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("firmware.jed");
+        std::fs::write(&file, b"\x02QF2194*F0*L0 1*\x03").unwrap();
+        let store = BufferStore::default();
+        let image = store.load_bin(&file).unwrap();
+        let original = store
+            .capture_for_job(&image.reference, &standard, "fuses")
+            .unwrap();
+        let normalized = store
+            .capture_for_job(&image.reference, &fixed, "fuses")
+            .unwrap();
+        assert_eq!(original.len(), 2194);
+        assert_eq!(original[0], 1);
+        assert_eq!(normalized.len(), 2195);
+        assert_eq!(&*original, &normalized[..2194]);
+        assert_eq!(normalized[2194], 0);
+        assert!(
+            store
+                .capture_for_job(&image.reference, &extended, "fuses")
+                .is_err()
+        );
+        assert!(
+            store
+                .capture_for_job(&image.reference, &standard, "code")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn rom_image_loads_as_raw_binary() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("firmware.rom");
+        let original = [0x00, 0x7F, 0xFF];
+        std::fs::write(&path, original).unwrap();
+        let store = BufferStore::default();
+        let image = store.load_bin(&path).unwrap();
+        assert_eq!(image.source, "firmware.rom");
+        assert_eq!(image.region, REGION);
+        assert_eq!(&*store.snapshot(&image.reference).unwrap().1, &original);
     }
 
     #[test]

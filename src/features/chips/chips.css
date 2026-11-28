@@ -376,6 +376,25 @@
     background: currentColor;
     border-radius: 2px;
 }
+.zif-handle {
+    position: absolute;
+    inset: 9px -8px 3px auto;
+    width: 7px;
+    border-right: 2px solid var(--muted-text);
+    border-bottom: 2px solid var(--muted-text);
+    border-radius: 0 0 4px 0;
+}
+.zif-handle::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    width: 4px;
+    height: 13px;
+    border: 1px solid var(--muted-text);
+    border-radius: 3px;
+    background: var(--active-fill);
+}
 .zif-figure.zif-compact {
     grid-template-columns: 1fr;
     gap: 6px;

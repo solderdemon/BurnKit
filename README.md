@@ -18,7 +18,7 @@ Use **File → Open BIN…** (⌘O) to inspect a raw image up to 128 MiB. The he
 
 On a T48, select the base **SST39SF040** entry for the DIP-32 chip installed directly in the ZIF socket. **Read** puts the code region in **Chip dump**. **Read ID** and **Blank Check** are in the operations menu. Use **Socket placement…** in the inspector to review the orientation. BurnKit also shows the diagram when the T48 reports missing contacts or the chip ID differs from the catalog.
 
-For the same chip, **Verify** compares the selected image or chip dump with the entire 512 KiB code region. **Program** erases the chip, checks that it is blank, writes the selected buffer, and verifies every byte. **Erase** in the operations menu erases the chip and checks that the region is blank. Program and Erase both require confirmation. These operations passed on a physical T48. A physical USB interruption during programming remains to be tested.
+For the same chip, **Verify** compares the selected image or chip dump with the entire 512 KiB code region. **Program** erases the chip, checks that it is blank, writes the selected buffer, and verifies every byte. **Erase** in the operations menu erases the chip and checks that the region is blank. Program and Erase both require confirmation. These operations passed on a physical T48. The physical USB interruption test also passed, with no automatic retry after reconnection. See the [hardware validation record](docs/t48-integration.md#program-erase-and-verify-desktop-validation).
 
 ## Development
 

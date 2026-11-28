@@ -3,7 +3,7 @@ use crate::jobs::{JobOperation, JobRejection};
 use minipro_core::{
     MiniproHandle,
     database::{DatabasePaths, DbSource, find_device, list_devices_for_model},
-    device::{Device, ProgrammerModel},
+    device::{ChipConfig, Device, ProgrammerModel},
     operations,
     zif::{device_to_zif, zif_spec},
 };
@@ -72,23 +72,13 @@ pub fn qualified_database() -> DatabasePaths {
 }
 
 pub fn placement(chip: &Device) -> Option<ZifPlacement> {
-    if crate::pld::supported(chip) {
-        let spec = zif_spec(ProgrammerModel::T48);
-        return Some(ZifPlacement {
-            socket_pins: spec.pins,
-            chip_pin_to_socket: (1..=24)
-                .filter_map(|pin| device_to_zif(&spec, pin, 24))
-                .collect(),
-        });
-    }
-
-    if chip.name != QUALIFIED_CHIP
-        || chip.package_details.pin_count != 32
-        || chip.package_details.adapter != 0
-        || !chip.flags.has_chip_id
-        || chip.chip_id != 0xBFB7
-        || chip.code_memory_bytes() != 524_288
-    {
+    let qualified_flash = chip.name == QUALIFIED_CHIP
+        && chip.package_details.pin_count == 32
+        && chip.package_details.adapter == 0
+        && chip.flags.has_chip_id
+        && chip.chip_id == 0xBFB7
+        && chip.code_memory_bytes() == 524_288;
+    if !qualified_flash && !crate::pld::supported(chip) {
         return None;
     }
     let spec = zif_spec(ProgrammerModel::T48);
@@ -108,7 +98,6 @@ pub fn supports_operation(chip: &Device, operation: JobOperation) -> bool {
             JobOperation::Read | JobOperation::Program | JobOperation::Verify | JobOperation::Erase
         );
     }
-
     placement(chip).is_some()
         && (!operation.is_destructive()
             || (chip.flags.can_erase
@@ -155,11 +144,56 @@ pub struct ChipDetail {
     manufacturer: String,
     code_memory_bytes: usize,
     fuse_count: Option<usize>,
+    standard_fuse_count: Option<usize>,
+    omitted_signature: Option<OmittedSignature>,
+    additional_regions: Vec<AdditionalRegion>,
     pin_count: u8,
     adapter_code: u8,
     expected_id: Option<u32>,
     placement: Option<ZifPlacement>,
     capabilities: ChipCapabilities,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OmittedSignature {
+    full_fuse_count: usize,
+    profile: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+enum AdditionalRegion {
+    DataMemory,
+    DataMemory2,
+    Configuration,
+    LockBits,
+}
+
+fn additional_regions(chip: &Device) -> Vec<AdditionalRegion> {
+    let mut regions = Vec::new();
+    if chip.data_memory_size > 0 {
+        regions.push(AdditionalRegion::DataMemory);
+    }
+    if chip.data_memory2_size > 0 {
+        regions.push(AdditionalRegion::DataMemory2);
+    }
+    match &chip.config {
+        Some(ChipConfig::Mcu(config)) => {
+            if !config.fuses.is_empty() {
+                regions.push(AdditionalRegion::Configuration);
+            }
+            if !config.locks.is_empty() {
+                regions.push(AdditionalRegion::LockBits);
+            }
+        }
+        Some(ChipConfig::Pld(_)) if !crate::pld::supported(chip) => {
+            regions.push(AdditionalRegion::Configuration)
+        }
+        Some(ChipConfig::Pld(_)) => {}
+        None => {}
+    }
+    regions
 }
 
 #[derive(Serialize)]
@@ -326,16 +360,32 @@ fn catalog_matches(
 #[tauri::command]
 pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let paths = if name == QUALIFIED_CHIP || crate::pld::PARTS.contains(&name.as_str()) {
-            qualified_database()
+        let model = ProgrammerModel::T48;
+        let bundled = name == QUALIFIED_CHIP || crate::pld::is_atf_profile(&name);
+        let (chip, allow_jobs) = if bundled {
+            match find_device(&qualified_database(), &name, model) {
+                Ok(chip) => (chip, true),
+                Err(minipro_core::error::MiniproError::DeviceNotFound(_)) => {
+                    let paths = DatabasePaths::resolve(None, None, None)
+                        .map_err(|error| error.to_string())?;
+                    (
+                        find_device(&paths, &name, model).map_err(|error| error.to_string())?,
+                        false,
+                    )
+                }
+                Err(error) => return Err(error.to_string()),
+            }
         } else {
-            DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?
+            let paths =
+                DatabasePaths::resolve(None, None, None).map_err(|error| error.to_string())?;
+            (
+                find_device(&paths, &name, model).map_err(|error| error.to_string())?,
+                false,
+            )
         };
-        let chip =
-            find_device(&paths, &name, ProgrammerModel::T48).map_err(|error| error.to_string())?;
-        let placement = placement(&chip);
+        let placement = allow_jobs.then(|| placement(&chip)).flatten();
         let action = |operation| {
-            if supports_operation(&chip, operation) {
+            if allow_jobs && supports_operation(&chip, operation) {
                 ActionAvailability {
                     available: true,
                     reason: "",
@@ -361,7 +411,15 @@ pub async fn chip_detail(name: String) -> Result<ChipDetail, String> {
         };
         Ok(ChipDetail {
             code_memory_bytes: chip.code_memory_bytes(),
-            fuse_count: crate::pld::supported(&chip).then_some(chip.code_memory_bytes()),
+            fuse_count: crate::pld::fuse_count(&chip),
+            standard_fuse_count: crate::pld::standard_fuse_count(&chip),
+            omitted_signature: crate::pld::omitted_signature(&chip).map(
+                |(full_fuse_count, profile)| OmittedSignature {
+                    full_fuse_count,
+                    profile,
+                },
+            ),
+            additional_regions: additional_regions(&chip),
             pin_count: chip.package_details.pin_count,
             adapter_code: chip.package_details.adapter,
             expected_id: (chip.chip_id_bytes_count > 0).then_some(chip.chip_id),

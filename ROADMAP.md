@@ -72,7 +72,7 @@ Add MCU Flash and EEPROM regions before editable config, fuses, user IDs, or loc
 
 - [ ] **6. macOS release qualification** (depends on task 5)
 
-    Run the hardware matrix on Apple Silicon, exercise installation and USB reconnection from the packaged app, and prepare the signing, notarization, and dependency notices for distribution. Validate Intel builds if they become a release target.
+    Run the hardware matrix on Apple Silicon, exercise installation and USB reconnection from the packaged app, and prepare the signing, notarization, and dependency notices for distribution. Validate Intel builds if they become a release target. See the [macOS qualification record](docs/macos-release-qualification.md) for results and pending checks.
 
 - [ ] **7. Diagnostics and workflow extensions** (depends on task 5)
 
@@ -92,9 +92,9 @@ Once task 1 establishes the interfaces, tasks 2 and 3 can proceed independently.
 
 - [ ] On a physical T48 with the required adapter, record supported operations for an exact SPI NOR part and complete the applicable read, export, blank check, write, and verify cycle with a known reference image.
 - [ ] On the same T48 with the required adapter, record supported operations for an exact EEPROM part and complete the applicable cycle with a known reference image.
-- [ ] Confirm that an incorrect image size is rejected before a destructive phase.
+- [x] Confirm that an incorrect image size is rejected before a destructive phase.
 - [ ] Confirm that a chip ID mismatch on a part with electronic ID support is rejected before a destructive phase.
 - [ ] Confirm that a second simultaneous job is rejected before a destructive phase.
-- [ ] Disconnect during a read and confirm that the previous complete buffer survives.
+- [x] Disconnect during a read and confirm that the previous complete buffer survives.
 - [x] Interrupt programming on a spare chip and confirm that reconnecting does not resume the job.
 - [ ] Complete the same workflow from the packaged app on the supported macOS architecture.

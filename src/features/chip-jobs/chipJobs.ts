@@ -37,11 +37,11 @@ export function bufferCompatibility(buffer: BufferMetadata, chip: ChipDetail) {
     if (chip.fuseCount !== null) {
         if (buffer.region !== "fuses")
             return "Select a JEDEC fuse map for this PLD.";
-        const compatibleSignature =
-            chip.name === "ATF22V10C" &&
+        const compatibleImage =
             buffer.id === "image" &&
-            buffer.size === 5892;
-        if (buffer.size !== chip.fuseCount && !compatibleSignature)
+            (buffer.size === chip.omittedSignature?.fullFuseCount ||
+                buffer.size === chip.standardFuseCount);
+        if (buffer.size !== chip.fuseCount && !compatibleImage)
             return `This JEDEC file contains ${buffer.size.toLocaleString()} fuses; ${chip.name} requires ${chip.fuseCount.toLocaleString()}.`;
         if (buffer.chipName && buffer.chipName !== chip.name)
             return `This dump belongs to ${buffer.chipName}.`;
@@ -59,15 +59,14 @@ export function bufferCompatibility(buffer: BufferMetadata, chip: ChipDetail) {
 }
 
 export function bufferPadding(buffer: BufferMetadata, chip: ChipDetail) {
-    if (
-        chip.name === "ATF22V10C" &&
-        buffer.id === "image" &&
-        buffer.region === "fuses" &&
-        buffer.size === 5892
-    ) {
-        return "This profile writes a zero signature; the 64 signature fuses in the file are not preserved or verified. Select ATF22V10C(UES) to include them.";
+    if (buffer.region === "fuses") {
+        const signature = chip.omittedSignature;
+        if (buffer.id === "image" && buffer.size === signature?.fullFuseCount) {
+            return `This profile clears the signature. Select ${signature.profile} to preserve and verify it.`;
+        }
+        return null;
     }
-    if (buffer.region !== "code" || buffer.size >= chip.codeMemoryBytes) {
+    if (chip.fuseCount !== null || buffer.size >= chip.codeMemoryBytes) {
         return null;
     }
     return `The remaining ${(chip.codeMemoryBytes - buffer.size).toLocaleString()} bytes will be programmed as 0xFF.`;
