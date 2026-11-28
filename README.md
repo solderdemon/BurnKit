@@ -20,7 +20,7 @@ BurnKit is in active development, and only the T48 programmer is supported today
 
 ### Reporting a problem
 
-If something does not work, or a chip that is not yet confirmed does work, please [open an issue](https://github.com/ra334/BurnKit/issues) with:
+If something does not work, or a chip that is not yet confirmed does work, please [open an issue](https://github.com/solderdemon/BurnKit/issues) with:
 
 - the programmer model and firmware version (shown in the status bar),
 - the exact chip marking, package, and adapter if you used one,
