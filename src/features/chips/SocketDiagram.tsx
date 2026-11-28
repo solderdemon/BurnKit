@@ -1,6 +1,12 @@
 import type { ZifPlacement } from "../../shared/contracts";
 import "./chips.css";
 
+const width = 150;
+const center = width / 2;
+const pitch = 9;
+const bodyTop = 20;
+const bodyPad = 8;
+
 export default function SocketDiagram({
     placement,
     badPins,
@@ -19,48 +25,158 @@ export default function SocketDiagram({
         (_, index) => {
             const socketPin = index + 1;
             const chipPin = placement.chipPinToSocket.indexOf(socketPin) + 1;
-            const row =
-                socketPin <= half
-                    ? socketPin
-                    : placement.socketPins + 1 - socketPin;
-            return { socketPin, chipPin, row };
+            const left = socketPin <= half;
+            const row = left ? socketPin : placement.socketPins + 1 - socketPin;
+            return { socketPin, chipPin, left, row };
         },
     );
+    const chipPins = placement.chipPinToSocket.length;
+    const rowY = (row: number) => bodyTop + bodyPad + pitch * (row - 0.5);
+    const bodyHeight = half * pitch + bodyPad * 2;
+    const bodyBottom = bodyTop + bodyHeight;
+    const chipTop = rowY(firstSocketPin) - pitch / 2 + 0.5;
+    const chipBottom = rowY(firstSocketPin + lastChipRow - 1) + pitch / 2 - 0.5;
+    const corners = [
+        { pin: 1, left: true, y: chipTop },
+        { pin: chipPins, left: false, y: chipTop },
+        { pin: lastChipRow, left: true, y: chipBottom },
+        { pin: lastChipRow + 1, left: false, y: chipBottom },
+    ];
 
     return (
         <figure className={compact ? "zif-figure zif-compact" : "zif-figure"}>
             <div className="zif-drawing" aria-hidden="true">
-                <span className="zif-end">USB end</span>
-                <div className="zif-socket">
-                    <div
-                        className="zif-chip"
-                        style={{
-                            gridRow: `${firstSocketPin} / span ${lastChipRow}`,
-                        }}
+                <svg
+                    viewBox={`0 0 ${width} ${bodyBottom + 36}`}
+                    role="presentation"
+                >
+                    <text className="zif-label" x={center} y={11}>
+                        USB end
+                    </text>
+                    <rect
+                        className="zif-body"
+                        x={30}
+                        y={bodyTop}
+                        width={90}
+                        height={bodyHeight}
+                        rx={6}
+                    />
+                    <rect
+                        className="zif-groove"
+                        x={58}
+                        y={bodyTop + 5}
+                        width={34}
+                        height={bodyHeight - 10}
+                        rx={3}
+                    />
+                    <rect
+                        className="zif-lever-base"
+                        x={103}
+                        y={bodyBottom - 3}
+                        width={12}
+                        height={9}
+                        rx={2}
+                    />
+                    <rect
+                        className="zif-lever-arm"
+                        x={107.5}
+                        y={bodyBottom + 6}
+                        width={3}
+                        height={14}
+                    />
+                    <rect
+                        className="zif-lever-knob"
+                        x={104.5}
+                        y={bodyBottom + 18}
+                        width={9}
+                        height={14}
+                        rx={4.5}
+                    />
+                    <text
+                        className="zif-label zif-label-end"
+                        x={98}
+                        y={bodyBottom + 28}
                     >
-                        <span>DIP-{placement.chipPinToSocket.length}</span>
-                    </div>
-                    {contacts.map(({ socketPin, chipPin, row }) => (
-                        <span
-                            key={socketPin}
-                            className="zif-pin"
-                            data-state={
-                                badPins.includes(chipPin)
-                                    ? "missing"
-                                    : chipPin
-                                      ? "seated"
-                                      : "unused"
+                        Lever
+                    </text>
+                    {contacts.map(({ socketPin, chipPin, left, row }) => {
+                        const state = badPins.includes(chipPin)
+                            ? "missing"
+                            : chipPin
+                              ? "seated"
+                              : "unused";
+                        return (
+                            <g
+                                key={socketPin}
+                                data-state={state}
+                                data-pin-one={chipPin === 1 || undefined}
+                            >
+                                <rect
+                                    className="zif-slot"
+                                    x={left ? 37 : 99}
+                                    y={rowY(row) - 3}
+                                    width={14}
+                                    height={6}
+                                    rx={1.5}
+                                />
+                                {chipPin > 0 && (
+                                    <rect
+                                        className="zif-leg"
+                                        x={left ? 40 : 96}
+                                        y={rowY(row) - 2}
+                                        width={14}
+                                        height={4}
+                                        rx={1}
+                                    />
+                                )}
+                            </g>
+                        );
+                    })}
+                    <rect
+                        className="zif-chip"
+                        x={52}
+                        y={chipTop}
+                        width={46}
+                        height={chipBottom - chipTop}
+                        rx={2.5}
+                    />
+                    <path
+                        className="zif-notch"
+                        d={`M${center - 5} ${chipTop}a5 5 0 0 0 10 0z`}
+                    />
+                    <circle
+                        className="zif-dot"
+                        cx={59}
+                        cy={chipTop + 7}
+                        r={2}
+                    />
+                    <text
+                        className="zif-chip-label"
+                        x={center}
+                        y={(chipTop + chipBottom) / 2 + 3.5}
+                    >
+                        DIP-{chipPins}
+                    </text>
+                    {corners.map(({ pin, left, y }) => (
+                        <text
+                            key={pin}
+                            className={
+                                left
+                                    ? "zif-number zif-label-end"
+                                    : "zif-number zif-label-start"
                             }
-                            data-pin-one={chipPin === 1 || undefined}
-                            style={{
-                                gridColumn: socketPin <= half ? 1 : 3,
-                                gridRow: row,
-                            }}
-                        />
+                            data-pin-one={pin === 1 || undefined}
+                            x={left ? 26 : 124}
+                            y={
+                                y === chipTop
+                                    ? chipTop + pitch / 2 + 3
+                                    : chipBottom - pitch / 2 + 3.5
+                            }
+                        >
+                            {pin}
+                        </text>
                     ))}
-                    <span className="zif-handle" />
-                </div>
-                <span className="zif-end zif-lever">ZIF lever</span>
+                </svg>
             </div>
             <figcaption>
                 <strong>Pin 1 → ZIF {firstSocketPin}</strong>
