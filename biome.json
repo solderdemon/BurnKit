@@ -7,7 +7,8 @@
             "vite.config.ts",
             ".vscode/*.json",
             "src-tauri/*.json",
-            "src-tauri/capabilities/*.json"
+            "src-tauri/capabilities/*.json",
+            "!!.claude"
         ]
     },
     "formatter": {
