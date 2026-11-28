@@ -11,11 +11,10 @@ use super::{
 };
 use crate::{jobs::JobOperation, model_profile::ModelProfile};
 
-pub const NO_ELECTRICAL_ERASE: &str =
-    "This chip has no electrical erase. Erasing and programming it are not supported yet.";
-pub const WRITE_PROTECTION: &str = "This chip uses write protection, which BurnKit cannot clear yet. Erase and Program are disabled.";
-pub const NO_PIN_CHECK: &str =
-    "Erase and Program need a pin contact check, which this chip profile lacks.";
+pub const NO_ELECTRICAL_ERASE: &str = "No electrical erase: Erase and Program unavailable.";
+pub const WRITE_PROTECTION: &str =
+    "Write protection cannot be cleared: Erase and Program unavailable.";
+pub const NO_PIN_CHECK: &str = "No contact check: Erase and Program unavailable.";
 
 pub(super) const CHIP_OPERATIONS: [JobOperation; 7] = [
     JobOperation::ReadId,

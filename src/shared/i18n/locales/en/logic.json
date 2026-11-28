@@ -24,7 +24,6 @@
     "levelHighZ": "High impedance",
     "observedFloating": "Floating",
     "observedInverted": "Low / pull-up, high / pull-down",
-    "showFailingPins": "Show failing pins on the socket",
     "pinsThatFailed_one": "Pin that failed the test: {{pins}}.",
     "pinsThatFailed_other": "Pins that failed the test: {{pins}}.",
     "identifyUnmarked": "Auto-Find…",

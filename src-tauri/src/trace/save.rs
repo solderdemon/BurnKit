@@ -7,7 +7,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use super::JobTraces;
 
-const NO_TRACE: &str = "No USB trace is available yet. Run a chip job or SRAM test first.";
+const NO_TRACE: &str = "No USB trace yet.";
 
 /// Save the most recent job's trace. Returns false when the user cancels.
 #[tauri::command]

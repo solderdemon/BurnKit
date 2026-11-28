@@ -172,10 +172,7 @@ export default function SramWorkspace({
 
                 <footer className="sram-footer">
                     <span role="status">
-                        {t(
-                            connectionMessage ??
-                                "Running tests overwrites SRAM data.",
-                        )}
+                        {t(connectionMessage ?? "Overwrites SRAM data.")}
                     </span>
                     <button
                         type="button"

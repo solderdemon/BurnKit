@@ -289,6 +289,12 @@
 .placement-notice p + p {
     margin-top: 4px;
 }
+.placement-notice {
+    margin-bottom: 12px;
+}
+.placement-dialog {
+    width: min(340px, calc(100% - 32px));
+}
 .zif-figure {
     display: grid;
     grid-template-columns: 148px minmax(0, 1fr);

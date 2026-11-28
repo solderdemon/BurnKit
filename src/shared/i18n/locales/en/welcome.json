@@ -1,7 +1,6 @@
 {
-    "title": "Welcome to BurnKit",
-    "source": "BurnKit drives the programmer through the open minipro library and takes every chip's settings from its catalog.",
-    "advice": "Only some chips have been tried in BurnKit on real hardware so far. For a chip you have not used here before, read it first and keep a backup before erasing or writing it.",
+    "title": "BurnKit",
+    "advice": "Few chips are hardware-verified. Read and back up a new chip before erasing or writing.",
     "status": "Support status",
     "gotIt": "Got it",
     "demoNotice": "Welcome notice"

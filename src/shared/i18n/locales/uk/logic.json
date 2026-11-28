@@ -24,7 +24,6 @@
     "levelHighZ": "Високий імпеданс",
     "observedFloating": "Плаваючий",
     "observedInverted": "Низький / підтяжка вгору, високий / вниз",
-    "showFailingPins": "Показати виводи з помилками на панелі",
     "pinsThatFailed_one": "Вивід, що не пройшов тест: {{pins}}.",
     "pinsThatFailed_few": "Виводи, що не пройшли тест: {{pins}}.",
     "pinsThatFailed_many": "Виводи, що не пройшли тест: {{pins}}.",

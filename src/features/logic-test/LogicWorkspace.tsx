@@ -19,7 +19,6 @@ export default function LogicWorkspace({
     blockedReason,
     onRun,
     onAutoFind,
-    onShowPins,
 }: {
     chip: ChipDetail;
     logic: LogicDetail;
@@ -28,7 +27,6 @@ export default function LogicWorkspace({
     blockedReason: string | null;
     onRun: () => void;
     onAutoFind: () => void;
-    onShowPins: () => void;
 }) {
     const t = useTranslation();
     useSpaceToRun(running || blockedReason !== null, onRun);
@@ -78,9 +76,7 @@ export default function LogicWorkspace({
                         {t(blockedReason)}
                     </p>
                 )}
-                {report && (
-                    <LogicResult report={report} onShowPins={onShowPins} />
-                )}
+                {report && <LogicResult report={report} />}
             </div>
             {chip.placement && (
                 <aside
@@ -99,13 +95,7 @@ export default function LogicWorkspace({
     );
 }
 
-function LogicResult({
-    report,
-    onShowPins,
-}: {
-    report: LogicReport;
-    onShowPins: () => void;
-}) {
+function LogicResult({ report }: { report: LogicReport }) {
     const t = useTranslation();
     return (
         <div className="logic-result" aria-live="polite">
@@ -125,61 +115,50 @@ function LogicResult({
                       })}
             </p>
             {!report.passed && (
-                <>
-                    <table className="logic-table selectable">
-                        <caption>{t("logic.tableCaption")}</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">{t("logic.vector")}</th>
-                                <th scope="col">{t("logic.pin")}</th>
-                                <th scope="col">{t("logic.expected")}</th>
-                                <th scope="col">{t("logic.observed")}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {report.failingVectors.flatMap((vector) =>
-                                vector.pins.map((pin, index) => (
-                                    <tr key={`${vector.vector}-${pin.pin}`}>
-                                        {index === 0 && (
-                                            <th
-                                                scope="row"
-                                                rowSpan={vector.pins.length}
-                                                title={vector.pattern}
-                                            >
-                                                {String(vector.vector).padStart(
-                                                    2,
-                                                    "0",
-                                                )}
-                                                <small>{vector.pattern}</small>
-                                            </th>
-                                        )}
-                                        <td>
-                                            {pin.socketPin === null
-                                                ? pin.pin
-                                                : t("chips.pinAtSocket", {
-                                                      pin: pin.pin,
-                                                      socket: pin.socketPin,
-                                                  })}
-                                        </td>
-                                        <td>
-                                            {t(expectedLabels[pin.expected])}
-                                        </td>
-                                        <td data-observed={pin.observed}>
-                                            {t(observedLabels[pin.observed])}
-                                        </td>
-                                    </tr>
-                                )),
-                            )}
-                        </tbody>
-                    </table>
-                    <button
-                        type="button"
-                        className="secondary"
-                        onClick={onShowPins}
-                    >
-                        {t("logic.showFailingPins")}
-                    </button>
-                </>
+                <table className="logic-table selectable">
+                    <caption>{t("logic.tableCaption")}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">{t("logic.vector")}</th>
+                            <th scope="col">{t("logic.pin")}</th>
+                            <th scope="col">{t("logic.expected")}</th>
+                            <th scope="col">{t("logic.observed")}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {report.failingVectors.flatMap((vector) =>
+                            vector.pins.map((pin, index) => (
+                                <tr key={`${vector.vector}-${pin.pin}`}>
+                                    {index === 0 && (
+                                        <th
+                                            scope="row"
+                                            rowSpan={vector.pins.length}
+                                            title={vector.pattern}
+                                        >
+                                            {String(vector.vector).padStart(
+                                                2,
+                                                "0",
+                                            )}
+                                            <small>{vector.pattern}</small>
+                                        </th>
+                                    )}
+                                    <td>
+                                        {pin.socketPin === null
+                                            ? pin.pin
+                                            : t("chips.pinAtSocket", {
+                                                  pin: pin.pin,
+                                                  socket: pin.socketPin,
+                                              })}
+                                    </td>
+                                    <td>{t(expectedLabels[pin.expected])}</td>
+                                    <td data-observed={pin.observed}>
+                                        {t(observedLabels[pin.observed])}
+                                    </td>
+                                </tr>
+                            )),
+                        )}
+                    </tbody>
+                </table>
             )}
         </div>
     );

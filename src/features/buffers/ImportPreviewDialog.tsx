@@ -203,7 +203,7 @@ export default function ImportPreviewDialog({
                 <p id="import-base-help" className="base-help">
                     {baseError ??
                         (result &&
-                            `${t("buffers.imageSize")}: ${byteSize(result.size, t)}. ${t("buffers.baseHelp")}`)}
+                            `${t("buffers.imageSize")}: ${byteSize(result.size, t)}`)}
                 </p>
             </div>
             {tooLargeForChip && chip && result && (

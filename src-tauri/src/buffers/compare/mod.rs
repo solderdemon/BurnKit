@@ -212,7 +212,7 @@ impl BufferStore {
         let (image_metadata, image_bytes) = self.snapshot(image)?;
         let (dump_metadata, dump_bytes) = self.snapshot(dump)?;
         if image_metadata.region != dump_metadata.region {
-            return Err("The image and the chip dump hold different memory regions.".into());
+            return Err("Different memory regions.".into());
         }
         let padded_to = padding_rule(chip, &image_metadata.region);
         let image_size = image_bytes.len();

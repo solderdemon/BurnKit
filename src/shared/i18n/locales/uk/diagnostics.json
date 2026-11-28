@@ -10,7 +10,7 @@
     "sevenPassesSlower": "Сім проходів · повільніше",
     "onDevice": "На пристрої",
     "passed": "Успішно",
-    "runningTestsOverwritesSramData": "Тестування перезаписує дані SRAM.",
+    "runningTestsOverwritesSramData": "Перезаписує дані SRAM.",
     "testing": "Тестування…",
     "runTests": "Запустити тести",
     "programmerDisconnectedDuringTheSram": "Програматор від’єднано під час тестування SRAM.",

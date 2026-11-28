@@ -135,21 +135,12 @@ export default function DiagnosticsDialog({
                         {t("selfTest.noProgrammer")}
                     </p>
                 )}
-                <p className="self-test-note">
-                    {t("selfTest.noFirmwareUpdate")}
-                </p>
             </section>
             <section aria-labelledby="diagnostics-self-test">
                 <h3 id="diagnostics-self-test">{t("selfTest.title")}</h3>
-                <p className="self-test-note">{t("selfTest.explanation")}</p>
                 <div role="alert" className="notice self-test-warning">
                     <Warning size={18} weight="fill" aria-hidden="true" />
-                    <div>
-                        <p>
-                            <strong>{t("selfTest.emptySocketHeading")}</strong>
-                        </p>
-                        <p>{t("selfTest.emptySocketWarning")}</p>
-                    </div>
+                    <p>{t("selfTest.emptySocketWarning")}</p>
                 </div>
                 <label className="confirmation">
                     <input

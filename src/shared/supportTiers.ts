@@ -4,8 +4,7 @@ import type { SupportSummary } from "./contracts";
 // The backend's default model profile, used until a programmer reports its model.
 export const defaultModel = "T48";
 
-const unsupportedModel =
-    "Chip operations are not supported on this programmer model yet.";
+const unsupportedModel = "Not supported on this programmer model.";
 
 // The backend resolves the support of catalog chips. Entries the app lists
 // itself (SRAM test profiles, the demo catalog) read the same rules here,

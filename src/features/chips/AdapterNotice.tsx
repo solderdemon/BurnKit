@@ -1,6 +1,6 @@
 import { useTranslation } from "../../shared/i18n";
 import type { AdapterGuide } from "../../shared/contracts";
-import { adapterAdvice, familyLabels, packageLabel } from "./adapterGuide";
+import { adapterName, adapterNotes } from "./adapterGuide";
 import SocketDiagram from "./SocketDiagram";
 
 /**
@@ -22,14 +22,9 @@ export default function AdapterNotice({
         <>
             <div className="notice adapter-notice">
                 <p>
-                    <strong>
-                        {t("chips.adapterRequired", {
-                            name: packageLabel(info, t),
-                        })}
-                    </strong>
+                    <strong>{adapterName(adapter, t)}</strong>
                 </p>
-                <p>{t(familyLabels[info.family])}</p>
-                {adapterAdvice(adapter, t).map((line) => (
+                {adapterNotes(adapter, t).map((line) => (
                     <p key={line}>{line}</p>
                 ))}
                 {adapter.adapterCode !== 0 && (
@@ -37,14 +32,8 @@ export default function AdapterNotice({
                         {t("chips.adapterCode", { code: adapter.adapterCode })}
                     </p>
                 )}
-                {!placement && info.family !== "inSystem" && (
-                    <p>
-                        {t(
-                            adapter.dipEquivalent
-                                ? "chips.adapterPlacementHidden"
-                                : "chips.adapterPlacementPending",
-                        )}
-                    </p>
+                {!adapter.dipEquivalent && info.family !== "inSystem" && (
+                    <p>{t("chips.adapterPlacementPending")}</p>
                 )}
             </div>
             {placement && (

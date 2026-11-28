@@ -33,7 +33,7 @@ pub use report::SelfTestReport;
 
 pub const UNCONFIRMED: &str =
     "Confirm that the ZIF socket and the ICSP connector are empty before starting the self-test.";
-pub const UNSUPPORTED_MODEL: &str = "The programmer self-test is available on the T48 only. BurnKit has not qualified it on this model.";
+pub const UNSUPPORTED_MODEL: &str = "T48 only.";
 
 /// The model whose self-test BurnKit runs.
 const SELF_TEST_MODEL: ProgrammerModel = ProgrammerModel::T48;

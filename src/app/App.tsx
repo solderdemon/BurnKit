@@ -270,7 +270,6 @@ function App() {
                         blockedReason={operationBlock("logicTest", null)}
                         onRun={() => void runOperation("logicTest", null)}
                         onAutoFind={openAutoFind}
-                        onShowPins={() => setPlacementOpen(true)}
                     />
                 ) : (
                     <BufferWorkspace
@@ -296,7 +295,7 @@ function App() {
                     <ChipInspector
                         chip={chip}
                         observedId={observedId}
-                        onPlacement={() => setPlacementOpen(true)}
+                        placementIssue={placementIssue}
                     >
                         {buffer && (
                             <ByteInspector

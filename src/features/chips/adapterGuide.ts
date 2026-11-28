@@ -9,14 +9,9 @@ type Translate = (
     values?: Record<string, string | number>,
 ) => string;
 
-export const familyLabels: Record<PackageFamily, string> = {
+/** Package families that need a word beyond the package name. */
+const familyNotes: Partial<Record<PackageFamily, string>> = {
     dip: "chips.familyDip",
-    smallOutline: "chips.familySmallOutline",
-    tsop: "chips.familyTsop",
-    plcc: "chips.familyPlcc",
-    leadless: "chips.familyLeadless",
-    qfp: "chips.familyQfp",
-    bga: "chips.familyBga",
     inSystem: "chips.familyInSystem",
     unknown: "chips.familyUnknown",
 };
@@ -33,21 +28,23 @@ export function packageLabel(info: PackageInfo, t: Translate) {
 }
 
 /** What to put in the socket. */
-export function adapterAdvice(guide: AdapterGuide, t: Translate) {
-    const info = guide.package;
-    const label = packageLabel(info, t);
-    if (info.family === "inSystem") return [t("chips.adviceInSystem")];
-    if (guide.dipEquivalent) {
-        const { name, pins } = guide.dipEquivalent;
-        return [
-            t("chips.adviceDip", { package: label, pins }),
-            ...(info.family === "smallOutline" && pins === 8
-                ? [t("chips.adviceClip")]
-                : []),
-            t("chips.adviceDipWhy", { name, pins }),
-        ];
-    }
-    if (info.family === "unknown")
-        return [t("chips.adviceUnknown", { package: label })];
-    return [t("chips.adviceAdapter", { package: label })];
+export function adapterName(guide: AdapterGuide, t: Translate) {
+    const name = packageLabel(guide.package, t);
+    return guide.dipEquivalent
+        ? t("chips.adviceDip", {
+              package: name,
+              pins: guide.dipEquivalent.pins,
+          })
+        : t("chips.adapterRequired", { name });
+}
+
+export function adapterNotes(guide: AdapterGuide, t: Translate) {
+    const family = familyNotes[guide.package.family];
+    const dip = guide.dipEquivalent;
+    return [
+        ...(family ? [t(family)] : []),
+        ...(dip
+            ? [t("chips.adviceDipWhy", { name: dip.name, pins: dip.pins })]
+            : []),
+    ];
 }

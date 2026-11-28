@@ -11,7 +11,7 @@ export interface ContactSummary {
     detail: string;
     state: "success" | "error";
     /** Set when the placement dialog should open with this issue. */
-    placement?: { message: string; hint: string; badPins: number[] };
+    placement?: { message: string; badPins: number[] };
 }
 
 export function contactSummary(
@@ -33,12 +33,11 @@ export function contactSummary(
             };
         case "emptySocket": {
             const message = t("operations.emptySocket");
-            const hint = t("operations.emptySocketHint");
             return {
-                detail: `${message} ${hint}`,
+                detail: message,
                 state: "error",
                 // Every pin is open, so marking them all would say nothing.
-                placement: { message, hint, badPins: [] },
+                placement: { message, badPins: [] },
             };
         }
         case "noContact": {
@@ -47,11 +46,10 @@ export function contactSummary(
                 pins: report.badPins.join(", "),
                 sockets: report.badSocketPins.join(", "),
             });
-            const hint = t("operations.contactHint");
             return {
-                detail: `${message} ${hint}`,
+                detail: message,
                 state: "error",
-                placement: { message, hint, badPins: report.badPins },
+                placement: { message, badPins: report.badPins },
             };
         }
     }

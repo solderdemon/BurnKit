@@ -134,7 +134,6 @@ export default function SelfTestResults({
                     placement={emptySocket}
                     badPins={report.failingZifPins}
                     badPinsLabel="selfTest.failingZif"
-                    note={t("selfTest.diagramNote")}
                 />
             )}
         </div>

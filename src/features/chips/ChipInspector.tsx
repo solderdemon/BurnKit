@@ -8,6 +8,7 @@ import type {
 import { hex, size } from "../../shared/format";
 import AdapterNotice from "./AdapterNotice";
 import { packageLabel } from "./adapterGuide";
+import type { PlacementIssue } from "./PlacementDialog";
 import SocketDiagram from "./SocketDiagram";
 import "./chips.css";
 
@@ -30,12 +31,13 @@ function unavailableNote(chip: ChipDetail) {
 export default function ChipInspector({
     chip,
     observedId,
-    onPlacement,
+    placementIssue,
     children,
 }: {
     chip: ChipDetail | null;
     observedId: Extract<JobResult, { kind: "chipId" }> | null;
-    onPlacement: () => void;
+    /** Pins that the last job found at fault, to mark on the socket. */
+    placementIssue?: PlacementIssue;
     /** Further panels shown below the chip, such as the byte inspector. */
     children?: ReactNode;
 }) {
@@ -150,16 +152,10 @@ export default function ChipInspector({
                             <h2>{t("chips.socketPlacement")}</h2>
                             <SocketDiagram
                                 placement={chip.placement}
-                                badPins={[]}
+                                badPins={placementIssue?.badPins ?? []}
+                                badPinsLabel={placementIssue?.badPinsLabel}
                                 compact
                             />
-                            <button
-                                type="button"
-                                className="secondary"
-                                onClick={() => onPlacement()}
-                            >
-                                {t("chips.placementDetails")}
-                            </button>
                         </>
                     ) : chip.adapter ? (
                         <>
@@ -168,18 +164,12 @@ export default function ChipInspector({
                         </>
                     ) : (
                         <p className="notice">
-                            {t(
-                                "Socket placement is unverified for this package.",
-                            )}
+                            {t("Placement unverified for this package.")}
                         </p>
                     )}
                 </>
             ) : (
-                <p className="inspector-empty">
-                    {t(
-                        "Select a chip to see its memory, package and socket placement.",
-                    )}
-                </p>
+                <p className="inspector-empty">{t("No chip selected")}</p>
             )}
             {children}
         </aside>

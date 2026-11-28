@@ -6,17 +6,15 @@ use minipro_core::device::{ChipType, Device, MP_ICSP_ONLY};
 
 use super::UNSUPPORTED_FAMILY;
 
-pub const MCU: &str = "Erasing and programming microcontrollers need fuse and lock-bit handling, which BurnKit does not have yet.";
-pub const NAND: &str = "NAND flash needs bad-block handling, which BurnKit does not have yet.";
-pub const EMMC: &str = "eMMC devices are not supported yet.";
-pub const LOGIC: &str = "Logic IC tests are not supported yet.";
-pub const PLD: &str =
-    "Of the PLD and GAL parts, only the 16V8, 20V8, and 22V10 profiles are supported.";
-pub const SRAM: &str = "SRAM parts are offered only as SRAM test profiles.";
-pub const EDID: &str = "EDID parts are not supported yet.";
-pub const IN_SYSTEM: &str =
-    "This chip can only be programmed in circuit, which is not supported yet.";
-pub const LARGE_MEMORY: &str = "Memories larger than 128 MiB are not supported yet.";
+pub const MCU: &str = "Fuses and lock bits are not supported.";
+pub const NAND: &str = "NAND bad-block handling is not supported.";
+pub const EMMC: &str = "eMMC is not supported.";
+pub const LOGIC: &str = "Logic IC tests are not supported.";
+pub const PLD: &str = "PLD: only 16V8, 20V8, and 22V10 are supported.";
+pub const SRAM: &str = "SRAM: test profiles only.";
+pub const EDID: &str = "EDID is not supported.";
+pub const IN_SYSTEM: &str = "In-circuit programming is not supported.";
+pub const LARGE_MEMORY: &str = "Over 128 MiB is not supported.";
 
 /// The largest code region a dump or an image may hold.
 const MAX_CODE_BYTES: usize = 128 * 1024 * 1024;

@@ -14,8 +14,8 @@
     "saveUsbTrace": "Save USB trace…",
     "saveUsbTraceTitle": "Save USB Trace",
     "usbTraceFilter": "BurnKit USB trace",
-    "usbTraceHint": "Save what BurnKit sent to the programmer during the last job, and its replies, for a bug report.",
+    "usbTraceHint": "USB trace of the last job",
     "usbTraceSaved": "USB trace saved.",
     "couldNotSaveUsbTrace": "Could not save the USB trace. {{error}}",
-    "noUsbTrace": "No USB trace is available yet. Run a chip job or SRAM test first."
+    "noUsbTrace": "No USB trace yet."
 }

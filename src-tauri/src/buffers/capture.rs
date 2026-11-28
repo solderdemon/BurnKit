@@ -32,7 +32,7 @@ impl BufferStore {
         let expected = chip.code_memory_bytes();
         if crate::pld::fuse_count(chip).is_some() {
             if metadata.region != FUSES {
-                return Err("Select a JEDEC fuse map for this PLD.".into());
+                return Err("Needs a JEDEC fuse map.".into());
             }
             let bytes = if !is_dump
                 && crate::pld::omitted_signature(chip)

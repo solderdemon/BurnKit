@@ -42,7 +42,6 @@ export default function SocketDiagram({
     const seated = placement.chipPinToSocket.length > 0;
     const firstSocketPin = placement.chipPinToSocket[0] ?? 1;
     const lastChipRow = placement.chipPinToSocket.length / 2;
-    const unusedRows = half - lastChipRow;
     const contacts = Array.from(
         { length: placement.socketPins },
         (_, index) => {
@@ -276,28 +275,11 @@ export default function SocketDiagram({
                     </span>
                 )}
                 {seated ? (
-                    <>
-                        <strong>
-                            {t(
-                                adapter
-                                    ? "chips.adapterPin1Zif"
-                                    : "chips.pin1Zif",
-                                { pin: firstSocketPin },
-                            )}
-                        </strong>
-                        <p>
-                            {adapter
-                                ? t("chips.seatAdapter", {
-                                      pins: chipPins,
-                                      count: unusedRows,
-                                  })
-                                : t(
-                                      "Place the notch and pin 1 toward the USB end. Insert the chip directly in the socket, leaving {{count}} rows open at the lever end.",
-                                      { count: unusedRows },
-                                  )}
-                        </p>
-                        <p>{t("chips.closeTheLeverAfterSeating")}</p>
-                    </>
+                    <strong>
+                        {t(adapter ? "chips.adapterPin1Zif" : "chips.pin1Zif", {
+                            pin: firstSocketPin,
+                        })}
+                    </strong>
                 ) : (
                     note && <p>{note}</p>
                 )}

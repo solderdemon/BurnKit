@@ -24,7 +24,6 @@ export default function FirstLaunchNotice({
             <div className="dialog-heading">
                 <h2 id="first-launch-title">{t("welcome.title")}</h2>
             </div>
-            <p>{t("welcome.source")}</p>
             <p>{t("welcome.advice")}</p>
             <div className="dialog-actions">
                 <button

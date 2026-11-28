@@ -49,11 +49,6 @@ export default function ConfirmationDialog({
                       })
                     : t("operations.eraseChipDetails", details)}
             </p>
-            <p className="notice">
-                {t(
-                    "BurnKit erases the entire chip and checks that code memory is blank.",
-                )}
-            </p>
             <label className="confirmation">
                 <input
                     type="checkbox"
@@ -62,9 +57,7 @@ export default function ConfirmationDialog({
                         onConfirmedChange(event.target.checked)
                     }
                 />
-                {t(
-                    "I confirm the chip and its placement and understand that its current contents will be erased.",
-                )}
+                {t("Erase all contents of this chip")}
             </label>
             <div className="dialog-actions">
                 <button type="button" className="secondary" onClick={onClose}>

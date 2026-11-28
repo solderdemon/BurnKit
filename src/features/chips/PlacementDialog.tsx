@@ -8,8 +8,6 @@ import "./chips.css";
 /** Why the placement dialog opened: a message, and the chip pins to mark. */
 export interface PlacementIssue {
     message: string;
-    /** A practical next step, such as reseating the chip. */
-    hint?: string;
     badPins: number[];
     /** How the diagram names `badPins`; pins without contact by default. */
     badPinsLabel?: string;
@@ -26,12 +24,14 @@ export default function PlacementDialog({
 }) {
     const t = useTranslation();
     return (
-        <WorkspaceDialog titleId="placement-title" onClose={() => onClose()}>
+        <WorkspaceDialog
+            titleId="placement-title"
+            className="dialog placement-dialog"
+            onClose={() => onClose()}
+        >
             <div className="dialog-heading">
                 <h2 id="placement-title">
-                    {t("chips.modelSocketPlacement", {
-                        model: chip.programmerModel,
-                    })}
+                    {chip.name} · DIP-{chip.pinCount}
                 </h2>
                 <button
                     type="button"
@@ -42,19 +42,16 @@ export default function PlacementDialog({
                     <X size={16} aria-hidden="true" />
                 </button>
             </div>
-            <p className="muted">
-                {chip.name} · DIP-{chip.pinCount}
-            </p>
             {placementIssue && (
                 <div role="alert" className="notice placement-notice">
                     <p>{t(placementIssue.message)}</p>
-                    {placementIssue.hint && <p>{placementIssue.hint}</p>}
                 </div>
             )}
             <SocketDiagram
                 placement={chip.placement}
                 badPins={placementIssue?.badPins ?? []}
                 badPinsLabel={placementIssue?.badPinsLabel}
+                compact
             />
         </WorkspaceDialog>
     );

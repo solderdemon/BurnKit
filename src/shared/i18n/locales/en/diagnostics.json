@@ -10,7 +10,7 @@
     "sevenPassesSlower": "Seven passes · slower",
     "onDevice": "On-device",
     "passed": "Passed",
-    "runningTestsOverwritesSramData": "Running tests overwrites SRAM data.",
+    "runningTestsOverwritesSramData": "Overwrites SRAM data.",
     "testing": "Testing…",
     "runTests": "Run Tests",
     "programmerDisconnectedDuringTheSram": "Programmer disconnected during the SRAM test.",

@@ -14,13 +14,12 @@ import {
 const reasons = {
     noChipId: "This chip has no electronic ID.",
     writeProtection:
-        "This chip uses write protection, which BurnKit cannot clear yet. Erase and Program are disabled.",
-    noErase:
-        "This chip has no electrical erase. Erasing and programming it are not supported yet.",
-    pld: "Of the PLD and GAL parts, only the 16V8, 20V8, and 22V10 profiles are supported.",
-    nand: "NAND flash needs bad-block handling, which BurnKit does not have yet.",
-    mcu: "Erasing and programming microcontrollers need fuse and lock-bit handling, which BurnKit does not have yet.",
-    unsupported: "This operation is not supported for this chip yet.",
+        "Write protection cannot be cleared: Erase and Program unavailable.",
+    noErase: "No electrical erase: Erase and Program unavailable.",
+    pld: "PLD: only 16V8, 20V8, and 22V10 are supported.",
+    nand: "NAND bad-block handling is not supported.",
+    mcu: "Fuses and lock bits are not supported.",
+    unsupported: "Not supported for this chip.",
 };
 
 /** A demo part: its catalog facts and what the support rules allow. */

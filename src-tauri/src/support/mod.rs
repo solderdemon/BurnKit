@@ -35,14 +35,12 @@ static RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
     rules
 });
 
-pub const UNQUALIFIED_MODEL: &str =
-    "Chip operations are not supported on this programmer model yet.";
-pub const UNSUPPORTED_FAMILY: &str = "This chip family is not yet supported.";
-pub const UNSUPPORTED_PACKAGE: &str = "This package is not supported for this chip family yet.";
-pub const UNSUPPORTED_OPERATION: &str = "This operation is not supported for this chip yet.";
+pub const UNQUALIFIED_MODEL: &str = "Not supported on this programmer model.";
+pub const UNSUPPORTED_FAMILY: &str = "Chip family not supported.";
+pub const UNSUPPORTED_PACKAGE: &str = "Package not supported.";
+pub const UNSUPPORTED_OPERATION: &str = "Not supported for this chip.";
 pub const NO_CHIP_ID: &str = "This chip has no electronic ID.";
-pub const NO_CONTACT_CHECK: &str =
-    "This programmer has no pin contact check for this chip in the ZIF socket.";
+pub const NO_CONTACT_CHECK: &str = "No contact check for this chip.";
 
 /// The tier of an entry. The interface receives only why an Unavailable
 /// entry cannot run; the tier itself stays internal.

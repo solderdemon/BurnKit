@@ -45,7 +45,7 @@ export function useAutoFind({
             ...match,
             category: "logic",
             support: {
-                reason: "This operation is not supported for this chip yet.",
+                reason: "Not supported for this chip.",
             },
         };
         try {

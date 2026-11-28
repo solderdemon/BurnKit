@@ -283,11 +283,9 @@ export default function ChipPicker(props: ChipPickerProps) {
                                     <p>
                                         {category
                                             ? t(
-                                                  "Try another chip type or a shorter part number.",
+                                                  "Try another type or a shorter part number.",
                                               )
-                                            : t(
-                                                  "Try a shorter part number or a manufacturer name.",
-                                              )}
+                                            : t("Try a shorter part number.")}
                                     </p>
                                 ))}
                         </div>

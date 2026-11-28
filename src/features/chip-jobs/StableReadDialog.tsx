@@ -35,7 +35,6 @@ export default function StableReadDialog({
                     <X size={16} aria-hidden="true" />
                 </button>
             </div>
-            <p>{t("operations.stableReadExplanation")}</p>
             <fieldset className="pass-choices">
                 <legend>{t("operations.stableReadPasses")}</legend>
                 {passChoices.map((choice) => (
@@ -51,7 +50,6 @@ export default function StableReadDialog({
                     </label>
                 ))}
             </fieldset>
-            <p className="notice">{t("operations.stableReadNotice")}</p>
             {blocked && <p className="notice">{blocked}</p>}
             <div className="dialog-actions">
                 <button type="button" className="secondary" onClick={onClose}>
