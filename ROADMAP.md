@@ -117,6 +117,10 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [ ] Linux: USB permissions through udev rules, AppImage and package builds.
 - [ ] TL866II+ as a model profile, then TL866A/CS.
 
+## Low-priority ideas
+
+- [ ] Add a small personal stats view based on operation history. Show all-time totals for chip programming and testing, counts by chip model, and the user's most frequently used chips. Keep it a quick look back at what they've worked with.
+
 ## Qualification matrix
 
 A family moves to Verified per programmer model after one full cycle (read, export, blank check, erase, program, verify against a known image) on a real chip. Record each result in `docs/`.
