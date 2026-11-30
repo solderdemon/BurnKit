@@ -43,9 +43,7 @@ pub async fn search_catalog(
     let model = connected.profile().model();
     tauri::async_runtime::spawn_blocking(move || {
         let paths = logic_catalog::resolve_paths().map_err(|error| error.to_string())?;
-        if matches!(paths.infoic, DbSource::Embedded(_))
-            && matches!(paths.logicic, DbSource::Embedded(_))
-        {
+        if is_bundled(&paths) {
             let index = bundled_catalog(&paths, model);
             return Ok(catalog_matches(
                 index.as_ref().as_ref().map_err(Clone::clone)?,
@@ -63,6 +61,22 @@ pub async fn search_catalog(
     .map_err(|error| error.to_string())?
 }
 
+/// Builds the default model's index in the background, so the first search
+/// does not have to wait for the window to load first.
+pub fn preload() {
+    tauri::async_runtime::spawn_blocking(|| {
+        if let Ok(paths) = logic_catalog::resolve_paths()
+            && is_bundled(&paths)
+        {
+            bundled_catalog(&paths, ModelProfile::default().model());
+        }
+    });
+}
+
+fn is_bundled(paths: &DatabasePaths) -> bool {
+    matches!(paths.infoic, DbSource::Embedded(_)) && matches!(paths.logicic, DbSource::Embedded(_))
+}
+
 fn bundled_catalog(paths: &DatabasePaths, model: ProgrammerModel) -> CatalogIndex {
     let mut catalogs = BUNDLED_CATALOGS
         .lock()
@@ -75,17 +89,28 @@ fn bundled_catalog(paths: &DatabasePaths, model: ProgrammerModel) -> CatalogInde
 }
 
 fn load_catalog(paths: &DatabasePaths, model: ProgrammerModel) -> Result<Vec<IndexedChip>, String> {
-    let mut entries =
-        list_devices_for_model(paths, None, model).map_err(|error| error.to_string())?;
-    entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     let profile = ModelProfile::new(model);
     // On a model without a qualified rule every entry is Unavailable for the
     // same reason, so its records need not be built.
-    let records = if support::model_is_qualified(model) {
-        support::bundled_records(model).map_err(|error| error.to_string())?
-    } else {
-        HashMap::new()
+    let load_records = || {
+        if support::model_is_qualified(model) {
+            support::bundled_records(model)
+        } else {
+            Ok(HashMap::new())
+        }
     };
+    // Each is a full pass over the database, so they run side by side.
+    let (entries, records) = std::thread::scope(|scope| {
+        let records = scope.spawn(load_records);
+        let entries = list_devices_for_model(paths, None, model);
+        (
+            entries,
+            records.join().expect("building the records does not panic"),
+        )
+    });
+    let mut entries = entries.map_err(|error| error.to_string())?;
+    let records = records.map_err(|error| error.to_string())?;
+    entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     Ok(entries
         .into_iter()
         .map(|entry| {

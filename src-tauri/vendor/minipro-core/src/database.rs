@@ -530,21 +530,33 @@ fn collect_records(
                             continue;
                         };
                         let first = out.len();
+                        // The names of one entry differ in the name alone,
+                        // so its attributes are parsed once.
+                        let mut parsed: Option<Device> = None;
                         for part in raw_name.split(',').map(str::trim) {
                             if seen.contains(&part.to_ascii_lowercase()) {
                                 continue;
                             }
-                            let built = build_device(
-                                e,
-                                part,
-                                &current_manufacturer,
-                                model,
-                                is_logic,
-                                &configs,
-                            );
+                            let built = match &parsed {
+                                Some(dev) => Ok(Some(Device {
+                                    name: part.to_string(),
+                                    ..dev.clone()
+                                })),
+                                None => build_device(
+                                    e,
+                                    part,
+                                    &current_manufacturer,
+                                    model,
+                                    is_logic,
+                                    &configs,
+                                ),
+                            };
                             match built {
                                 Ok(Some(dev)) => {
                                     seen.insert(part.to_ascii_lowercase());
+                                    if parsed.is_none() {
+                                        parsed = Some(dev.clone());
+                                    }
                                     out.push(dev);
                                 }
                                 // `find_device` fails for such a logic IC.

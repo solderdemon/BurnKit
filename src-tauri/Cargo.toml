@@ -45,3 +45,20 @@ lto = true
 opt-level = 3
 panic = "unwind"
 strip = true
+
+# Debug builds parse the bundled catalog about 20 times slower without
+# optimization. Overflow checks and debug assertions stay on.
+[profile.dev.package.minipro-core]
+opt-level = 3
+
+[profile.dev.package."quick-xml@0.41.0"]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.memchr]
+opt-level = 3
