@@ -100,8 +100,16 @@
                 "adapter": 0,
                 "codeBytes": 32768
             },
-            "tier": "experimental",
-            "operations": ["sramTest"]
+            "tier": "verified",
+            "operations": ["sramTest"],
+            "evidence": {
+                "firmware": "00.1.39",
+                "part": "AS6C62256-55PCN",
+                "package": "DIP-28",
+                "adapter": "none, direct ZIF",
+                "date": "2026-12-09",
+                "record": "docs/t48-integration.md#sram-test-on-the-as6c62256-and-as6c6264"
+            }
         },
         {
             "id": "t48-sram-6264-dip28",
@@ -112,8 +120,16 @@
                 "adapter": 0,
                 "codeBytes": 8192
             },
-            "tier": "experimental",
-            "operations": ["sramTest"]
+            "tier": "verified",
+            "operations": ["sramTest"],
+            "evidence": {
+                "firmware": "00.1.39",
+                "part": "AS6C6264-55PCN",
+                "package": "DIP-28",
+                "adapter": "none, direct ZIF",
+                "date": "2026-12-09",
+                "record": "docs/t48-integration.md#sram-test-on-the-as6c62256-and-as6c6264"
+            }
         },
         {
             "id": "t48-sram-6116-dip24",

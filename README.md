@@ -12,7 +12,7 @@ BurnKit is in active development, and only the T48 programmer is supported today
 
 ![Chip picker with search results and chip type filters](docs/screenshots/chip-picker.png)
 
-**Confirmed on real hardware** (recorded in [`docs/t48-integration.md`](docs/t48-integration.md)): the full cycle on the SST39SF040 (DIP-32) and the SRAM test on the AS6C4008, both on a T48. The logic IC test has been run on a 74148.
+**Confirmed on real hardware** (recorded in [`docs/t48-integration.md`](docs/t48-integration.md)): the full cycle on the SST39SF040 (DIP-32) and the SRAM test on the AS6C4008, AS6C62256, and AS6C6264, all on a T48. The logic IC test has been run on a 74148.
 
 **Enabled from the catalog but not yet confirmed:** 8-bit and 16-bit parallel flash, SPI flash, EPROM, and EEPROM, the ATF and GAL 16V8, 20V8, and 22V10 profiles, the other SRAM tests, and the other logic IC tests. Microcontrollers and battery-backed or ferroelectric RAM can be read and verified, but not written. For such a chip, start with **Read** and **Read ID**, read twice, and compare the dumps. Keep a backup, and try Erase or Program only on a chip you can afford to lose.
 

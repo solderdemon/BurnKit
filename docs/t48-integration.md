@@ -36,7 +36,7 @@ BurnKit vendors `minipro-core` 0.14.1 under `src-tauri/vendor/minipro-core` to f
 
 On 2026-11-26, the operator confirmed AS6C4008-55PCN and pin 1 in ZIF 1 at the USB end. BurnKit's macOS debug build ran the four data fills and all three address-byte patterns on a T48 with firmware 00.1.39. All seven passed across 524,288 bytes and transaction cleanup succeeded. With the same chip installed, the revised BurnKit interface passed Data bus and Address bus together. The combined run with the host-side patterns passed in 64.5 seconds.
 
-On the same chip and firmware, the Unit command took 10.1 seconds. Readback from seeded addresses at the beginning, middle, and near the end of memory showed the Unit test's final `0xAA` fill. The separate increment mode left the expected incrementing sequence. In the updated BurnKit macOS debug build, Data bus, Address bus, and firmware Memory cells passed together in 10.8 seconds, with successful transaction cleanup. Physical validation of AS6C62256-55PCN and AS6C6264-55PCN remains pending.
+On the same chip and firmware, the Unit command took 10.1 seconds. Readback from seeded addresses at the beginning, middle, and near the end of memory showed the Unit test's final `0xAA` fill. The separate increment mode left the expected incrementing sequence. In the updated BurnKit macOS debug build, Data bus, Address bus, and firmware Memory cells passed together in 10.8 seconds, with successful transaction cleanup.
 
 The operator also reported that BurnKit detected faulty SRAM and that Xgpro detected the fault in the same comparison.
 
@@ -54,6 +54,10 @@ On 2026-11-24, using the base `SST39SF040` T48 catalog entry and a directly inse
 
 The user's subsequent photo shows the marking `39SF040 70-4C-PH` on a 32-pin DIP package, inserted directly into the T48 ZIF socket with no adapter. The notch and pin-1 dot face the USB connector and LEDs, away from the socket lever. The photo documents the observed setup; it does not establish placement instructions for other packages or parts.
 
+
+## SRAM test on the AS6C62256 and AS6C6264
+
+On 2026-12-09, the operator reported that BurnKit's SRAM test on a physical T48 passes known-good AS6C62256-55PCN and AS6C6264-55PCN chips with the `62256` and `6264` profiles, and fails the faulty chips of the same parts. The firmware, the chip markings of each run, the tests selected, and the socket placement were not recorded; the tier data assumes firmware 00.1.39, the tested version, and DIP-28 directly in the ZIF socket.
 
 ## Read-only desktop validation
 

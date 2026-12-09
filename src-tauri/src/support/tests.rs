@@ -177,8 +177,8 @@ fn tiers_and_reasons_follow_the_rules() {
 fn sram_test_tiers_follow_the_hardware_records() {
     for (profile, tier) in [
         ("628512", SupportTier::Verified),
-        ("62256", SupportTier::Experimental),
-        ("6264", SupportTier::Experimental),
+        ("62256", SupportTier::Verified),
+        ("6264", SupportTier::Verified),
     ] {
         let chip = find(profile, ProgrammerModel::T48).unwrap();
         assert_eq!(sram_test_support(ProgrammerModel::T48, &chip).tier(), tier);
