@@ -27,10 +27,15 @@ export async function searchCatalog(
     demo: boolean,
     query: string,
     category: ChipCategory | null,
+    favorites: string[],
 ) {
     return demo
         ? demoEntries.filter((entry) => matchesSearch(entry, query, category))
-        : invoke<CatalogEntry[]>("search_catalog", { query, category });
+        : invoke<CatalogEntry[]>("search_catalog", {
+              query,
+              category,
+              favorites,
+          });
 }
 
 export async function chipDetail(demo: boolean, entry: CatalogEntry) {

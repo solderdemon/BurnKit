@@ -81,5 +81,7 @@
     "familyInSystem": "Лише в схемі (ICSP).",
     "familyUnknown": "Нерозпізнаний корпус.",
     "adviceDip": "Адаптер: {{package}} → DIP-{{pins}}",
-    "adviceDipWhy": "Контакти панелі як у {{name}}, DIP-{{pins}}"
+    "adviceDipWhy": "Контакти панелі як у {{name}}, DIP-{{pins}}",
+    "addFavorite": "Додати {{name}} до обраного",
+    "removeFavorite": "Прибрати {{name}} з обраного"
 }

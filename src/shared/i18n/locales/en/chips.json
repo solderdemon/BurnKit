@@ -79,5 +79,7 @@
     "familyInSystem": "In-circuit only (ICSP).",
     "familyUnknown": "Unrecognized package.",
     "adviceDip": "Adapter: {{package}} → DIP-{{pins}}",
-    "adviceDipWhy": "Socket contacts as {{name}}, DIP-{{pins}}"
+    "adviceDipWhy": "Socket contacts as {{name}}, DIP-{{pins}}",
+    "addFavorite": "Add {{name}} to favorites",
+    "removeFavorite": "Remove {{name}} from favorites"
 }

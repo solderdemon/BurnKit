@@ -1,5 +1,5 @@
 import { useTranslation } from "../../shared/i18n";
-import { Check, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import type {
     CatalogEntry,
@@ -8,8 +8,13 @@ import type {
 } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import { chipDetail, matchesSearch, searchCatalog } from "./catalogClient";
-import { chipCategories, chipCategoryTag } from "./chipCategories";
-import { ChipResultLabel } from "./chipNames";
+import ChipResultRow from "./ChipResultRow";
+import { chipCategories } from "./chipCategories";
+import {
+    catalogFavorites,
+    pinnedKey,
+    useFavoriteChips,
+} from "./useFavoriteChips";
 import "./chips.css";
 
 // Entries the app handles itself, listed ahead of the programmer catalog.
@@ -31,6 +36,10 @@ type ChipPickerProps = {
     onSpiDetect: () => void;
 };
 
+function entryKey(entry: CatalogEntry | PinnedEntry) {
+    return "badge" in entry ? pinnedKey(entry.name) : entry.name;
+}
+
 export default function ChipPicker(props: ChipPickerProps) {
     const t = useTranslation();
     const { demo, programmerModel, selectedName } = props;
@@ -51,11 +60,21 @@ export default function ChipPicker(props: ChipPickerProps) {
         catalog?.category !== category ||
         catalog?.attempt !== catalogAttempt ||
         catalog?.model !== programmerModel;
-    const entries: (CatalogEntry | PinnedEntry)[] = [
+    const { favorites, toggleFavorite } = useFavoriteChips();
+    // The search reads the latest favorites without starting again on a toggle.
+    const favoritesRef = useRef(favorites);
+    favoritesRef.current = favorites;
+    const matches: (CatalogEntry | PinnedEntry)[] = [
         ...props.pinned.filter((entry) =>
             matchesSearch(entry, searchTerm, category),
         ),
         ...(catalog?.entries ?? []),
+    ];
+    const isFavorite = (entry: CatalogEntry | PinnedEntry) =>
+        favorites.includes(entryKey(entry));
+    const entries = [
+        ...matches.filter(isFavorite),
+        ...matches.filter((entry) => !isFavorite(entry)),
     ];
     const resultsRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
@@ -77,6 +96,7 @@ export default function ChipPicker(props: ChipPickerProps) {
                         demo,
                         searchTerm,
                         category,
+                        catalogFavorites(favoritesRef.current),
                     );
                     if (active) {
                         setCatalog({ ...request, entries });
@@ -308,68 +328,18 @@ export default function ChipPicker(props: ChipPickerProps) {
                     </div>
                 )}
                 {entries.map((entry, index) => (
-                    <button
-                        type="button"
-                        className="chip-result"
-                        key={
-                            "badge" in entry
-                                ? `pinned:${entry.name}`
-                                : entry.name
-                        }
-                        data-default={
-                            (index === 0 && searchTerm !== "") || undefined
-                        }
-                        aria-current={entry.name === selectedName || undefined}
-                        aria-disabled={catalogPending || loadingChip}
-                        tabIndex={catalogPending ? -1 : undefined}
-                        onClick={() => {
-                            if (!catalogPending && !loadingChip)
-                                void selectChip(entry);
-                        }}
-                        onKeyDown={(event) => {
-                            if (catalogPending || loadingChip) return;
-                            if (event.key === "ArrowDown") {
-                                event.preventDefault();
-                                const next =
-                                    event.currentTarget.nextElementSibling;
-                                if (next instanceof HTMLButtonElement)
-                                    next.focus();
-                            } else if (event.key === "ArrowUp") {
-                                event.preventDefault();
-                                const previous =
-                                    event.currentTarget.previousElementSibling;
-                                if (previous instanceof HTMLButtonElement)
-                                    previous.focus();
-                                else searchRef.current?.focus();
-                            }
-                        }}
-                    >
-                        <ChipResultLabel
-                            entry={entry}
-                            note={
-                                entry.support.reason
-                                    ? t(entry.support.reason)
-                                    : undefined
-                            }
-                        />
-                        <span
-                            className="chip-result-type"
-                            data-pinned={"badge" in entry || undefined}
-                        >
-                            {"badge" in entry
-                                ? t(entry.badge)
-                                : t(chipCategoryTag(entry.category))}
-                        </span>
-                        <span className="chip-result-check">
-                            {entry.name === selectedName && (
-                                <Check
-                                    size={15}
-                                    weight="bold"
-                                    aria-label={t("chips.selected")}
-                                />
-                            )}
-                        </span>
-                    </button>
+                    <ChipResultRow
+                        key={entryKey(entry)}
+                        entry={entry}
+                        isDefault={index === 0 && searchTerm !== ""}
+                        selected={entry.name === selectedName}
+                        disabled={catalogPending || loadingChip}
+                        pending={catalogPending}
+                        favorite={isFavorite(entry)}
+                        onSelect={() => void selectChip(entry)}
+                        onToggleFavorite={() => toggleFavorite(entryKey(entry))}
+                        onLeaveTop={() => searchRef.current?.focus()}
+                    />
                 ))}
             </div>
             <footer className="chip-picker-footer">
