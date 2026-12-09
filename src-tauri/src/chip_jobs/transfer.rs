@@ -12,6 +12,7 @@ use crate::{
     jobs::{JobOperation, JobPhase, JobResult},
     pld,
     programmer::HardwareLock,
+    support,
 };
 
 pub(super) fn transfer(
@@ -85,6 +86,7 @@ pub(super) fn transfer(
         JobOperation::Erase => {
             updates.progress(JobPhase::Erase, None);
             *target_may_have_changed = true;
+            clear_write_protection(handle, chip)?;
             operations::erase_chip(handle)?;
             restart(handle)?;
             updates.progress(JobPhase::Verification, None);
@@ -100,6 +102,7 @@ pub(super) fn transfer(
                 if options.erase {
                     updates.progress(JobPhase::Erase, None);
                     *target_may_have_changed = true;
+                    clear_write_protection(handle, chip)?;
                     operations::erase_chip(handle)?;
                     restart(handle)?;
                 }
@@ -108,6 +111,9 @@ pub(super) fn transfer(
                     operations::blank_check(handle)?;
                 }
                 *target_may_have_changed = true;
+                if !options.erase {
+                    clear_write_protection(handle, chip)?;
+                }
                 let mut progress = updates.byte_progress(JobPhase::Transfer, image.len());
                 operations::write_chip_bytes(
                     handle,
@@ -129,6 +135,19 @@ pub(super) fn transfer(
         }
         _ => Err(MiniproError::UnsupportedOperation),
     }
+}
+
+/// Clears the software data protection of a chip that has it. The
+/// programmer sends no reply, so a protection that stays on shows up only
+/// in the blank check or the verification.
+fn clear_write_protection(
+    handle: &mut MiniproHandle,
+    chip: &Device,
+) -> minipro_core::error::Result<()> {
+    if support::clears_write_protection(chip) {
+        handle.protocol.protect_off(&handle.usb)?;
+    }
+    Ok(())
 }
 
 /// The result of a Program job whose verification is switched off.

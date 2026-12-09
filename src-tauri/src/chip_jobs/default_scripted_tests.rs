@@ -339,3 +339,96 @@ fn switched_off_program_steps_send_nothing() {
     assert!(transport.failures().is_empty());
     assert_eq!(transport.pending(), 0);
 }
+
+const PROTECT_OFF: u8 = 0x18;
+const WRITE_CODE: u8 = 0x0C;
+
+#[test]
+fn a_protected_eeprom_is_unprotected_before_the_erase() {
+    for name in ["AT28C256", "SST39SF010A"] {
+        let part = chip(name);
+        let transport = fake_t48(&part, |_| 0xFF);
+        transport.queue(EP_CMD_IN, vec![0u8; 64]);
+        queue_overcurrent_status(&transport);
+        let (result, changed) = run(
+            &transport,
+            part,
+            JobOperation::Erase,
+            &BufferStore::default(),
+        );
+        assert!(matches!(result, JobResult::Success { .. }), "{result:?}");
+        assert!(changed);
+        let commands = commands(&transport);
+        let erase = commands.iter().position(|&op| op == ERASE).unwrap();
+        let off: Vec<_> = (0..commands.len())
+            .filter(|&i| commands[i] == PROTECT_OFF)
+            .collect();
+        if name == "AT28C256" {
+            assert_eq!(off, [erase - 1]);
+        } else {
+            assert!(off.is_empty());
+        }
+        assert!(transport.failures().is_empty());
+        assert_eq!(transport.pending(), 0);
+    }
+}
+
+/// With every block's status and the restarts scripted, Program clears the
+/// protection exactly once, before the first write, with and without erase.
+#[test]
+fn a_protected_eeprom_is_unprotected_once_before_programming() {
+    for erase in [true, false] {
+        let part = chip("AT28C256");
+        let blocks = part.code_memory_bytes() / usize::from(part.write_buffer_size);
+        let transport = fake_t48(&part, |_| 0x00);
+        if erase {
+            transport.queue(EP_CMD_IN, vec![0u8; 64]);
+            queue_overcurrent_status(&transport);
+        }
+        // A status per block, then one for the restart before the verify.
+        for _ in 0..=blocks {
+            queue_overcurrent_status(&transport);
+        }
+        let (result, _) = run_program(
+            &transport,
+            part,
+            JobOperation::Program,
+            &BufferStore::default(),
+            ProgramOptions {
+                erase,
+                blank_check: false,
+                ..Default::default()
+            },
+        );
+        assert!(matches!(result, JobResult::Success { .. }), "{result:?}");
+        let commands = commands(&transport);
+        let off: Vec<_> = (0..commands.len())
+            .filter(|&i| commands[i] == PROTECT_OFF)
+            .collect();
+        assert_eq!(off.len(), 1);
+        let write = commands.iter().position(|&op| op == WRITE_CODE).unwrap();
+        assert!(off[0] < write);
+        assert_eq!(commands.contains(&ERASE), erase);
+        assert!(transport.failures().is_empty());
+        assert_eq!(transport.pending(), 0);
+    }
+}
+
+/// A chip that turns out not blank is left protected.
+#[test]
+fn a_failed_blank_check_leaves_the_protection_on() {
+    let part = chip("AT28C256");
+    let transport = fake_t48(&part, |_| 0x00);
+    let (_, changed) = run_program(
+        &transport,
+        part,
+        JobOperation::Program,
+        &BufferStore::default(),
+        ProgramOptions {
+            erase: false,
+            ..Default::default()
+        },
+    );
+    assert!(!changed);
+    assert!(!commands(&transport).contains(&PROTECT_OFF));
+}

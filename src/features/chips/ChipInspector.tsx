@@ -125,6 +125,12 @@ export default function ChipInspector({
                                 </dd>
                             </div>
                         )}
+                        {chip.clearsWriteProtection && (
+                            <div>
+                                <dt>{t("chips.writeProtectionLabel")}</dt>
+                                <dd>{t("chips.clearedOnWrite")}</dd>
+                            </div>
+                        )}
                         {observedId && (
                             <div>
                                 <dt>{t("chips.observedId")}</dt>

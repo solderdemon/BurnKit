@@ -50,6 +50,22 @@ fn the_family_default_opens_read_only_operations_and_gates_writes() {
     assert_eq!(support.reason(&spi, Program), WRITE_PROTECTION);
     assert_eq!(support.reason(&spi, Erase), WRITE_PROTECTION);
 
+    // Software data protection is cleared before a write, but only on
+    // parallel EEPROMs with an electrical erase.
+    for (name, writes) in [
+        ("AT28C256", true),
+        ("AT28C64B", true),
+        ("AT28C010", true),
+        ("AT28C256@PLCC32", true),
+        ("CAT28C256", false),
+        ("AT29C010A", false),
+        ("M29F002B", false),
+    ] {
+        let support = ChipSupport::resolve(&chip(name), t48());
+        assert_eq!(support.allows(Program), writes, "{name}");
+        assert_eq!(support.allows(Erase), writes, "{name}");
+    }
+
     // An I²C EEPROM and a UV EPROM have no electrical erase.
     for (name, id) in [("AT24C256", false), ("M27C256B@DIP28", true)] {
         let part = chip(name);

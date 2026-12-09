@@ -59,3 +59,9 @@ bun run start
 ```
 
 A supported USB programmer is needed for real operations. To try the interface without hardware, run `bun run dev` and open `http://localhost:1420/?demo=1`; the [user guide](docs/user-guide.md#demo-mode) describes the demo scenarios.
+
+### Releases
+
+Push a version tag such as `v0.1.0` to run the [Release workflow](https://github.com/solderdemon/BurnKit/actions/workflows/release.yml). When all builds succeed, the workflow links to a draft in [GitHub Releases](https://github.com/solderdemon/BurnKit/releases). It contains a universal macOS DMG, Debian packages and AppImages for Linux x64 and ARM64, and Windows setup executables for x64 and ARM64. To build installers from a branch, run the workflow manually and download the packages from the run's artifacts.
+
+These packages are for manual testing. macOS and Windows builds lack release signing, and the macOS build is not notarized. The packages do not install USB drivers or Linux device permissions. On Windows, start with the existing XGPro driver. On Linux, the user needs USB access to `a466:0a53`, the ID used by the T48. Follow the [T48 integration record](docs/t48-integration.md) to check the installed application with a programmer.

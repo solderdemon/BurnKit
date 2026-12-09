@@ -36,6 +36,8 @@ pub struct ChipDetail {
     /// The package and adapter guidance of a chip that needs an adapter.
     adapter: Option<AdapterGuide>,
     expected_id: Option<u32>,
+    /// Program and Erase clear the chip's write protection first.
+    clears_write_protection: bool,
     placement: Option<ZifPlacement>,
     support: SupportSummary,
     capabilities: ChipCapabilities,
@@ -162,6 +164,8 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         adapter_package: support::adapter_package(&chip, profile),
         adapter: adapter_guide(&chip, support, profile),
         expected_id: (chip.chip_id_bytes_count > 0).then_some(chip.chip_id),
+        clears_write_protection: support.allows(JobOperation::Program)
+            && support::clears_write_protection(&chip),
         placement: support.placement(&chip, profile),
         support: support.summary(),
         capabilities,

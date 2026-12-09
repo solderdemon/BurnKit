@@ -15,7 +15,7 @@ import {
 const reasons = {
     noChipId: "This chip has no electronic ID.",
     writeProtection:
-        "Write protection cannot be cleared: Erase and Program unavailable.",
+        "Write protection not supported yet: Erase and Program unavailable.",
     noErase: "No electrical erase: Erase and Program unavailable.",
     pld: "PLD: only 16V8, 20V8, and 22V10 are supported.",
     nand: "NAND bad-block handling is not supported.",
@@ -36,6 +36,7 @@ interface DemoPart extends Omit<CatalogEntry, "support"> {
     expectedId?: number;
     /** Why Erase and Program are disabled on an enabled part. */
     noWrite?: string;
+    clearsWriteProtection?: boolean;
     /** A logic IC, opened for its test by the T48 logic rule. */
     logic?: boolean;
 }
@@ -77,7 +78,7 @@ const parts: DemoPart[] = [
         familyDefault: true,
         bytes: 32768,
         pins: 28,
-        noWrite: reasons.writeProtection,
+        clearsWriteProtection: true,
     },
     {
         name: "M27C256B@DIP28",
@@ -240,6 +241,7 @@ export function demoChip({
             ? demoAdapter(adapterPackage, pins, part?.dipEquivalent, supported)
             : null,
         expectedId: part?.expectedId ?? null,
+        clearsWriteProtection: part?.clearsWriteProtection ?? false,
         placement: supported && !adapterPackage ? directPlacement(pins) : null,
         capabilities: {
             read,

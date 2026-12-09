@@ -22,7 +22,7 @@ use rules::{Match, Operation, Rule};
 use serde::Serialize;
 use std::{collections::HashMap, sync::LazyLock};
 
-pub use chip::ChipSupport;
+pub use chip::{ChipSupport, clears_write_protection};
 pub use package::{ZifPlacement, adapter_package, socket_position};
 pub use rules::SupportTier;
 

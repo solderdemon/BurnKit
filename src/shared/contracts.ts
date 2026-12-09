@@ -322,6 +322,8 @@ export interface ChipDetail extends ChipIdentity {
     /** The package and adapter guidance of a chip that needs an adapter. */
     adapter: AdapterGuide | null;
     expectedId: number | null;
+    /** Program and Erase clear the chip's write protection first. */
+    clearsWriteProtection: boolean;
     placement: ZifPlacement | null;
     support: SupportSummary;
     capabilities: {

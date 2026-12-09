@@ -1,7 +1,7 @@
 //! The resolved support of one chip on one model: the rule that applies,
 //! the operations it enables, and why the others are disabled.
 
-use minipro_core::device::{ChipType, Device};
+use minipro_core::device::{ChipType, DataOrg, Device};
 
 use super::{
     NO_CHIP_ID, NO_CONTACT_CHECK, SupportSummary, UNQUALIFIED_MODEL, UNSUPPORTED_FAMILY,
@@ -13,7 +13,7 @@ use crate::{jobs::JobOperation, model_profile::ModelProfile};
 
 pub const NO_ELECTRICAL_ERASE: &str = "No electrical erase: Erase and Program unavailable.";
 pub const WRITE_PROTECTION: &str =
-    "Write protection cannot be cleared: Erase and Program unavailable.";
+    "Write protection not supported yet: Erase and Program unavailable.";
 pub const NO_PIN_CHECK: &str = "No contact check: Erase and Program unavailable.";
 
 pub(super) const CHIP_OPERATIONS: [JobOperation; 7] = [
@@ -179,6 +179,17 @@ impl ChipSupport {
     }
 }
 
+/// Whether Program and Erase clear this chip's write protection first. Only
+/// the software data protection of byte-wide parallel EEPROMs (the 28C
+/// family) is cleared; SPI and NOR flash protect blocks in other ways.
+pub fn clears_write_protection(chip: &Device) -> bool {
+    chip.chip_type == ChipType::Memory as u32
+        && matches!(chip.protocol_id, 0x07 | 0x0a | 0x0d)
+        && !chip.flags.custom_protocol
+        && chip.flags.data_org == DataOrg::Bytes
+        && chip.flags.off_protect_before
+}
+
 /// Why the job engine cannot run this operation on this chip, whatever the
 /// tier, or `None` when it can.
 fn chip_limit(
@@ -209,10 +220,9 @@ fn chip_limit(
             if !chip.flags.can_erase {
                 // Program erases first and checks the chip blank.
                 Some(NO_ELECTRICAL_ERASE)
-            } else if chip.flags.off_protect_before || chip.flags.protect_after {
-                // Writing such a chip may need its protection cleared
-                // first, an option of the library's batch write that
-                // BurnKit does not offer yet.
+            } else if (chip.flags.off_protect_before || chip.flags.protect_after)
+                && !clears_write_protection(chip)
+            {
                 Some(WRITE_PROTECTION)
             } else if chip.blank_value != 0xff {
                 Some(UNSUPPORTED_OPERATION)
