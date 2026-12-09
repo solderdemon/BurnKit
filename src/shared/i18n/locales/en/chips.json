@@ -66,7 +66,7 @@
     "edidUnavailable": "EDID is not supported.",
     "inSystemUnavailable": "In-circuit programming is not supported.",
     "largeMemoryUnavailable": "Over 128 MiB is not supported.",
-    "noElectricalErase": "No electrical erase: Erase and Program unavailable.",
+    "noElectricalErase": "No electrical erase.",
     "writeProtection": "Write protection not supported yet: Erase and Program unavailable.",
     "writeProtectionLabel": "Write protection",
     "clearedOnWrite": "Cleared on write",

@@ -68,7 +68,7 @@
     "edidUnavailable": "EDID не підтримується.",
     "inSystemUnavailable": "Програмування в схемі не підтримується.",
     "largeMemoryUnavailable": "Понад 128 МіБ не підтримується.",
-    "noElectricalErase": "Без електричного стирання: стирання й запис недоступні.",
+    "noElectricalErase": "Без електричного стирання.",
     "writeProtection": "Захист від запису ще не підтримується: стирання й запис недоступні.",
     "writeProtectionLabel": "Захист від запису",
     "clearedOnWrite": "Знімається при записі",

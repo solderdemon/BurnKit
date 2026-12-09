@@ -233,3 +233,78 @@ fn program_options_that_could_leave_wrong_contents_are_refused() {
     assert!(with("ATF22V10C", program, "fuses", off).is_err());
     assert!(with(QUALIFIED_CHIP, JobOperation::Erase, "code", off).is_err());
 }
+
+#[test]
+fn chips_without_electrical_erase_are_programmed_without_the_erase_step() {
+    for name in ["AT24C256", "M27C256B@DIP28"] {
+        let mut program = request(name, JobOperation::Program, "code");
+        // Every step runs by default, the erase included.
+        assert!(
+            matches!(
+                admitted(&program),
+                Err(JobRejection::InvalidRequest { ref message }) if message == NO_ERASE_STEP
+            ),
+            "{name}"
+        );
+        program.program = Some(ProgramOptions {
+            erase: false,
+            ..ProgramOptions::default()
+        });
+        assert!(admitted(&program).is_ok(), "{name}");
+    }
+}
+
+/// A job holds the programmer from its submission until its result is
+/// stored: a second submission in between is refused before it is admitted
+/// to any phase.
+#[test]
+fn a_second_job_is_refused_until_the_first_has_stored_its_result() {
+    let hardware = HardwareLock::default();
+    let jobs = Arc::new(ChipJobs::default());
+    let traces = Arc::new(JobTraces::default());
+    let (release, released) = std::sync::mpsc::channel::<()>();
+    let id = launch(
+        &jobs,
+        hardware.reserve().unwrap(),
+        tauri::ipc::Channel::new(|_| Ok(())),
+        |id| traces.begin_self_test(id),
+        move |_, _| {
+            released.recv().unwrap();
+            JobResult::Success {
+                message: "done".into(),
+            }
+        },
+    )
+    .unwrap();
+    assert!(matches!(hardware.reserve(), Err(JobRejection::Busy)));
+    assert!(matches!(
+        hardware.reserve_for_check(),
+        Err(JobRejection::Busy)
+    ));
+    release.send(()).unwrap();
+    let finished = || {
+        jobs.history
+            .lock()
+            .unwrap()
+            .statuses
+            .iter()
+            .any(|(job, status)| *job == id && matches!(status, JobStatus::Finished { .. }))
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !finished() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the job did not finish"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    // The reservation is released once the result is stored.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while hardware.reserve().is_err() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the programmer stayed busy"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}

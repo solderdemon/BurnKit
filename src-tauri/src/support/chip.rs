@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{jobs::JobOperation, model_profile::ModelProfile};
 
-pub const NO_ELECTRICAL_ERASE: &str = "No electrical erase: Erase and Program unavailable.";
+pub const NO_ELECTRICAL_ERASE: &str = "No electrical erase.";
 pub const WRITE_PROTECTION: &str =
     "Write protection not supported yet: Erase and Program unavailable.";
 pub const NO_PIN_CHECK: &str = "No contact check: Erase and Program unavailable.";
@@ -217,8 +217,9 @@ fn chip_limit(
     match operation {
         JobOperation::ReadId => (!chip.flags.has_chip_id).then_some(NO_CHIP_ID),
         JobOperation::Program | JobOperation::Erase => {
-            if !chip.flags.can_erase {
-                // Program erases first and checks the chip blank.
+            // Program runs without its erase step on such a chip: serial
+            // EEPROMs overwrite in place, and a UV EPROM must be blank.
+            if operation == JobOperation::Erase && !chip.flags.can_erase {
                 Some(NO_ELECTRICAL_ERASE)
             } else if (chip.flags.off_protect_before || chip.flags.protect_after)
                 && !clears_write_protection(chip)

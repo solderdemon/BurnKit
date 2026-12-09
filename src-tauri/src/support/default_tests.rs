@@ -50,23 +50,24 @@ fn the_family_default_opens_read_only_operations_and_gates_writes() {
     assert_eq!(support.reason(&spi, Program), WRITE_PROTECTION);
     assert_eq!(support.reason(&spi, Erase), WRITE_PROTECTION);
 
-    // Software data protection is cleared before a write, but only on
-    // parallel EEPROMs with an electrical erase.
-    for (name, writes) in [
-        ("AT28C256", true),
-        ("AT28C64B", true),
-        ("AT28C010", true),
-        ("AT28C256@PLCC32", true),
-        ("CAT28C256", false),
-        ("AT29C010A", false),
-        ("M29F002B", false),
+    // Software data protection is cleared before a write on parallel
+    // EEPROMs; a 28C without an electrical erase is programmed without it.
+    for (name, program, erase) in [
+        ("AT28C256", true, true),
+        ("AT28C64B", true, true),
+        ("AT28C010", true, true),
+        ("AT28C256@PLCC32", true, true),
+        ("CAT28C256", true, false),
+        ("AT29C010A", false, false),
+        ("M29F002B", false, false),
     ] {
         let support = ChipSupport::resolve(&chip(name), t48());
-        assert_eq!(support.allows(Program), writes, "{name}");
-        assert_eq!(support.allows(Erase), writes, "{name}");
+        assert_eq!(support.allows(Program), program, "{name}");
+        assert_eq!(support.allows(Erase), erase, "{name}");
     }
 
-    // An I²C EEPROM and a UV EPROM have no electrical erase.
+    // An I²C EEPROM and a UV EPROM have no electrical erase: Program runs
+    // without it.
     for (name, id) in [("AT24C256", false), ("M27C256B@DIP28", true)] {
         let part = chip(name);
         let support = ChipSupport::resolve(&part, t48());
@@ -77,11 +78,8 @@ fn the_family_default_opens_read_only_operations_and_gates_writes() {
         );
         assert_eq!(support.allows(ReadId), id, "{name}");
         assert!(support.allows(Read) && support.allows(BlankCheck) && support.allows(Verify));
-        assert_eq!(
-            support.reason(&part, Program),
-            NO_ELECTRICAL_ERASE,
-            "{name}"
-        );
+        assert!(support.allows(Program), "{name}");
+        assert_eq!(support.reason(&part, Erase), NO_ELECTRICAL_ERASE, "{name}");
     }
     assert_eq!(
         ChipSupport::resolve(&chip("AT24C256"), t48()).reason(&chip("AT24C256"), ReadId),

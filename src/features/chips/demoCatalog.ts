@@ -16,7 +16,7 @@ const reasons = {
     noChipId: "This chip has no electronic ID.",
     writeProtection:
         "Write protection not supported yet: Erase and Program unavailable.",
-    noErase: "No electrical erase: Erase and Program unavailable.",
+    noErase: "No electrical erase.",
     pld: "PLD: only 16V8, 20V8, and 22V10 are supported.",
     nand: "NAND bad-block handling is not supported.",
     mcu: "Fuses and lock bits are not supported.",
@@ -36,6 +36,8 @@ interface DemoPart extends Omit<CatalogEntry, "support"> {
     expectedId?: number;
     /** Why Erase and Program are disabled on an enabled part. */
     noWrite?: string;
+    /** The part has no electrical erase: Program runs without it. */
+    noErase?: boolean;
     clearsWriteProtection?: boolean;
     /** A logic IC, opened for its test by the T48 logic rule. */
     logic?: boolean;
@@ -88,7 +90,7 @@ const parts: DemoPart[] = [
         bytes: 32768,
         pins: 28,
         expectedId: 0x208d,
-        noWrite: reasons.noErase,
+        noErase: true,
     },
     {
         name: "AT24C256@SOIC8",
@@ -99,7 +101,7 @@ const parts: DemoPart[] = [
         pins: 8,
         adapterPackage: "SOIC8",
         dipEquivalent: "AT24C256",
-        noWrite: reasons.noErase,
+        noErase: true,
     },
     {
         name: "DS35M1GA(x1+ISP)@SOP16",
@@ -251,7 +253,10 @@ export function demoChip({
                     : read,
             blankCheck: read,
             program: write,
-            erase: write,
+            erase:
+                part?.noErase && write.available
+                    ? blocked(reasons.noErase)
+                    : write,
             verify: read,
             checkContacts: read,
             logicTest:

@@ -132,11 +132,20 @@ fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRej
             "The selected memory region does not match the chip.",
         ));
     }
+    if request.operation == JobOperation::Program
+        && !chip.flags.can_erase
+        && request.program.unwrap_or_default().erase
+    {
+        return Err(invalid_request(NO_ERASE_STEP));
+    }
     Ok(Admitted {
         library_write_sequence: support.family_default(),
         chip,
     })
 }
+
+pub const NO_ERASE_STEP: &str =
+    "This chip has no electrical erase. Program it without the erase step.";
 
 fn invalid_request(message: impl Into<String>) -> JobRejection {
     JobRejection::InvalidRequest {

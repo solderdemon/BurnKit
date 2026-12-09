@@ -221,6 +221,30 @@ fn a_chip_id_mismatch_stops_a_default_entry_before_any_write() {
 }
 
 #[test]
+fn a_chip_id_mismatch_stops_programming_before_any_destructive_step() {
+    let part = chip("SST39SF010A");
+    let mut other = part.clone();
+    other.chip_id ^= 0x01;
+    let transport = fake_t48(&other, |_| 0xFF);
+    let (result, changed) = run(
+        &transport,
+        part,
+        JobOperation::Program,
+        &BufferStore::default(),
+    );
+    assert!(
+        matches!(result, JobResult::ChipId { matches: false, .. }),
+        "{result:?}"
+    );
+    assert!(!changed);
+    let commands = commands(&transport);
+    assert!(!commands.contains(&ERASE));
+    assert!(!commands.contains(&WRITE_CODE));
+    assert!(!commands.contains(&PROTECT_OFF));
+    assert!(transport.failures().is_empty());
+}
+
+#[test]
 fn a_default_entry_erase_restarts_the_transaction_before_the_blank_check() {
     let part = chip("SST39SF010A");
     let transport = fake_t48(&part, |_| 0xFF);
@@ -431,4 +455,45 @@ fn a_failed_blank_check_leaves_the_protection_on() {
     );
     assert!(!changed);
     assert!(!commands(&transport).contains(&PROTECT_OFF));
+}
+
+/// Without an electrical erase, Program writes the chip directly and sends
+/// no erase command; the blank check and the verify still run.
+#[test]
+fn chips_without_electrical_erase_are_written_without_an_erase() {
+    for name in ["AT24C256", "M27C256B@DIP28"] {
+        let part = chip(name);
+        assert!(!part.flags.can_erase, "{name}");
+        let blocks = part.code_memory_bytes() / usize::from(part.write_buffer_size);
+        let transport = fake_t48(&part, |_| 0xFF);
+        for _ in 0..=blocks {
+            queue_overcurrent_status(&transport);
+        }
+        let (result, changed) = run_program(
+            &transport,
+            part,
+            JobOperation::Program,
+            &BufferStore::default(),
+            ProgramOptions {
+                erase: false,
+                skip_blank: false,
+                ..Default::default()
+            },
+        );
+        assert!(changed, "{name}");
+        let commands = commands(&transport);
+        assert!(!commands.contains(&ERASE), "{name}");
+        assert!(commands.contains(&WRITE_CODE), "{name}");
+        assert!(
+            transport.failures().is_empty(),
+            "{name}: {:?}",
+            transport.failures()
+        );
+        // The image is all zeros and the fake reads 0xFF, so the verify
+        // reports the difference after the write.
+        assert!(
+            matches!(result, JobResult::VerificationMismatch { .. }),
+            "{name}: {result:?}"
+        );
+    }
 }
