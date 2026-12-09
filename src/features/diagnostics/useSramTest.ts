@@ -40,9 +40,7 @@ export function useSramTest(
     const [log, setLog] = useState<string[]>([]);
     const [count, setCount] = useState(0);
     const firmwareCellTest = hasFirmwareCellTest(profile, firmware);
-    const available = sramTestOrder.filter(
-        (id) => id !== "patternScan" || firmwareCellTest,
-    );
+    const available = sramTestOrder;
     const tests = available.filter((id) => selected.includes(id));
 
     function reportLines(report: SramReport) {

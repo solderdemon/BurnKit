@@ -84,7 +84,6 @@ pub enum SramTest {
     DataBus,
     AddressBus,
     MemoryCells,
-    PatternScan,
 }
 
 #[derive(Serialize)]
@@ -138,7 +137,7 @@ fn run_selected_tests(
                     .map(|address| TestFailure::MemoryCell { address })
                     .collect()
             }
-            SramTest::MemoryCells | SramTest::PatternScan => {
+            SramTest::MemoryCells => {
                 let mut last_percent = 0;
                 let report = operations::sram_test(
                     handle,
@@ -215,7 +214,6 @@ pub async fn test_sram(
         SramTest::DataBus,
         SramTest::AddressBus,
         SramTest::MemoryCells,
-        SramTest::PatternScan,
     ]
     .into_iter()
     .filter(|test| tests.contains(test))
@@ -254,6 +252,8 @@ fn run_tests(
         requires_reconnect: error.is_usb_communication_error(),
     })?;
     let chip = resolve_profile(profile, handle.info.model)?;
+    // A reply left by an earlier session would answer the wrong command.
+    firmware::discard_stale_replies(&handle);
     let firmware = handle.info.firmware_str.clone();
     let use_firmware_cell_test = profile.cell_test_firmware.as_deref() == Some(firmware.as_str());
     let result = transaction::run(

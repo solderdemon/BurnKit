@@ -8,7 +8,6 @@ export const sramTests = {
     dataBus: { label: "Data bus", scope: "Quick" },
     addressBus: { label: "Address bus", scope: "Quick" },
     memoryCells: { label: "Memory cells", scope: "Full scan · slower" },
-    patternScan: { label: "Pattern scan", scope: "Seven passes · slower" },
 } as const;
 
 export type SramTest = keyof typeof sramTests;
@@ -16,7 +15,6 @@ export const sramTestOrder: SramTest[] = [
     "dataBus",
     "addressBus",
     "memoryCells",
-    "patternScan",
 ];
 
 export function hasFirmwareCellTest(
@@ -92,7 +90,7 @@ export async function runSramTest(
         const useFirmware =
             test === "memoryCells" && hasFirmwareCellTest(profile, "demo");
         if (useFirmware) progress(null);
-        const slow = test === "memoryCells" || test === "patternScan";
+        const slow = test === "memoryCells";
         await new Promise((resolve) =>
             window.setTimeout(resolve, slow ? 800 : 180),
         );
