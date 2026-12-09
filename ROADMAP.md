@@ -121,6 +121,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 ## Low-priority ideas
 
 - [ ] Add a small personal stats view based on operation history. Show all-time totals for chip programming and testing, counts by chip model, and the user's most frequently used chips. Keep it a quick look back at what they've worked with.
+- [ ] More interface languages beyond English and Ukrainian, in this order: German, Polish, Spanish, Brazilian Portuguese, Japanese, Simplified Chinese, French, Italian. Add a language only with a translator who keeps it complete; take translations through Weblate or Crowdin rather than by hand. Spanish and Portuguese gain most once the Windows build exists. Keep error texts copyable in English for bug reports.
 
 ## Qualification matrix
 
