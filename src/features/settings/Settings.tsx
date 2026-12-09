@@ -3,6 +3,7 @@ import { useState } from "react";
 import Select from "../../shared/Select";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import { useLanguage, useTranslation } from "../../shared/i18n";
+import UsageStatsSection from "../stats/UsageStatsSection";
 import { getThemePreference, setThemePreference } from "./theme";
 import "./settings.css";
 
@@ -12,7 +13,7 @@ const themeOptions = [
     { value: "dark", icon: Moon, label: "app.darkTheme" },
 ] as const;
 
-export default function Settings() {
+export default function Settings({ demo }: { demo: boolean }) {
     const [open, setOpen] = useState(false);
     const [theme, setTheme] = useState(getThemePreference);
     const { preference: language, setPreference: setLanguage } = useLanguage();
@@ -96,6 +97,7 @@ export default function Settings() {
                             ]}
                         />
                     </div>
+                    <UsageStatsSection demo={demo} />
                 </WorkspaceDialog>
             )}
         </>

@@ -1,0 +1,14 @@
+{
+    "title": "Statistics",
+    "programmed": "Programmed",
+    "verified": "Verified",
+    "read": "Read",
+    "tested": "Tested",
+    "failed": "· {{count}} failed",
+    "busyTime": "Programmer time",
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "minutes": "{{minutes}} min",
+    "seconds": "{{seconds}} s",
+    "since": "Since {{date}} · {{jobs}} jobs",
+    "empty": "No jobs yet."
+}

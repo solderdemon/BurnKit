@@ -278,6 +278,7 @@ fn a_second_job_is_refused_until_the_first_has_stored_its_result() {
         hardware.reserve().unwrap(),
         tauri::ipc::Channel::new(|_| Ok(())),
         |id| traces.begin_self_test(id),
+        None,
         move |_, _| {
             released.recv().unwrap();
             JobResult::Success {

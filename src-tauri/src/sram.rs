@@ -18,6 +18,7 @@ use tauri::{State, ipc::Channel};
 use crate::{
     model_profile::ModelProfile,
     programmer::HardwareLock,
+    stats::{StatsStore, Tally},
     support::{self, SupportTier},
     trace::{JobTrace, JobTraces},
     transaction::{self, TransactionError},
@@ -110,6 +111,12 @@ struct TestResult {
 pub struct SramReport {
     firmware: String,
     tests: Vec<TestResult>,
+}
+
+impl SramReport {
+    fn passed(&self) -> bool {
+        self.tests.iter().all(|test| test.failures.is_empty())
+    }
 }
 
 fn run_selected_tests(
@@ -209,6 +216,7 @@ pub async fn test_sram(
     on_progress: Channel<Progress>,
     lock: State<'_, HardwareLock>,
     traces: State<'_, Arc<JobTraces>>,
+    stats: State<'_, Arc<StatsStore>>,
 ) -> Result<SramReport, SramError> {
     let tests: Vec<_> = [
         SramTest::DataBus,
@@ -224,11 +232,18 @@ pub async fn test_sram(
     let reservation = lock.reserve().map_err(|reason| reason.to_string())?;
     let invalid = lock.invalid.clone();
     let traces = Arc::clone(&traces);
+    let stats = Arc::clone(&stats);
     tauri::async_runtime::spawn_blocking(move || {
         let _reservation = reservation;
+        let started = std::time::Instant::now();
         let trace = traces.begin_sram_test(&tests, &part);
         let result = run_tests(&part, &tests, &invalid, &on_progress, &trace);
         trace.finish(&result);
+        let tally = result
+            .as_ref()
+            .ok()
+            .map(|report| Tally::test(report.passed()));
+        stats.record(tally, started.elapsed());
         result
     })
     .await

@@ -1,0 +1,14 @@
+{
+    "title": "Статистика",
+    "programmed": "Записано",
+    "verified": "Перевірено",
+    "read": "Прочитано",
+    "tested": "Протестовано",
+    "failed": "· {{count}} з помилкою",
+    "busyTime": "Час роботи програматора",
+    "hoursMinutes": "{{hours}} год {{minutes}} хв",
+    "minutes": "{{minutes}} хв",
+    "seconds": "{{seconds}} с",
+    "since": "З {{date}} · завдань: {{jobs}}",
+    "empty": "Ще жодного завдання."
+}

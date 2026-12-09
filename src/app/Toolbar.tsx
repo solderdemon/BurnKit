@@ -46,6 +46,7 @@ function isFullscreen() {
 }
 
 export default function Toolbar({
+    demo,
     chipName,
     mode,
     busy,
@@ -58,6 +59,7 @@ export default function Toolbar({
     onAutoFind,
     onToggleInspector,
 }: {
+    demo: boolean;
     chipName: string | null;
     // SRAM and logic ICs have their test instead of programming operations.
     mode: "program" | "logic" | "test";
@@ -310,7 +312,7 @@ export default function Toolbar({
                         aria-hidden="true"
                     />
                 </button>
-                <Settings />
+                <Settings demo={demo} />
             </div>
         </header>
     );

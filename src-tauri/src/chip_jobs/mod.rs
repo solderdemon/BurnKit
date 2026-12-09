@@ -40,6 +40,7 @@ use crate::{
     model_profile::{ConnectedModel, ModelProfile},
     pld,
     programmer::{HardwareLock, HardwareReservation},
+    stats::{self, StatsStore},
     support::{self, ChipSupport, NO_CONFIGURATION, UNQUALIFIED_MODEL},
     trace::{JobTrace, JobTraces},
     transaction::{self, TransactionError},
@@ -52,6 +53,16 @@ pub struct ChipJobs {
     history: Mutex<JobHistory>,
     /// The running job whose cancellation was requested.
     cancel: Mutex<Option<String>>,
+    stats: Arc<StatsStore>,
+}
+
+impl ChipJobs {
+    pub fn new(stats: Arc<StatsStore>) -> Self {
+        Self {
+            stats,
+            ..Self::default()
+        }
+    }
 }
 
 fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), JobRejection> {
@@ -243,6 +254,7 @@ pub async fn start_job(
         reservation,
         on_progress,
         |id| traces.begin_chip_job(id, &request.operation, &request.chip_name),
+        Some(request.operation),
         move |updates, target_may_have_changed| {
             run(
                 &target,
@@ -258,11 +270,14 @@ pub async fn start_job(
 /// Starts a job in the history and runs `work` on a worker thread, which
 /// holds the hardware reservation until the job's result is stored. `work`
 /// sets its flag once the chip may have changed, which a panic reports.
+/// The statistics count every job's time, and the result of a chip job of
+/// operation `counted`.
 fn launch(
     jobs: &Arc<ChipJobs>,
     reservation: HardwareReservation,
     on_progress: Channel<JobProgress>,
     trace: impl FnOnce(&str) -> JobTrace,
+    counted: Option<JobOperation>,
     work: impl FnOnce(&JobUpdates, &mut bool) -> JobResult + Send + 'static,
 ) -> Result<String, JobRejection> {
     let progress = jobs
@@ -279,6 +294,7 @@ fn launch(
     let _ = on_progress.send(progress);
     let updates = JobUpdates::new(Arc::clone(jobs), id.clone(), on_progress, trace(&id));
     tauri::async_runtime::spawn_blocking(move || {
+        let started = std::time::Instant::now();
         let mut target_may_have_changed = false;
         let result = catch_unwind(AssertUnwindSafe(|| {
             work(&updates, &mut target_may_have_changed)
@@ -292,6 +308,8 @@ fn launch(
             )
         });
         updates.trace.finish(&result);
+        let tally = counted.and_then(|operation| stats::chip_job(operation, &result));
+        updates.jobs.stats.record(tally, started.elapsed());
         if let Ok(mut history) = updates.jobs.history.lock()
             && let Some((job_id, status)) = history.statuses.back_mut()
             && *job_id == updates.id

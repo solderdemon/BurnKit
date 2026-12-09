@@ -1,0 +1,43 @@
+.usage-stats {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.usage-stats h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+}
+
+.usage-stats dl {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+}
+
+.usage-stats dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.usage-stats dt {
+    color: var(--muted-text);
+}
+
+.usage-stats dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.stats-failed {
+    margin-left: 6px;
+    color: var(--danger-text);
+}
+
+.stats-since,
+.stats-empty {
+    margin: 10px 0 0;
+    color: var(--muted-text);
+    font-size: 12px;
+}

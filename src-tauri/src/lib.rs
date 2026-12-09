@@ -14,6 +14,7 @@ mod pld;
 mod program_log;
 mod programmer;
 mod sram;
+mod stats;
 mod support;
 mod trace;
 mod transaction;
@@ -72,6 +73,7 @@ fn localize_file_menu(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     catalog::preload();
+    let stats = Arc::new(stats::StatsStore::default());
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -87,8 +89,16 @@ pub fn run() {
         .manage(Arc::new(buffers::BufferStore::default()))
         .manage(programmer::HardwareLock::default())
         .manage(model_profile::ConnectedModel::default())
-        .manage(Arc::new(chip_jobs::ChipJobs::default()))
+        .manage(Arc::new(chip_jobs::ChipJobs::new(Arc::clone(&stats))))
         .manage(Arc::new(trace::JobTraces::default()))
+        .manage(stats)
+        .setup(|app| {
+            if let Ok(folder) = app.path().app_data_dir() {
+                app.state::<Arc<stats::StatsStore>>()
+                    .load(folder.join("stats.json"));
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             localize_file_menu,
             programmer::check_programmer,
@@ -114,7 +124,8 @@ pub fn run() {
             chip_jobs::spi_detect::spi_detect_options,
             program_log::save_program_log,
             trace::save::save_job_trace,
-            sram::test_sram
+            sram::test_sram,
+            stats::usage_stats
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

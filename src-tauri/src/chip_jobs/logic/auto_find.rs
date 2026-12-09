@@ -260,6 +260,7 @@ pub async fn start_logic_auto_find(
         reservation,
         on_progress,
         |id| traces.begin_chip_job(id, &"logicAutoFind", &label),
+        None,
         move |updates, _| run(updates, &hardware, scan),
     )
 }

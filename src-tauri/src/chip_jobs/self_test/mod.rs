@@ -76,6 +76,7 @@ pub async fn start_self_test(
         reservation,
         on_progress,
         |id| traces.begin_self_test(id),
+        None,
         move |updates, _| run(updates),
     )
 }

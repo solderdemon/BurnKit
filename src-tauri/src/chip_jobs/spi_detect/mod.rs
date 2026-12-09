@@ -126,6 +126,7 @@ pub async fn start_spi_detect(
         reservation,
         on_progress,
         |id| traces.begin_chip_job(id, &"spiAutodetect", &format!("{} pins", request.pins)),
+        None,
         move |updates, _| run(updates, &detect),
     )
 }

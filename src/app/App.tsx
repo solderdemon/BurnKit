@@ -300,6 +300,7 @@ function App() {
     return (
         <main className="app">
             <Toolbar
+                demo={demo}
                 chipName={chip?.name ?? sram?.name ?? null}
                 mode={sram ? "test" : chip?.logic ? "logic" : "program"}
                 busy={busy}
