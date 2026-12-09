@@ -104,5 +104,16 @@
     "writtenBytes": "Записано байтів: {{count}}. Не звірено.",
     "writtenFuses": "Записано перемичок: {{count}}. Не звірено.",
     "programmedNotVerified": "Записано",
-    "programCount": "Готово: {{count}}"
+    "programCount": "Готово: {{count}}",
+    "eepromImageRequired": "Потрібен образ, відкритий з обраним EEPROM.",
+    "codeImageRequired": "Потрібен образ, відкритий з обраним кодом.",
+    "codeMemoryOnly": "Лише пам’ять коду.",
+    "eraseWholeMcu": "Стирає весь MCU: код, EEPROM і біти захисту. Деякі чипи також скидають конфігурацію.",
+    "eepromWithoutErase": "EEPROM записується без стирання чипа і без перевірки на порожність.",
+    "eepromOnly": "EEPROM використовують лише Read, Verify і Program.",
+    "zifOnly": "Задачі з чипом працюють через ZIF-сокет.",
+    "noSuchRegion": "У чипа немає такого регіону пам’яті.",
+    "writingEeprom": "Запис EEPROM…",
+    "readingEeprom": "Зчитування EEPROM…",
+    "verifyingEeprom": "Звіряння EEPROM з буфером…"
 }

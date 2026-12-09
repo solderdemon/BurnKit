@@ -59,7 +59,7 @@
     "pinAtSocket": "{{pin}} (ZIF {{socket}})",
     "adapterRequired": "Адаптер: {{name}}",
     "adapterPlacementPending": "Розміщення невідоме: за позначкою виводу 1 на адаптері.",
-    "mcuUnavailable": "Ф’юзи та біти захисту не підтримуються.",
+    "mcuUnavailable": "Сімейство MCU не підтримується.",
     "nandUnavailable": "Обробка пошкоджених блоків NAND не підтримується.",
     "emmcUnavailable": "eMMC не підтримується.",
     "logicUnavailable": "Тести логічних мікросхем не підтримуються.",

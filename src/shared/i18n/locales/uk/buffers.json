@@ -105,5 +105,7 @@
     "u32le": "32 біти LE",
     "u32be": "32 біти BE",
     "stableDump": "Стабільний · проходів: {{count}}",
-    "stableDumpHint": "Однакових проходів: {{count}}"
+    "stableDumpHint": "Однакових проходів: {{count}}",
+    "eeprom": "EEPROM",
+    "region": "Регіон пам’яті"
 }

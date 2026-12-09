@@ -1,9 +1,14 @@
 import { Warning, X } from "@phosphor-icons/react";
 import { useState } from "react";
-import type { ChipDetail, ImportPreview } from "../../shared/contracts";
+import type {
+    ChipDetail,
+    ImportPreview,
+    MemoryRegion,
+} from "../../shared/contracts";
 import { hex } from "../../shared/format";
 import { useTranslation } from "../../shared/i18n";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
+import { regionBytes } from "../chip-jobs/chipJobs";
 import {
     addressFormatter,
     byteSize,
@@ -22,6 +27,7 @@ const listedRanges = 8;
 export default function ImportPreviewDialog({
     preview,
     chip,
+    region,
     pending,
     error,
     onCancel,
@@ -29,6 +35,8 @@ export default function ImportPreviewDialog({
 }: {
     preview: ImportPreview;
     chip: ChipDetail | null;
+    /** The region the file is opened for. */
+    region: MemoryRegion;
     pending: boolean;
     error: string | null;
     onCancel: () => void;
@@ -57,7 +65,7 @@ export default function ImportPreviewDialog({
         !baseError &&
         chip &&
         chip.fuseCount === null &&
-        result.size > chip.codeMemoryBytes;
+        result.size > regionBytes(chip, region);
 
     const facts: [string, string][] = [
         [t("buffers.format"), formatName(preview.format, t)],
@@ -211,7 +219,7 @@ export default function ImportPreviewDialog({
                     <Warning size={14} aria-hidden="true" />
                     {t("buffers.chipTooSmall", {
                         chip: chip.name,
-                        capacity: byteSize(chip.codeMemoryBytes, t),
+                        capacity: byteSize(regionBytes(chip, region), t),
                     })}
                 </p>
             )}

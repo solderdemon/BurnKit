@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import type { ChipDetail, ProgramOptions } from "../../shared/contracts";
+import type {
+    ChipDetail,
+    MemoryRegion,
+    ProgramOptions,
+} from "../../shared/contracts";
 
 export type ProgramOption = keyof ProgramOptions;
 
@@ -41,7 +45,21 @@ function savedOptions(): ProgramOptions {
  */
 type Support = "absent" | "always" | "choice";
 
-function support(option: ProgramOption, chip: ChipDetail): Support {
+function support(
+    option: ProgramOption,
+    chip: ChipDetail,
+    region: MemoryRegion,
+): Support {
+    if (
+        region === "data" &&
+        (option === "erase" ||
+            option === "blankCheck" ||
+            option === "skipBlank")
+    ) {
+        // Erasing would clear the code memory too, and the blank check covers
+        // only the code memory: the EEPROM is written over in place.
+        return "absent";
+    }
     if (chip.fuseCount !== null) {
         // A PLD is always erased, and its fuses are written row by row.
         if (option === "erase") return "always";
@@ -65,25 +83,30 @@ function support(option: ProgramOption, chip: ChipDetail): Support {
 function fixedValue(
     option: ProgramOption,
     chip: ChipDetail,
+    region: MemoryRegion,
     chosen: ProgramOptions,
 ): boolean | null {
-    switch (support(option, chip)) {
+    switch (support(option, chip, region)) {
         case "absent":
             return false;
         case "always":
             return true;
     }
     if (option === "skipBlank") {
-        const erases = fixedValue("erase", chip, chosen) ?? chosen.erase;
+        const erases =
+            fixedValue("erase", chip, region, chosen) ?? chosen.erase;
         const checks =
-            fixedValue("blankCheck", chip, chosen) ?? chosen.blankCheck;
+            fixedValue("blankCheck", chip, region, chosen) ?? chosen.blankCheck;
         return erases || checks ? null : false;
     }
     return null;
 }
 
-/** The remembered choice of steps, and what it comes to on this chip. */
-export function useProgramOptions(chip: ChipDetail) {
+/**
+ * The remembered choice of steps, and what it comes to on this chip and
+ * region.
+ */
+export function useProgramOptions(chip: ChipDetail, region: MemoryRegion) {
     const [chosen, setChosen] = useState(savedOptions);
     useEffect(() => {
         try {
@@ -95,15 +118,15 @@ export function useProgramOptions(chip: ChipDetail) {
 
     const options = { ...chosen };
     for (const { name } of programOptions)
-        options[name] = fixedValue(name, chip, chosen) ?? chosen[name];
+        options[name] = fixedValue(name, chip, region, chosen) ?? chosen[name];
     return {
         options,
         /** The steps the chip has, in the order they run. */
         shown: programOptions.filter(
-            ({ name }) => support(name, chip) !== "absent",
+            ({ name }) => support(name, chip, region) !== "absent",
         ),
         isFixed: (name: ProgramOption) =>
-            fixedValue(name, chip, chosen) !== null,
+            fixedValue(name, chip, region, chosen) !== null,
         setOption: (name: ProgramOption, value: boolean) =>
             setChosen((current) => ({ ...current, [name]: value })),
     };

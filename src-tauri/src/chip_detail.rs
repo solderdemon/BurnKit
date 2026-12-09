@@ -2,7 +2,7 @@
 //! and why each operation is enabled or disabled.
 
 use crate::chip_jobs::logic::{self, LogicDetail};
-use crate::jobs::JobOperation;
+use crate::jobs::{JobOperation, MemoryRegion};
 use crate::model_profile::{ConnectedModel, ModelProfile};
 use crate::support::{
     self, ChipSupport, SupportSummary, ZifPlacement,
@@ -10,7 +10,7 @@ use crate::support::{
 };
 use minipro_core::{
     database::find_device,
-    device::{ChipConfig, Device},
+    device::{ChipConfig, ChipType, Device},
     error::MiniproError,
 };
 use serde::Serialize;
@@ -22,6 +22,8 @@ pub struct ChipDetail {
     name: String,
     manufacturer: String,
     code_memory_bytes: usize,
+    /// The EEPROM of an MCU that can be read, for Read, Verify, and Program.
+    data_memory_bytes: Option<usize>,
     /// The value of an erased byte, as Blank Check expects it.
     blank_value: u8,
     fuse_count: Option<usize>,
@@ -38,6 +40,9 @@ pub struct ChipDetail {
     expected_id: Option<u32>,
     /// Program and Erase clear the chip's write protection first.
     clears_write_protection: bool,
+    /// Erase clears the whole MCU: code, EEPROM, and lock bits, and on some
+    /// parts the configuration.
+    erases_whole_chip: bool,
     placement: Option<ZifPlacement>,
     support: SupportSummary,
     capabilities: ChipCapabilities,
@@ -149,6 +154,9 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
     ChipDetail {
         programmer_model: profile.model().to_string(),
         code_memory_bytes: chip.code_memory_bytes(),
+        data_memory_bytes: MemoryRegion::Data
+            .bytes(&chip)
+            .filter(|_| support.allows(JobOperation::Read)),
         blank_value: chip.blank_value as u8,
         fuse_count: crate::pld::fuse_count(&chip),
         standard_fuse_count: crate::pld::standard_fuse_count(&chip),
@@ -166,6 +174,9 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         expected_id: (chip.chip_id_bytes_count > 0).then_some(chip.chip_id),
         clears_write_protection: support.allows(JobOperation::Program)
             && support::clears_write_protection(&chip),
+        erases_whole_chip: chip.chip_type == ChipType::Mcu as u32
+            && chip.flags.can_erase
+            && (support.allows(JobOperation::Erase) || support.allows(JobOperation::Program)),
         placement: support.placement(&chip, profile),
         support: support.summary(),
         capabilities,
@@ -265,8 +276,11 @@ mod tests {
         let (chip, support) = resolve_chip("ATMEGA328P@DIP28", t48).unwrap();
         let mcu = detail(chip, &support, t48);
         assert!(mcu.capabilities.read.available);
-        assert!(!mcu.capabilities.program.available);
+        assert!(mcu.capabilities.program.available);
+        assert!(mcu.erases_whole_chip);
+        assert_eq!(mcu.data_memory_bytes, Some(1024));
         assert_eq!(mcu.support.tier(), SupportTier::Experimental);
+        assert_eq!(flash_data_memory(), None);
 
         let (chip, support) = resolve_chip("PIC18F24J10(ISP)", t48).unwrap();
         let in_circuit = detail(chip, &support, t48);
@@ -276,6 +290,12 @@ mod tests {
             in_circuit.capabilities.check_contacts.reason,
             in_circuit.capabilities.read.reason
         );
+    }
+
+    fn flash_data_memory() -> Option<usize> {
+        let t48 = ModelProfile::new(ProgrammerModel::T48);
+        let (chip, support) = resolve_chip("SST39SF040", t48).unwrap();
+        detail(chip, &support, t48).data_memory_bytes
     }
 
     #[test]

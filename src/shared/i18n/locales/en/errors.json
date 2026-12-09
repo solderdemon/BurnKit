@@ -27,7 +27,6 @@
     "noElectronicId": "This chip has no electronic ID.",
     "sramTestRequired": "Select at least one SRAM test.",
     "unsupportedSram": "Select a supported SRAM part and package.",
-    "invalidChipJobRegion": "Chip jobs use ZIF and the code or fuse region.",
     "bufferRequired": "Select a buffer for this operation.",
     "bufferNotUsed": "This operation does not use a buffer.",
     "confirmationRequired": "Confirm the destructive operation before starting.",

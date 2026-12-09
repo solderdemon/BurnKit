@@ -45,14 +45,21 @@ export default function ProgramDialog({
 }) {
     const t = useTranslation();
     const { enabled, setEnabled, prepareSound } = useProgramSound(state);
-    const { options, shown, isFixed, setOption } = useProgramOptions(chip);
+    const { options, shown, isFixed, setOption } = useProgramOptions(
+        chip,
+        image.region,
+    );
     // The options may change after a run; its status may not.
     const [verified, setVerified] = useState(true);
     const [saving, setSaving] = useState(false);
     const locked = running || saving;
     const programButton = useSpaceButton();
-    const fuseNotice =
-        image.region === "fuses" ? bufferPadding(image, chip, t) : null;
+    const notice =
+        image.region === "fuses"
+            ? bufferPadding(image, chip, t)
+            : chip.erasesWholeChip && options.erase
+              ? t("operations.eraseWholeMcu")
+              : null;
     const status = running
         ? t("operations.programming")
         : state === "success"
@@ -79,9 +86,12 @@ export default function ProgramDialog({
         >
             <header className="program-heading">
                 <h2 id="program-title">{chip.name}</h2>
-                <p data-tooltip={image.source}>{image.source}</p>
+                <p data-tooltip={image.source}>
+                    {image.region === "data" && `${t("buffers.eeprom")} · `}
+                    {image.source}
+                </p>
             </header>
-            {fuseNotice && <p className="notice">{fuseNotice}</p>}
+            {notice && <p className="notice">{notice}</p>}
             <div className="program-body">
                 <fieldset className="program-options" disabled={locked}>
                     <legend>{t("operations.programOptions")}</legend>

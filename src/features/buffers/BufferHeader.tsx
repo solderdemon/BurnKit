@@ -30,7 +30,9 @@ export default function BufferHeader({ buffer }: { buffer: BufferMetadata }) {
                 <span>
                     {fuses
                         ? t("buffers.jedecFuseMapOneBit")
-                        : t("buffers.code")}
+                        : buffer.region === "data"
+                          ? t("buffers.eeprom")
+                          : t("buffers.code")}
                 </span>
                 {layout && address && (
                     <>

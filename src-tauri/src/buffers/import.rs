@@ -2,6 +2,7 @@
 
 use super::{BufferKind, BufferStore, OpenOutcome, image_origin};
 use crate::image_format::{self, AddressedImage, ImageFormat};
+use crate::jobs::MemoryRegion;
 use std::{fs::File, io::Read, path::Path};
 
 const PROBE_BYTES: u64 = 4096;
@@ -13,17 +14,23 @@ enum Decoded {
 }
 
 impl BufferStore {
-    pub(super) fn open_path(&self, path: &Path) -> Result<OpenOutcome, String> {
+    /// Opens a file for `region`, the code or the data memory; a JEDEC file
+    /// is always a fuse map.
+    pub(super) fn open_path(
+        &self,
+        path: &Path,
+        region: MemoryRegion,
+    ) -> Result<OpenOutcome, String> {
         let (format, contents) = read_file(path)?;
         let source = file_name(path);
         match decode(format, contents)? {
             Decoded::Raw(bytes) => {
-                let origin = image_origin(source, format, None);
+                let origin = image_origin(source, region, format, None);
                 Ok(OpenOutcome::Loaded {
                     buffer: self.publish(BufferKind::Image, origin, bytes)?,
                 })
             }
-            Decoded::Addressed(image) => self.open_addressed(source, format, image),
+            Decoded::Addressed(image) => self.open_addressed(source, region, format, image),
         }
     }
 }

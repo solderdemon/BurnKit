@@ -156,8 +156,6 @@ impl ChipSupport {
         });
         if granted {
             chip_limit(chip, operation, self.profile).unwrap_or(UNSUPPORTED_OPERATION)
-        } else if chip.chip_type == ChipType::Mcu as u32 && operation.is_destructive() {
-            exclusions::MCU
         } else {
             UNSUPPORTED_OPERATION
         }

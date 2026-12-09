@@ -146,6 +146,7 @@ fn test_7400(faults: Vec<(usize, Fault)>) -> (JobResult, ScriptedTransport) {
         paths: support::bundled_database(),
         image: None,
         operation: JobOperation::LogicTest,
+        region: crate::jobs::MemoryRegion::Code,
         passes: None,
         program: Default::default(),
         model: ProgrammerModel::T48,

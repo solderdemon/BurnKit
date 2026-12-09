@@ -1,4 +1,8 @@
-import type { JobOperation, JobProgress } from "../../shared/contracts";
+import type {
+    JobOperation,
+    JobProgress,
+    MemoryRegion,
+} from "../../shared/contracts";
 
 type Translate = (
     key: string,
@@ -14,12 +18,14 @@ export function preflightDetail(operation: JobOperation, t: Translate) {
     );
 }
 
-/** The activity line for a job's current phase. */
+/** The activity line for a job's current phase on `region`. */
 export function phaseDetail(
     operation: JobOperation,
     { phase, bytesTotal, pass, passCount }: JobProgress,
     t: Translate,
+    region: MemoryRegion = "code",
 ) {
+    const eeprom = region === "data";
     switch (phase) {
         case "preflight":
             return preflightDetail(operation, t);
@@ -31,18 +37,30 @@ export function phaseDetail(
             return t("operations.erasingCodeMemory");
         case "transfer":
             if (operation === "program")
-                return t("operations.writingCodeMemory");
+                return t(
+                    eeprom
+                        ? "operations.writingEeprom"
+                        : "operations.writingCodeMemory",
+                );
             if (operation === "blankCheck")
                 return t("operations.checkingForProgrammedBytes");
             if (operation === "logicTest") return t("logic.applyingVectors");
             return pass && passCount
                 ? t("operations.readingPass", { pass, count: passCount })
-                : t("operations.readingCodeMemory");
+                : t(
+                      eeprom
+                          ? "operations.readingEeprom"
+                          : "operations.readingCodeMemory",
+                  );
         case "verification":
             // Without a byte count, verification is the blank check after an erase.
             return bytesTotal === null
                 ? t("operations.checkingErasedCodeMemory")
-                : t("operations.verifyingBuffer");
+                : t(
+                      eeprom
+                          ? "operations.verifyingEeprom"
+                          : "operations.verifyingBuffer",
+                  );
         case "cleanup":
             return t("operations.endingProgrammerTransaction");
     }

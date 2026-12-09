@@ -19,8 +19,13 @@ import type {
     BufferList,
     BufferMetadata,
     ChipDetail,
+    MemoryRegion,
 } from "../../shared/contracts";
-import { bufferCompatibility, bufferPadding } from "../chip-jobs/chipJobs";
+import {
+    bufferCompatibility,
+    bufferPadding,
+    regionBytes,
+} from "../chip-jobs/chipJobs";
 import BufferHeader from "./BufferHeader";
 import { type DemoImage, listBuffers, listenFileActions } from "./bufferClient";
 import CompareBar, { CompareButton } from "./compare/CompareBar";
@@ -41,6 +46,8 @@ export interface BufferWorkspaceHandle {
 export default function BufferWorkspace({
     ref,
     chip,
+    region,
+    onRegion,
     demo,
     demoImage,
     modalOpen,
@@ -53,6 +60,9 @@ export default function BufferWorkspace({
 }: {
     ref?: Ref<BufferWorkspaceHandle>;
     chip: ChipDetail | null;
+    /** The code memory or, on a chip that has one, the EEPROM. */
+    region: MemoryRegion;
+    onRegion: (region: MemoryRegion) => void;
     demo: boolean;
     demoImage: DemoImage;
     modalOpen: boolean;
@@ -81,6 +91,7 @@ export default function BufferWorkspace({
     } = useImageFiles({
         demo: demo ? demoImage : null,
         chip,
+        region,
         setBuffers,
         setActive,
     });
@@ -143,7 +154,7 @@ export default function BufferWorkspace({
     });
     const fuses = buffer?.region === "fuses";
     const compatibility =
-        buffer && chip ? bufferCompatibility(buffer, chip, t) : null;
+        buffer && chip ? bufferCompatibility(buffer, chip, t, region) : null;
     const padding = buffer && chip ? bufferPadding(buffer, chip, t) : null;
 
     return (
@@ -171,6 +182,28 @@ export default function BufferWorkspace({
                             {t("buffers.chipDump")}
                         </button>
                     </fieldset>
+                    {chip?.dataMemoryBytes && (
+                        <fieldset
+                            className="buffer-switch"
+                            aria-label={t("buffers.region")}
+                        >
+                            {(["code", "data"] as const).map((option) => (
+                                <button
+                                    key={option}
+                                    type="button"
+                                    aria-pressed={region === option}
+                                    disabled={blocked}
+                                    onClick={() => onRegion(option)}
+                                >
+                                    {t(
+                                        option === "data"
+                                            ? "buffers.eeprom"
+                                            : "buffers.code",
+                                    )}
+                                </button>
+                            ))}
+                        </fieldset>
+                    )}
                     <CompareButton
                         blockedReason={comparing.blockedReason}
                         disabled={blocked}
@@ -284,11 +317,13 @@ export default function BufferWorkspace({
                 </>
             ) : ready && hasBlankField(chip) ? (
                 <BlankField
-                    key={chip.name}
-                    size={chip.codeMemoryBytes}
+                    key={`${chip.name}-${region}`}
+                    size={regionBytes(chip, region)}
                     value={chip.blankValue}
                     title={t("buffers.noImageLoaded")}
-                    detail={t("buffers.code")}
+                    detail={t(
+                        region === "data" ? "buffers.eeprom" : "buffers.code",
+                    )}
                     demo={demo}
                     selection={selection}
                     reveal={navigation.reveal}
@@ -325,6 +360,7 @@ export default function BufferWorkspace({
                     key={preview.token}
                     preview={preview}
                     chip={chip}
+                    region={preview.region}
                     pending={pending}
                     error={previewError}
                     onCancel={cancelPreview}

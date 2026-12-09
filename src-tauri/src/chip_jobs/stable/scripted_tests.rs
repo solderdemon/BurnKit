@@ -14,6 +14,7 @@ use minipro_core::{
 };
 use tauri::ipc::{Channel, InvokeResponseBody};
 
+use crate::jobs::MemoryRegion;
 use crate::{
     buffers::{BufferMetadata, BufferStore, compare::Run},
     chip_jobs::{ChipJobs, ChipTarget, execute, updates::JobUpdates},
@@ -113,6 +114,7 @@ fn run_read(transport: ScriptedTransport, passes: Option<u8>, buffers: &BufferSt
         paths: support::bundled_database(),
         image: None,
         operation: JobOperation::Read,
+        region: crate::jobs::MemoryRegion::Code,
         passes,
         program: Default::default(),
         model: ProgrammerModel::T48,
@@ -141,14 +143,19 @@ fn run_read(transport: ScriptedTransport, passes: Option<u8>, buffers: &BufferSt
 fn store_with_earlier_dump() -> (BufferStore, BufferMetadata) {
     let buffers = BufferStore::default();
     let earlier = buffers
-        .publish_dump(&chip(), vec![0xAA; chip().code_memory_bytes()], None)
+        .publish_dump(
+            &chip(),
+            MemoryRegion::Code,
+            vec![0xAA; chip().code_memory_bytes()],
+            None,
+        )
         .unwrap();
     (buffers, earlier)
 }
 
 fn dump_bytes(buffers: &BufferStore, dump: &BufferMetadata) -> Arc<[u8]> {
     buffers
-        .capture_for_job(dump.reference(), &chip(), "code")
+        .capture_for_job(dump.reference(), &chip(), MemoryRegion::Code)
         .expect("the dump is still current")
 }
 

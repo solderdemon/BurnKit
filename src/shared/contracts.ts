@@ -24,11 +24,14 @@ export type JobPhase =
     | "verification"
     | "cleanup";
 
+/** Code memory, an MCU's EEPROM, or a PLD's fuse map. */
+export type MemoryRegion = "code" | "data" | "fuses";
+
 export interface JobRequest {
     operation: JobOperation;
     chipName: string;
     connection: ConnectionMethod;
-    region: string;
+    region: MemoryRegion;
     image: BufferReference | null;
     confirmed: boolean;
     /** Set for a stable read: the number of passes that must agree. */
@@ -331,6 +334,8 @@ export type AdditionalRegion =
 export interface ChipDetail extends ChipIdentity {
     programmerModel: string;
     codeMemoryBytes: number;
+    /** The EEPROM of an MCU that can be read. */
+    dataMemoryBytes: number | null;
     /** The value of an erased byte. */
     blankValue: number;
     fuseCount: number | null;
@@ -346,6 +351,8 @@ export interface ChipDetail extends ChipIdentity {
     expectedId: number | null;
     /** Program and Erase clear the chip's write protection first. */
     clearsWriteProtection: boolean;
+    /** Erase clears the whole MCU: code, EEPROM, and lock bits. */
+    erasesWholeChip: boolean;
     placement: ZifPlacement | null;
     support: SupportSummary;
     capabilities: {
@@ -408,7 +415,7 @@ export interface BufferMetadata extends BufferReference {
     size: number;
     crc32: string;
     chipName: string | null;
-    region: string;
+    region: MemoryRegion;
     /** The file format the image was read from; null for a chip dump. */
     format: ImageFormat | null;
     layout: ImageLayout | null;

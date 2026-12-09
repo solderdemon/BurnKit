@@ -105,5 +105,7 @@
     "u32le": "32-bit LE",
     "u32be": "32-bit BE",
     "stableDump": "Stable · {{count}} passes",
-    "stableDumpHint": "{{count}} identical passes"
+    "stableDumpHint": "{{count}} identical passes",
+    "eeprom": "EEPROM",
+    "region": "Memory region"
 }

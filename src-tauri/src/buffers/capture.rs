@@ -1,21 +1,21 @@
 //! The rules for handing a buffer to a hardware job.
 
-use super::{BufferStore, FUSES};
+use super::BufferStore;
 use crate::image_format::BLANK;
-use crate::jobs::BufferReference;
+use crate::jobs::{BufferReference, MemoryRegion};
 use minipro_core::device::Device;
 use std::sync::Arc;
 
 impl BufferStore {
     /// Resolves the submitted revision against the exact device from the backend catalog.
     /// The returned bytes are immutable and can be held by a job if the UI opens another file.
-    /// A dump must match the code region exactly. A loaded image may be shorter and is
+    /// A dump must match its region exactly. A loaded image may be shorter and is
     /// padded with `0xFF`, the erased state of the qualified parts, like XGPro does.
     pub fn capture_for_job(
         &self,
         reference: &BufferReference,
         chip: &Device,
-        region: &str,
+        region: MemoryRegion,
     ) -> Result<Arc<[u8]>, String> {
         let (metadata, bytes) = self.snapshot(reference)?;
         if metadata.region != region {
@@ -29,9 +29,11 @@ impl BufferStore {
         {
             return Err("The dump belongs to a different chip.".into());
         }
-        let expected = chip.code_memory_bytes();
+        let expected = region
+            .bytes(chip)
+            .ok_or("The selected memory region does not match the chip.")?;
         if crate::pld::fuse_count(chip).is_some() {
-            if metadata.region != FUSES {
+            if metadata.region != MemoryRegion::Fuses {
                 return Err("Needs a JEDEC fuse map.".into());
             }
             let bytes = if !is_dump
@@ -66,7 +68,7 @@ pub(super) fn validate_size(actual: usize, expected: usize) -> Result<(), String
     Ok(())
 }
 
-/// Pads a loaded image to the code region with `0xFF`, the erased state of the
+/// Pads a loaded image to its region with `0xFF`, the erased state of the
 /// qualified parts. Empty images and images larger than the region are rejected
 /// before any hardware write.
 fn pad_image(bytes: &[u8], expected: usize) -> Result<Vec<u8>, String> {

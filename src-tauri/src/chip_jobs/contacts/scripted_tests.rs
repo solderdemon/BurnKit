@@ -22,6 +22,7 @@ use minipro_core::{
 use tauri::ipc::Channel;
 
 use super::grade;
+use crate::jobs::MemoryRegion;
 use crate::{
     buffers::BufferStore,
     chip_jobs::{ChipJobs, ChipTarget, admit, execute, updates::JobUpdates, validate_request},
@@ -113,6 +114,7 @@ fn run(transport: &ScriptedTransport, chip: Device, operation: JobOperation) -> 
         paths: support::bundled_database(),
         image: None,
         operation,
+        region: crate::jobs::MemoryRegion::Code,
         passes: None,
         program: Default::default(),
         model: ProgrammerModel::T48,
@@ -273,7 +275,7 @@ fn check_request(chip_name: &str) -> JobRequest {
         operation: JobOperation::CheckContacts,
         chip_name: chip_name.into(),
         connection: ConnectionMethod::Zif,
-        region: "code".into(),
+        region: MemoryRegion::Code,
         image: None,
         confirmed: false,
         passes: None,

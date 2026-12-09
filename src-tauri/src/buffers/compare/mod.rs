@@ -1,7 +1,7 @@
 //! Compares the loaded image with the chip dump.
 //!
-//! Size rule: when a chip with a code region is selected and the image fits
-//! in that region, the image is padded with the blank value (`0xFF`) to the
+//! Size rule: when a chip is selected and the image fits in the chip's code
+//! or data region, the image is padded with the blank value (`0xFF`) to the
 //! region size, exactly as Program and Verify do, so Compare reports what
 //! Verify would. Otherwise (no chip, a PLD fuse map, or an image larger than
 //! the region) the buffers are compared as they are. Either way, bytes past
@@ -13,8 +13,8 @@ mod sides;
 #[cfg(test)]
 mod tests;
 
-use super::{BufferStore, REGION};
-use crate::jobs::BufferReference;
+use super::BufferStore;
+use crate::jobs::{BufferReference, MemoryRegion};
 pub use index::Run;
 use index::{Index, IndexBuilder};
 use minipro_core::device::Device;
@@ -54,7 +54,7 @@ pub struct ComparisonSummary {
     pub token: u64,
     pub image: BufferReference,
     pub dump: BufferReference,
-    /// The chip whose code region decided the size rule.
+    /// The chip whose region decided the size rule.
     pub chip_name: Option<String>,
     /// The region size the image was padded to, when padding applied.
     pub padded_to: Option<usize>,
@@ -184,9 +184,9 @@ impl Comparison {
 }
 
 /// The region size the image is padded to for `chip`, if any.
-fn padding_rule(chip: Option<&Device>, region: &str) -> Option<usize> {
-    chip.filter(|chip| region == REGION && crate::pld::fuse_count(chip).is_none())
-        .map(Device::code_memory_bytes)
+fn padding_rule(chip: Option<&Device>, region: MemoryRegion) -> Option<usize> {
+    chip.filter(|_| region != MemoryRegion::Fuses)
+        .and_then(|chip| region.bytes(chip))
 }
 
 impl BufferStore {
@@ -214,7 +214,7 @@ impl BufferStore {
         if image_metadata.region != dump_metadata.region {
             return Err("Different memory regions.".into());
         }
-        let padded_to = padding_rule(chip, &image_metadata.region);
+        let padded_to = padding_rule(chip, image_metadata.region);
         let image_size = image_bytes.len();
         let sides = Sides::new(image_bytes, dump_bytes, padded_to);
         let token = self.lock()?.next_comparison();

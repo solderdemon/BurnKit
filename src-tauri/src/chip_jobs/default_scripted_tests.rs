@@ -21,7 +21,7 @@ use tauri::ipc::Channel;
 use super::{ChipJobs, ChipTarget, execute, updates::JobUpdates};
 use crate::{
     buffers::BufferStore,
-    jobs::{JobOperation, JobResult, ProgramOptions},
+    jobs::{JobOperation, JobResult, MemoryRegion, ProgramOptions},
     programmer::HardwareLock,
     support,
     trace::JobTraces,
@@ -30,9 +30,9 @@ use crate::{
 const BEGIN_TRANSACTION: u8 = 0x03;
 const END_TRANSACTION: u8 = 0x04;
 const READ_CHIP_ID: u8 = 0x05;
-const ERASE: u8 = 0x0E;
+pub(super) const ERASE: u8 = 0x0E;
 
-fn chip(name: &str) -> Device {
+pub(super) fn chip(name: &str) -> Device {
     support::find(name, ProgrammerModel::T48).unwrap()
 }
 
@@ -45,7 +45,7 @@ fn t48_system_info() -> Vec<u8> {
     reply
 }
 
-fn queue_overcurrent_status(transport: &ScriptedTransport) {
+pub(super) fn queue_overcurrent_status(transport: &ScriptedTransport) {
     // No error, no overcurrent.
     transport.queue(EP_CMD_IN, vec![0u8; 32]);
 }
@@ -54,7 +54,7 @@ fn queue_overcurrent_status(transport: &ScriptedTransport) {
 /// system info, the status after `begin_transaction`, a passing pin
 /// detect, and the chip's own ID where it has one. Memory reads return
 /// `byte(address)`.
-fn fake_t48(chip: &Device, byte: fn(usize) -> u8) -> ScriptedTransport {
+pub(super) fn fake_t48(chip: &Device, byte: fn(usize) -> u8) -> ScriptedTransport {
     let transport = ScriptedTransport::new();
     transport.queue(EP_CMD_IN, t48_system_info());
     queue_overcurrent_status(&transport);
@@ -105,8 +105,28 @@ fn run_program(
     buffers: &BufferStore,
     program: ProgramOptions,
 ) -> (JobResult, bool) {
-    let image = (operation == JobOperation::Program)
-        .then(|| Arc::from(vec![0u8; chip.code_memory_bytes()]));
+    run_in(
+        transport,
+        chip,
+        operation,
+        MemoryRegion::Code,
+        buffers,
+        program,
+    )
+}
+
+/// Runs a job on `region`; Program and Verify use an all-zero image.
+pub(super) fn run_in(
+    transport: &ScriptedTransport,
+    chip: Device,
+    operation: JobOperation,
+    region: MemoryRegion,
+    buffers: &BufferStore,
+    program: ProgramOptions,
+) -> (JobResult, bool) {
+    let image = operation
+        .uses_image()
+        .then(|| Arc::from(vec![0u8; region.bytes(&chip).unwrap()]));
     let updates = JobUpdates::new(
         Arc::new(ChipJobs::default()),
         "1".into(),
@@ -118,6 +138,7 @@ fn run_program(
         paths: support::bundled_database(),
         image,
         operation,
+        region,
         passes: None,
         program,
         model: ProgrammerModel::T48,
@@ -136,7 +157,7 @@ fn run_program(
     (result, changed)
 }
 
-fn commands(transport: &ScriptedTransport) -> Vec<u8> {
+pub(super) fn commands(transport: &ScriptedTransport) -> Vec<u8> {
     transport
         .sent_on(EP_CMD_OUT)
         .iter()
@@ -184,7 +205,7 @@ fn newly_opened_families_read_through_the_same_job_path() {
         };
         assert!(!changed, "{name}");
         let bytes = buffers
-            .capture_for_job(buffer.reference(), &part, "code")
+            .capture_for_job(buffer.reference(), &part, MemoryRegion::Code)
             .unwrap();
         assert_eq!(bytes.len(), size, "{name}");
         assert!(

@@ -1,12 +1,13 @@
 use super::*;
 use crate::buffers::{BufferKind, BufferMetadata, Origin};
 use crate::image_format::ImageFormat;
+use crate::jobs::MemoryRegion;
 
 fn origin(dump: bool) -> Origin {
     Origin {
         source: if dump { "dump" } else { "image.bin" }.into(),
         chip_name: dump.then(|| "SST39SF040".into()),
-        region: REGION,
+        region: MemoryRegion::Code,
         format: (!dump).then_some(ImageFormat::Bin),
         layout: None,
         stable_passes: None,

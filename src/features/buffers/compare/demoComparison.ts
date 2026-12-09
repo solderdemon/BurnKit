@@ -1,6 +1,7 @@
 // Demo-mode stand-in for the Rust comparison, over the generated demo bytes.
 // It follows the same size rule; the real index and its cap live in Rust.
 import type { BufferMetadata, ChipDetail } from "../../../shared/contracts";
+import { regionBytes } from "../../chip-jobs/chipJobs";
 import { demoByte } from "../demoBytes";
 import type {
     BufferSide,
@@ -36,8 +37,8 @@ export function demoCompare(
     chip: ChipDetail | null,
 ): ComparisonSummary {
     const region =
-        chip && chip.fuseCount === null && image.region === "code"
-            ? chip.codeMemoryBytes
+        chip && chip.fuseCount === null && image.region !== "fuses"
+            ? regionBytes(chip, image.region) || null
             : null;
     const imageLength =
         region !== null && region >= image.size ? region : image.size;

@@ -9,7 +9,7 @@ use minipro_core::{MiniproHandle, device::Device, error::MiniproError, operation
 
 use super::{ChipOutcome, ChipTarget, contacts, logic, stable, updates::JobUpdates};
 use crate::{
-    jobs::{JobOperation, JobPhase, JobResult},
+    jobs::{JobOperation, JobPhase, JobResult, MemoryRegion},
     pld,
     programmer::HardwareLock,
     support,
@@ -27,8 +27,10 @@ pub(super) fn transfer(
         paths,
         operation,
         image,
+        region,
         ..
     } = target;
+    let page = region.page();
     if *operation == JobOperation::CheckContacts {
         return contacts::check(handle, chip, paths).map(ChipOutcome::Report);
     }
@@ -75,8 +77,10 @@ pub(super) fn transfer(
         JobOperation::Read => stable::read_region(
             updates,
             target.passes,
-            chip.code_memory_bytes(),
-            |progress| operations::read_chip_buffer(handle, 0, Some(progress)),
+            region
+                .bytes(chip)
+                .ok_or(MiniproError::UnsupportedOperation)?,
+            |progress| operations::read_chip_buffer(handle, page, Some(progress)),
         ),
         JobOperation::BlankCheck => {
             updates.progress(JobPhase::Transfer, None);
@@ -111,14 +115,14 @@ pub(super) fn transfer(
                     operations::blank_check(handle)?;
                 }
                 *target_may_have_changed = true;
-                if !options.erase {
+                if !options.erase && *region == MemoryRegion::Code {
                     clear_write_protection(handle, chip)?;
                 }
                 let mut progress = updates.byte_progress(JobPhase::Transfer, image.len());
                 operations::write_chip_bytes(
                     handle,
                     image.to_vec(),
-                    0,
+                    page,
                     operations::SizeMismatch::Error,
                     options.skip_blank,
                     Some(&mut progress),
@@ -130,7 +134,7 @@ pub(super) fn transfer(
             }
             let mut progress = updates.byte_progress(JobPhase::Verification, image.len());
             let result =
-                operations::verify_chip_bytes(handle, image.to_vec(), 0, Some(&mut progress));
+                operations::verify_chip_bytes(handle, image.to_vec(), page, Some(&mut progress));
             verification_result(result, *operation, image.len()).map(ChipOutcome::Report)
         }
         _ => Err(MiniproError::UnsupportedOperation),

@@ -49,6 +49,9 @@ export default function ConfirmationDialog({
                       })
                     : t("operations.eraseChipDetails", details)}
             </p>
+            {chip.erasesWholeChip && (
+                <p className="notice">{t("operations.eraseWholeMcu")}</p>
+            )}
             <label className="confirmation">
                 <input
                     type="checkbox"

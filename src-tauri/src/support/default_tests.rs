@@ -176,19 +176,14 @@ fn word_memories_are_sized_in_bytes() {
 }
 
 #[test]
-fn microcontrollers_and_nvram_are_read_only() {
+fn nvram_is_read_only_and_other_device_types_are_not_written() {
     use JobOperation::*;
-    assert_eq!(
-        enabled("ATMEGA328P@DIP28", t48()),
-        [ReadId, Read, BlankCheck, Verify]
-    );
-    let mcu = chip("ATMEGA328P@DIP28");
-    let support = ChipSupport::resolve(&mcu, t48());
-    assert_eq!(support.reason(&mcu, Program), exclusions::MCU);
-    assert_eq!(support.reason(&mcu, Erase), exclusions::MCU);
     assert_eq!(enabled("DS1225(RW)", t48()), [Read, Verify]);
     for (entry, record) in T48_CATALOG.iter() {
-        if entry.chip_type != ChipType::Memory as u32 && entry.chip_type != ChipType::Pld as u32 {
+        let written = [ChipType::Memory, ChipType::Pld, ChipType::Mcu]
+            .iter()
+            .any(|&kind| entry.chip_type == kind as u32);
+        if !written {
             let support = ChipSupport::resolve(record.as_ref().unwrap(), t48());
             assert!(!support.allows(Program), "{}", entry.name);
             assert!(!support.allows(Erase), "{}", entry.name);

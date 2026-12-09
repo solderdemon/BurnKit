@@ -157,4 +157,6 @@ pub fn bundled_database() -> DatabasePaths {
 #[cfg(test)]
 mod default_tests;
 #[cfg(test)]
+mod mcu_tests;
+#[cfg(test)]
 mod tests;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::jobs::MemoryRegion;
 use crate::support;
 use std::path::Path;
 
@@ -12,7 +13,7 @@ fn target() -> Device {
 
 /// Opens a file that must load without a preview.
 fn load(store: &BufferStore, path: &Path) -> Result<BufferMetadata, String> {
-    match store.open_path(path)? {
+    match store.open_path(path, MemoryRegion::Code)? {
         OpenOutcome::Loaded { buffer } => Ok(buffer),
         OpenOutcome::Preview { preview } => Err(format!("unexpected preview {preview:?}")),
     }
@@ -27,21 +28,21 @@ fn jedec_map_requires_the_matching_pld_profile() {
     std::fs::write(&file, b"\x02QF5892*F1*L0 0*\x03").unwrap();
     let store = BufferStore::default();
     let image = load(&store, &file).unwrap();
-    assert_eq!(image.region, "fuses");
+    assert_eq!(image.region, MemoryRegion::Fuses);
     let captured = store
-        .capture_for_job(&image.reference, &chip, "fuses")
+        .capture_for_job(&image.reference, &chip, MemoryRegion::Fuses)
         .unwrap();
     assert_eq!(captured.len(), 5892);
     assert_eq!(captured[0], 0);
     assert_eq!(captured[1], 1);
     let compatible = store
-        .capture_for_job(&image.reference, &other, "fuses")
+        .capture_for_job(&image.reference, &other, MemoryRegion::Fuses)
         .unwrap();
     assert_eq!(compatible.len(), 5828);
     assert_eq!(&*compatible, &captured[..5828]);
     assert!(
         store
-            .capture_for_job(&image.reference, &chip, "code")
+            .capture_for_job(&image.reference, &chip, MemoryRegion::Code)
             .is_err()
     );
 }
@@ -57,10 +58,10 @@ fn standard_atf16v8_jedec_survives_switching_to_the_fixed_powerdown_profile() {
     let store = BufferStore::default();
     let image = load(&store, &file).unwrap();
     let original = store
-        .capture_for_job(&image.reference, &standard, "fuses")
+        .capture_for_job(&image.reference, &standard, MemoryRegion::Fuses)
         .unwrap();
     let normalized = store
-        .capture_for_job(&image.reference, &fixed, "fuses")
+        .capture_for_job(&image.reference, &fixed, MemoryRegion::Fuses)
         .unwrap();
     assert_eq!(original.len(), 2194);
     assert_eq!(original[0], 1);
@@ -69,12 +70,12 @@ fn standard_atf16v8_jedec_survives_switching_to_the_fixed_powerdown_profile() {
     assert_eq!(normalized[2194], 0);
     assert!(
         store
-            .capture_for_job(&image.reference, &extended, "fuses")
+            .capture_for_job(&image.reference, &extended, MemoryRegion::Fuses)
             .is_err()
     );
     assert!(
         store
-            .capture_for_job(&image.reference, &standard, "code")
+            .capture_for_job(&image.reference, &standard, MemoryRegion::Code)
             .is_err()
     );
 }
@@ -88,7 +89,7 @@ fn rom_image_loads_as_raw_binary() {
     let store = BufferStore::default();
     let image = load(&store, &path).unwrap();
     assert_eq!(image.source, "firmware.rom");
-    assert_eq!(image.region, REGION);
+    assert_eq!(image.region, MemoryRegion::Code);
     assert_eq!(&*store.snapshot(&image.reference).unwrap().1, &original);
 }
 
@@ -130,7 +131,7 @@ fn dump_and_image_are_independent_and_jobs_capture_only_compatible_revisions() {
     let short_image = load(&store, &path).unwrap();
     let size = chip.code_memory_bytes();
     let padded = store
-        .capture_for_job(&short_image.reference, &chip, REGION)
+        .capture_for_job(&short_image.reference, &chip, MemoryRegion::Code)
         .unwrap();
     assert_eq!(padded.len(), size);
     assert_eq!(padded[0], 0xAA);
@@ -140,17 +141,19 @@ fn dump_and_image_are_independent_and_jobs_capture_only_compatible_revisions() {
     let oversized = load(&store, &path).unwrap();
     assert!(
         store
-            .capture_for_job(&oversized.reference, &chip, REGION)
+            .capture_for_job(&oversized.reference, &chip, MemoryRegion::Code)
             .is_err()
     );
 
     std::fs::write(&path, vec![0xAA; size]).unwrap();
     let short_image = load(&store, &path).unwrap();
 
-    let dump = store.publish_dump(&chip, vec![0xBB; size], None).unwrap();
+    let dump = store
+        .publish_dump(&chip, MemoryRegion::Code, vec![0xBB; size], None)
+        .unwrap();
     assert!(
         store
-            .publish_dump(&chip, vec![0xCC; size - 1], None)
+            .publish_dump(&chip, MemoryRegion::Code, vec![0xCC; size - 1], None)
             .is_err()
     );
     assert_eq!(store.range(&dump.reference, 0, 1).unwrap(), [0xBB]);
@@ -159,12 +162,12 @@ fn dump_and_image_are_independent_and_jobs_capture_only_compatible_revisions() {
     std::fs::write(&path, vec![0xDD; size]).unwrap();
     let image = load(&store, &path).unwrap();
     let captured = store
-        .capture_for_job(&image.reference, &chip, REGION)
+        .capture_for_job(&image.reference, &chip, MemoryRegion::Code)
         .unwrap();
     assert_eq!(captured.len(), size);
     assert!(
         store
-            .capture_for_job(&image.reference, &chip, "eeprom")
+            .capture_for_job(&image.reference, &chip, MemoryRegion::Data)
             .is_err()
     );
     assert!(store.snapshot(&short_image.reference).is_err());
@@ -197,7 +200,7 @@ fn current_image(store: &BufferStore) -> Option<BufferMetadata> {
 }
 
 fn preview(store: &BufferStore, path: &Path) -> ImportPreview {
-    match store.open_path(path).unwrap() {
+    match store.open_path(path, MemoryRegion::Code).unwrap() {
         OpenOutcome::Preview { preview } => preview,
         OpenOutcome::Loaded { buffer } => panic!("expected a preview, loaded {buffer:?}"),
     }
@@ -262,7 +265,7 @@ fn based_hex_waits_for_confirmation_and_keeps_its_base_when_saved() {
         .collect();
     for (format, saved) in formats.into_iter().zip(saved) {
         // A based file is shown in the preview again, now without gaps.
-        let reopened = match store.open_path(&saved).unwrap() {
+        let reopened = match store.open_path(&saved, MemoryRegion::Code).unwrap() {
             OpenOutcome::Loaded { buffer } => buffer,
             OpenOutcome::Preview { preview } => {
                 assert_eq!(preview.layout.lowest_address, 0xE0000);
@@ -298,12 +301,18 @@ fn parse_errors_name_the_format_and_line() {
     let path = dir.path().join("broken.s19");
     std::fs::write(&path, "S1070000010203040A\n").unwrap();
     assert_eq!(
-        BufferStore::default().open_path(&path).unwrap_err(),
+        BufferStore::default()
+            .open_path(&path, MemoryRegion::Code)
+            .unwrap_err(),
         "Could not read the file as S-Record. Line 1: The record checksum is 0x0A, but its content requires 0xEE."
     );
     let text = dir.path().join("notes.txt");
     std::fs::write(&text, "not an image\n").unwrap();
-    assert!(BufferStore::default().open_path(&text).is_err());
+    assert!(
+        BufferStore::default()
+            .open_path(&text, MemoryRegion::Code)
+            .is_err()
+    );
 }
 
 #[test]
@@ -328,7 +337,7 @@ fn oversized_hex_images_are_rejected_for_the_chip_before_any_job() {
     assert_eq!(image.size, size + 16);
     assert_eq!(
         store
-            .capture_for_job(&image.reference, &chip, REGION)
+            .capture_for_job(&image.reference, &chip, MemoryRegion::Code)
             .unwrap_err(),
         format!(
             "The image has {} bytes. The selected chip holds {size} bytes for this region.",
@@ -339,7 +348,7 @@ fn oversized_hex_images_are_rejected_for_the_chip_before_any_job() {
     std::fs::write(&path, hex_record(0, 0, &[0x5A; 16]) + ":00000001FF\n").unwrap();
     let short = load(&store, &path).unwrap();
     let padded = store
-        .capture_for_job(&short.reference, &chip, REGION)
+        .capture_for_job(&short.reference, &chip, MemoryRegion::Code)
         .unwrap();
     assert_eq!(padded.len(), size);
     assert!(padded[16..].iter().all(|byte| *byte == 0xFF));
@@ -355,7 +364,7 @@ fn file_size_limits_depend_on_the_detected_format() {
         .unwrap();
     let store = BufferStore::default();
     assert_eq!(
-        store.open_path(&bin).unwrap_err(),
+        store.open_path(&bin, MemoryRegion::Code).unwrap_err(),
         "Images larger than 128 MiB are unsupported."
     );
     let hex = dir.path().join("huge.hex");
@@ -367,7 +376,7 @@ fn file_size_limits_depend_on_the_detected_format() {
         .set_len(512 * 1024 * 1024 + 1)
         .unwrap();
     assert_eq!(
-        store.open_path(&hex).unwrap_err(),
+        store.open_path(&hex, MemoryRegion::Code).unwrap_err(),
         "Files larger than 512 MiB are unsupported."
     );
 }

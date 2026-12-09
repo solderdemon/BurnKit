@@ -4,6 +4,8 @@ mod contacts;
 #[cfg(test)]
 mod default_scripted_tests;
 pub mod logic;
+#[cfg(test)]
+mod mcu_scripted_tests;
 pub mod self_test;
 pub mod spi_detect;
 mod stable;
@@ -29,7 +31,7 @@ use crate::{
     buffers::BufferStore,
     jobs::{
         ConnectionMethod, JobOperation, JobPhase, JobProgress, JobRejection, JobRequest, JobResult,
-        JobStatus, ProgramOptions,
+        JobStatus, MemoryRegion, ProgramOptions,
     },
     model_profile::{ConnectedModel, ModelProfile},
     pld,
@@ -54,11 +56,17 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
             message: UNQUALIFIED_MODEL.into(),
         });
     }
-    if request.connection != ConnectionMethod::Zif
-        || !matches!(request.region.as_str(), "code" | "fuses")
+    if request.connection != ConnectionMethod::Zif {
+        return Err(invalid_request("Chip jobs use the ZIF socket."));
+    }
+    if request.region == MemoryRegion::Data
+        && !matches!(
+            request.operation,
+            JobOperation::Read | JobOperation::Verify | JobOperation::Program
+        )
     {
         return Err(invalid_request(
-            "Chip jobs use ZIF and the code or fuse region.",
+            "Only Read, Verify, and Program use the EEPROM.",
         ));
     }
     if request.operation.uses_image() != request.image.is_some() {
@@ -82,9 +90,19 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
             ));
         }
         // PLDs have no blank state to write over.
-        if request.region == "fuses" && !options.erase {
+        if request.region == MemoryRegion::Fuses && !options.erase {
             return Err(invalid_request("A PLD is always erased first."));
         }
+    }
+    // Erasing the chip would also clear its code memory, and the blank
+    // check covers only the code memory.
+    if request.region == MemoryRegion::Data
+        && request.operation == JobOperation::Program
+        && request
+            .program
+            .is_none_or(|options| options.erase || options.blank_check || options.skip_blank)
+    {
+        return Err(invalid_request(EEPROM_WITHOUT_ERASE));
     }
     if request.operation.is_destructive() && !request.confirmed {
         return Err(invalid_request(
@@ -121,13 +139,11 @@ fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRej
             message: "The bundled chip profile does not support this operation.".into(),
         });
     }
-    if request.region
-        != if pld::fuse_count(&chip).is_some() {
-            "fuses"
-        } else {
-            "code"
-        }
-    {
+    let region_fits = match request.region {
+        MemoryRegion::Data => request.region.bytes(&chip).is_some(),
+        region => region == MemoryRegion::main(&chip),
+    };
+    if !region_fits {
         return Err(invalid_request(
             "The selected memory region does not match the chip.",
         ));
@@ -143,6 +159,9 @@ fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRej
         chip,
     })
 }
+
+pub const EEPROM_WITHOUT_ERASE: &str =
+    "The EEPROM is written without erasing the chip or checking it blank.";
 
 pub const NO_ERASE_STEP: &str =
     "This chip has no electrical erase. Program it without the erase step.";
@@ -176,7 +195,7 @@ pub async fn start_job(
         .as_ref()
         .map(|reference| {
             buffers
-                .capture_for_job(reference, &chip, &request.region)
+                .capture_for_job(reference, &chip, request.region)
                 .map_err(invalid_request)
         })
         .transpose()?;
@@ -188,6 +207,7 @@ pub async fn start_job(
         paths,
         image,
         operation: request.operation,
+        region: request.region,
         passes: request.passes,
         program: request.program.unwrap_or_default(),
         model: profile.model(),
@@ -304,6 +324,7 @@ struct ChipTarget {
     paths: DatabasePaths,
     image: Option<Arc<[u8]>>,
     operation: JobOperation,
+    region: MemoryRegion,
     /// The pass count of a stable read.
     passes: Option<u8>,
     program: ProgramOptions,
@@ -380,7 +401,7 @@ fn execute(
         Ok(ChipOutcome::Dump {
             bytes,
             stable_passes,
-        }) => match buffers.publish_dump(&target.chip, bytes, stable_passes) {
+        }) => match buffers.publish_dump(&target.chip, target.region, bytes, stable_passes) {
             Ok(buffer) => JobResult::ReadComplete { buffer },
             Err(reason) => operation_error(reason, false, false, false),
         },

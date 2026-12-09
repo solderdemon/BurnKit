@@ -11,6 +11,7 @@ import type {
     JobRequest,
     JobResult,
     LogicReport,
+    MemoryRegion,
     ProgrammerStatus,
     ProgramOptions,
 } from "../../shared/contracts";
@@ -45,8 +46,12 @@ function logLine(elapsed: number, detail: string) {
     return `${(elapsed / 1000).toFixed(1).padStart(5)}  ${detail}`;
 }
 
+/** The operations that use the selected code or data region. */
+const regionOperations: JobOperation[] = ["read", "verify", "program"];
+
 export function useChipJobWorkflow({
     chip,
+    region,
     buffer,
     busy,
     programmer,
@@ -63,6 +68,8 @@ export function useChipJobWorkflow({
     record,
 }: {
     chip: ChipDetail | null;
+    /** The selected region: the EEPROM only where the chip has one. */
+    region: MemoryRegion;
     buffer: BufferMetadata | null;
     busy: boolean;
     programmer: ProgrammerStatus | null;
@@ -106,6 +113,8 @@ export function useChipJobWorkflow({
         if (blockedReason) return blockedReason;
         if (!chip || !capability?.available)
             return t(capability?.reason ?? unavailable.reason);
+        if (region === "data" && operation === "blankCheck")
+            return t("operations.codeMemoryOnly");
         return null;
     }
 
@@ -117,7 +126,7 @@ export function useChipJobWorkflow({
         if (blocked || !chip) return blocked;
         if (operation === "program" || operation === "verify") {
             return image
-                ? bufferCompatibility(image, chip, t)
+                ? bufferCompatibility(image, chip, t, region)
                 : t("operations.imageRequired");
         }
         return null;
@@ -134,7 +143,12 @@ export function useChipJobWorkflow({
             operation,
             chipName: chip.name,
             connection: "zif",
-            region: chip.fuseCount !== null ? "fuses" : "code",
+            region:
+                chip.fuseCount !== null
+                    ? "fuses"
+                    : regionOperations.includes(operation)
+                      ? region
+                      : "code",
             image: image && { id: image.id, revision: image.revision },
             confirmed,
             ...(passes ? { passes } : {}),
@@ -169,7 +183,7 @@ export function useChipJobWorkflow({
                     ? Math.floor((bytesDone * 100) / bytesTotal)
                     : null,
             );
-            const detail = phaseDetail(operation, update, t);
+            const detail = phaseDetail(operation, update, t, request.region);
             if (programming) {
                 if (detail !== lastDetail) appendLog(detail);
                 lastDetail = detail;

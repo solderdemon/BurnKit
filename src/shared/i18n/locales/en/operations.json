@@ -96,5 +96,16 @@
     "writtenBytes": "Programmed all {{count}} bytes. Not verified.",
     "writtenFuses": "Programmed all {{count}} fuses. Not verified.",
     "programmedNotVerified": "Programmed",
-    "programCount": "Done: {{count}}"
+    "programCount": "Done: {{count}}",
+    "eepromImageRequired": "Needs an image opened with EEPROM selected.",
+    "codeImageRequired": "Needs an image opened with Code selected.",
+    "codeMemoryOnly": "Code memory only.",
+    "eraseWholeMcu": "Erases the whole MCU: code, EEPROM, and lock bits. Some parts also reset their configuration.",
+    "eepromWithoutErase": "The EEPROM is written without erasing the chip or checking it blank.",
+    "eepromOnly": "Only Read, Verify, and Program use the EEPROM.",
+    "zifOnly": "Chip jobs use the ZIF socket.",
+    "noSuchRegion": "The chip has no such memory region.",
+    "writingEeprom": "Writing EEPROM…",
+    "readingEeprom": "Reading EEPROM…",
+    "verifyingEeprom": "Verifying EEPROM against the buffer…"
 }

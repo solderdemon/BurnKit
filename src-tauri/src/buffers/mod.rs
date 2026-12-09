@@ -5,18 +5,18 @@ pub mod commands;
 pub mod compare;
 mod import;
 #[cfg(test)]
+mod region_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::image_format::{self, AddressedImage, ImageFormat, ImageLayout};
-use crate::jobs::BufferReference;
+use crate::jobs::{BufferReference, MemoryRegion};
 use capture::validate_size;
 use minipro_core::device::Device;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 const MAX_RANGE_BYTES: usize = 4096;
-const REGION: &str = "code";
-const FUSES: &str = "fuses";
 
 enum BufferKind {
     Image,
@@ -41,7 +41,7 @@ pub struct BufferMetadata {
     size: usize,
     crc32: String,
     chip_name: Option<String>,
-    region: String,
+    region: MemoryRegion,
     /// The file format the image was read from; `None` for a chip dump.
     format: Option<ImageFormat>,
     /// Address facts for images read from Intel HEX or S-Record.
@@ -66,7 +66,7 @@ impl BufferMetadata {
 struct Origin {
     source: String,
     chip_name: Option<String>,
-    region: &'static str,
+    region: MemoryRegion,
     format: Option<ImageFormat>,
     layout: Option<ImageLayout>,
     stable_passes: Option<u8>,
@@ -81,6 +81,7 @@ struct Buffer {
 struct PendingImport {
     token: u64,
     source: String,
+    region: MemoryRegion,
     format: ImageFormat,
     image: AddressedImage,
 }
@@ -173,7 +174,7 @@ impl BufferStore {
             size,
             crc32,
             chip_name: origin.chip_name,
-            region: origin.region.into(),
+            region: origin.region,
             format: origin.format,
             layout: origin.layout.map(Box::new),
             stable_passes: origin.stable_passes,
@@ -193,12 +194,13 @@ impl BufferStore {
     fn open_addressed(
         &self,
         source: String,
+        region: MemoryRegion,
         format: ImageFormat,
         image: AddressedImage,
     ) -> Result<OpenOutcome, String> {
         if image.layout.is_simple() {
             let layout = Some(image.layout);
-            let origin = image_origin(source, format, layout);
+            let origin = image_origin(source, region, format, layout);
             return Ok(OpenOutcome::Loaded {
                 buffer: self.publish(BufferKind::Image, origin, image.bytes)?,
             });
@@ -215,6 +217,7 @@ impl BufferStore {
         buffers.pending = Some(PendingImport {
             token,
             source,
+            region,
             format,
             image,
         });
@@ -238,7 +241,7 @@ impl BufferStore {
                 .ok_or("This import is no longer pending.")?
         };
         let (bytes, layout) = pending.image.rebase(base)?;
-        let origin = image_origin(pending.source, pending.format, Some(layout));
+        let origin = image_origin(pending.source, pending.region, pending.format, Some(layout));
         self.publish(BufferKind::Image, origin, bytes)
     }
 
@@ -250,23 +253,26 @@ impl BufferStore {
         Ok(())
     }
 
-    /// Call after a complete read and successful transaction cleanup.
-    /// `stable_passes` records how many passes of a stable read agreed.
+    /// Call after a complete read of `region` and successful transaction
+    /// cleanup. `stable_passes` records how many passes of a stable read agreed.
     pub fn publish_dump(
         &self,
         chip: &Device,
+        region: MemoryRegion,
         bytes: Vec<u8>,
         stable_passes: Option<u8>,
     ) -> Result<BufferMetadata, String> {
-        validate_size(bytes.len(), chip.code_memory_bytes())?;
+        let expected = region
+            .bytes(chip)
+            .ok_or("The chip has no such memory region.")?;
+        validate_size(bytes.len(), expected)?;
         let origin = Origin {
-            source: format!("{} dump", chip.name),
-            chip_name: Some(chip.name.clone()),
-            region: if crate::pld::fuse_count(chip).is_some() {
-                FUSES
-            } else {
-                REGION
+            source: match region {
+                MemoryRegion::Data => format!("{} EEPROM dump", chip.name),
+                _ => format!("{} dump", chip.name),
             },
+            chip_name: Some(chip.name.clone()),
+            region,
             format: None,
             layout: None,
             stable_passes,
@@ -274,14 +280,14 @@ impl BufferStore {
         self.publish(BufferKind::Dump, origin, bytes)
     }
 
-    /// Serializes a code buffer, keeping the base and start address it was read with.
+    /// Serializes a code or data buffer, keeping the base and start address it was read with.
     fn export(
         &self,
         reference: &BufferReference,
         format: ImageFormat,
     ) -> Result<(BufferMetadata, Vec<u8>), String> {
         let (metadata, bytes) = self.snapshot(reference)?;
-        if metadata.region != REGION {
+        if metadata.region == MemoryRegion::Fuses {
             return Err("Saving JEDEC fuse maps is not supported yet.".into());
         }
         let layout = metadata.layout.as_ref();
@@ -325,14 +331,21 @@ impl BufferStore {
     }
 }
 
-fn image_origin(source: String, format: ImageFormat, layout: Option<ImageLayout>) -> Origin {
+/// A file image: a JEDEC file is a fuse map, any other file holds bytes for
+/// the code or data region the user opened it for.
+fn image_origin(
+    source: String,
+    region: MemoryRegion,
+    format: ImageFormat,
+    layout: Option<ImageLayout>,
+) -> Origin {
     Origin {
         source,
         chip_name: None,
-        region: if format == ImageFormat::Jedec {
-            FUSES
-        } else {
-            REGION
+        region: match (format, region) {
+            (ImageFormat::Jedec, _) => MemoryRegion::Fuses,
+            (_, MemoryRegion::Data) => MemoryRegion::Data,
+            _ => MemoryRegion::Code,
         },
         format: Some(format),
         layout,

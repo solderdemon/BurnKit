@@ -11,7 +11,7 @@ fn jobs_are_unavailable_on_unqualified_models() {
         operation: JobOperation::Read,
         chip_name: QUALIFIED_CHIP.into(),
         connection: ConnectionMethod::Zif,
-        region: "code".into(),
+        region: MemoryRegion::Code,
         image: None,
         confirmed: false,
         passes: None,
@@ -37,7 +37,7 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
         operation: JobOperation::Read,
         chip_name: QUALIFIED_CHIP.into(),
         connection: ConnectionMethod::Zif,
-        region: "code".into(),
+        region: MemoryRegion::Code,
         image: None,
         confirmed: false,
         passes: None,
@@ -125,12 +125,12 @@ fn blank_nonblank_and_operation_error_are_distinct() {
     ));
 }
 
-fn request(chip_name: &str, operation: JobOperation, region: &str) -> JobRequest {
+fn request(chip_name: &str, operation: JobOperation, region: MemoryRegion) -> JobRequest {
     JobRequest {
         operation,
         chip_name: chip_name.into(),
         connection: ConnectionMethod::Zif,
-        region: region.into(),
+        region,
         image: operation
             .uses_image()
             .then(|| crate::jobs::BufferReference {
@@ -152,7 +152,7 @@ fn admitted(request: &JobRequest) -> Result<(), JobRejection> {
 #[test]
 fn destructive_jobs_on_family_default_entries_need_only_the_confirmation() {
     for operation in [JobOperation::Erase, JobOperation::Program] {
-        let mut request = request("SST39SF010A", operation, "code");
+        let mut request = request("SST39SF010A", operation, MemoryRegion::Code);
         assert!(admitted(&request).is_ok(), "{operation:?}");
         request.confirmed = false;
         assert!(matches!(
@@ -168,12 +168,12 @@ fn destructive_jobs_on_family_default_entries_need_only_the_confirmation() {
         JobOperation::CheckContacts,
     ] {
         assert!(
-            admitted(&request("SST39SF010A", operation, "code")).is_ok(),
+            admitted(&request("SST39SF010A", operation, MemoryRegion::Code)).is_ok(),
             "{operation:?}"
         );
     }
     let admitted_default = admit(
-        &request("SST39SF010A", JobOperation::Read, "code"),
+        &request("SST39SF010A", JobOperation::Read, MemoryRegion::Code),
         ModelProfile::new(ProgrammerModel::T48),
     )
     .unwrap();
@@ -182,20 +182,27 @@ fn destructive_jobs_on_family_default_entries_need_only_the_confirmation() {
 
 #[test]
 fn explicit_rules_keep_their_own_write_sequence() {
-    let erase = request(QUALIFIED_CHIP, JobOperation::Erase, "code");
+    let erase = request(QUALIFIED_CHIP, JobOperation::Erase, MemoryRegion::Code);
     let Admitted {
         library_write_sequence,
         ..
     } = admit(&erase, ModelProfile::new(ProgrammerModel::T48)).unwrap();
     assert!(!library_write_sequence);
     assert!(admitted(&erase).is_ok());
-    assert!(admitted(&request("ATF22V10C", JobOperation::Erase, "fuses")).is_ok());
+    assert!(
+        admitted(&request(
+            "ATF22V10C",
+            JobOperation::Erase,
+            MemoryRegion::Fuses
+        ))
+        .is_ok()
+    );
 }
 
 #[test]
 fn confirmed_writes_are_still_refused_where_the_chip_cannot_be_written() {
     for name in ["W25Q64FV", "AT24C256"] {
-        let erase = request(name, JobOperation::Erase, "code");
+        let erase = request(name, JobOperation::Erase, MemoryRegion::Code);
         assert!(
             matches!(admitted(&erase), Err(JobRejection::Unavailable { .. })),
             "{name}"
@@ -213,31 +220,31 @@ fn program_options_that_could_leave_wrong_contents_are_refused() {
         skip_blank: false,
         verify: false,
     };
-    let with = |name: &str, operation, region: &str, program| {
+    let with = |name: &str, operation, region, program| {
         let mut request = request(name, operation, region);
         request.program = Some(program);
         admitted(&request)
     };
     let program = JobOperation::Program;
-    assert!(with(QUALIFIED_CHIP, program, "code", off).is_ok());
+    assert!(with(QUALIFIED_CHIP, program, MemoryRegion::Code, off).is_ok());
     let skip_blank = ProgramOptions {
         skip_blank: true,
         ..off
     };
-    assert!(with(QUALIFIED_CHIP, program, "code", skip_blank).is_err());
+    assert!(with(QUALIFIED_CHIP, program, MemoryRegion::Code, skip_blank).is_err());
     let checked = ProgramOptions {
         blank_check: true,
         ..skip_blank
     };
-    assert!(with(QUALIFIED_CHIP, program, "code", checked).is_ok());
-    assert!(with("ATF22V10C", program, "fuses", off).is_err());
-    assert!(with(QUALIFIED_CHIP, JobOperation::Erase, "code", off).is_err());
+    assert!(with(QUALIFIED_CHIP, program, MemoryRegion::Code, checked).is_ok());
+    assert!(with("ATF22V10C", program, MemoryRegion::Fuses, off).is_err());
+    assert!(with(QUALIFIED_CHIP, JobOperation::Erase, MemoryRegion::Code, off).is_err());
 }
 
 #[test]
 fn chips_without_electrical_erase_are_programmed_without_the_erase_step() {
     for name in ["AT24C256", "M27C256B@DIP28"] {
-        let mut program = request(name, JobOperation::Program, "code");
+        let mut program = request(name, JobOperation::Program, MemoryRegion::Code);
         // Every step runs by default, the erase included.
         assert!(
             matches!(
@@ -306,5 +313,74 @@ fn a_second_job_is_refused_until_the_first_has_stored_its_result() {
             "the programmer stayed busy"
         );
         std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn the_eeprom_takes_read_verify_and_program_without_an_erase() {
+    const MCU: &str = "ATMEGA328P@DIP28";
+    let data = MemoryRegion::Data;
+    for operation in [JobOperation::Read, JobOperation::Verify] {
+        assert!(
+            admitted(&request(MCU, operation, data)).is_ok(),
+            "{operation:?}"
+        );
+    }
+    for operation in [
+        JobOperation::Erase,
+        JobOperation::BlankCheck,
+        JobOperation::ReadId,
+        JobOperation::CheckContacts,
+    ] {
+        assert!(
+            matches!(
+                admitted(&request(MCU, operation, data)),
+                Err(JobRejection::InvalidRequest { .. })
+            ),
+            "{operation:?}"
+        );
+    }
+
+    // Every step runs by default, the erase of the whole chip included.
+    let mut program = request(MCU, JobOperation::Program, data);
+    assert!(matches!(
+        admitted(&program),
+        Err(JobRejection::InvalidRequest { ref message }) if message == EEPROM_WITHOUT_ERASE
+    ));
+    let steps = ProgramOptions {
+        erase: false,
+        blank_check: false,
+        skip_blank: false,
+        ..ProgramOptions::default()
+    };
+    for refused in [
+        ProgramOptions {
+            erase: true,
+            ..steps
+        },
+        ProgramOptions {
+            blank_check: true,
+            ..steps
+        },
+    ] {
+        program.program = Some(refused);
+        assert!(admitted(&program).is_err());
+    }
+    program.program = Some(steps);
+    assert!(admitted(&program).is_ok());
+
+    // The code memory is still erased and written as on any chip.
+    assert!(admitted(&request(MCU, JobOperation::Program, MemoryRegion::Code)).is_ok());
+    assert!(admitted(&request(MCU, JobOperation::Erase, MemoryRegion::Code)).is_ok());
+
+    // A chip without an EEPROM has no data region, and an MCU no fuse map.
+    for (name, region) in [(QUALIFIED_CHIP, data), (MCU, MemoryRegion::Fuses)] {
+        assert!(
+            matches!(
+                admitted(&request(name, JobOperation::Read, region)),
+                Err(JobRejection::InvalidRequest { .. })
+            ),
+            "{name}"
+        );
     }
 }

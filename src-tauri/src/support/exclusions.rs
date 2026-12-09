@@ -6,7 +6,7 @@ use minipro_core::device::{ChipType, Device, MP_ICSP_ONLY};
 
 use super::UNSUPPORTED_FAMILY;
 
-pub const MCU: &str = "Fuses and lock bits are not supported.";
+pub const MCU: &str = "MCU family not supported.";
 pub const NAND: &str = "NAND bad-block handling is not supported.";
 pub const EMMC: &str = "eMMC is not supported.";
 pub const LOGIC: &str = "Logic IC tests are not supported.";

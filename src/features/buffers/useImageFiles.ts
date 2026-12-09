@@ -4,6 +4,7 @@ import type {
     BufferMetadata,
     ChipDetail,
     ImportPreview,
+    MemoryRegion,
 } from "../../shared/contracts";
 import { useTranslation } from "../../shared/i18n";
 import {
@@ -29,18 +30,23 @@ const saveFilters: Record<SaveFormat, string> = {
 export function useImageFiles({
     demo,
     chip,
+    region,
     setBuffers,
     setActive,
 }: {
     demo: DemoImage | null;
     chip: ChipDetail | null;
+    /** The region a file is opened for. */
+    region: MemoryRegion;
     setBuffers: Dispatch<SetStateAction<BufferList>>;
     setActive: (active: keyof BufferList) => void;
 }) {
     const t = useTranslation();
     const [pending, setPending] = useState(false);
     const [status, setStatus] = useState<{ error: boolean; message: string }>();
-    const [preview, setPreview] = useState<ImportPreview | null>(null);
+    const [preview, setPreview] = useState<
+        (ImportPreview & { region: MemoryRegion }) | null
+    >(null);
     const [previewError, setPreviewError] = useState<string | null>(null);
     const [saving, setSaving] = useState<BufferMetadata | null>(null);
     const fileAction = useRef(false);
@@ -81,13 +87,14 @@ export function useImageFiles({
             const outcome = await openBufferImage(
                 demo,
                 chip,
+                region,
                 t("app.openImageTitle"),
                 t("app.firmwareImages"),
             );
             if (outcome?.kind === "loaded") showImage(outcome.buffer);
             if (outcome?.kind === "preview") {
                 setPreviewError(null);
-                setPreview(outcome.preview);
+                setPreview({ ...outcome.preview, region });
             }
         });
     }
@@ -98,7 +105,12 @@ export function useImageFiles({
         void runFileAction(
             async () => {
                 showImage(
-                    await confirmImport(demo !== null, preview, baseAddress),
+                    await confirmImport(
+                        demo !== null,
+                        preview,
+                        baseAddress,
+                        preview.region,
+                    ),
                 );
                 setPreview(null);
             },

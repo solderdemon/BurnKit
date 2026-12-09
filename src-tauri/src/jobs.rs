@@ -6,6 +6,7 @@ use crate::buffers::{BufferMetadata, compare::Run};
 use crate::chip_jobs::logic::{AutoFindReport, LogicReport};
 use crate::chip_jobs::self_test::SelfTestReport;
 use crate::chip_jobs::spi_detect::SpiDetectReport;
+pub use crate::memory_region::MemoryRegion;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,7 +47,7 @@ pub struct JobRequest {
     pub operation: JobOperation,
     pub chip_name: String,
     pub connection: ConnectionMethod,
-    pub region: String,
+    pub region: MemoryRegion,
     pub image: Option<BufferReference>,
     #[serde(default)]
     pub confirmed: bool,
@@ -246,7 +247,7 @@ mod tests {
             operation: JobOperation::Program,
             chip_name: "example (DIP8)".into(),
             connection: ConnectionMethod::Zif,
-            region: "code".into(),
+            region: MemoryRegion::Code,
             image: Some(BufferReference {
                 id: "image-1".into(),
                 revision: 42,

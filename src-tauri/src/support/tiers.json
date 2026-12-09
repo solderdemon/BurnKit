@@ -377,7 +377,7 @@
             "familyDefault": true
         },
         {
-            "id": "t48-mcu-read-only-default",
+            "id": "t48-mcu-family-default",
             "model": "T48",
             "match": {
                 "chipType": 2,
@@ -401,7 +401,14 @@
                 "packageVariants": true
             },
             "tier": "experimental",
-            "operations": ["read", "readId", "blankCheck", "verify"],
+            "operations": [
+                "read",
+                "readId",
+                "blankCheck",
+                "verify",
+                "erase",
+                "program"
+            ],
             "familyDefault": true
         },
         {

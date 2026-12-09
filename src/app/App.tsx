@@ -41,6 +41,7 @@ import type {
     ChipDetail,
     JobOperation,
     JobResult,
+    MemoryRegion,
 } from "../shared/contracts";
 import { defaultModel } from "../shared/supportTiers";
 import DemoControls from "./DemoControls";
@@ -59,6 +60,9 @@ function App() {
         () => !demo && !firstLaunchDismissed(),
     );
     const [chip, setChip] = useState<ChipDetail | null>(null);
+    const [chosenRegion, setRegion] = useState<MemoryRegion>("code");
+    // The EEPROM stays selected only while the chip has one.
+    const region = chip?.dataMemoryBytes ? chosenRegion : "code";
     const [sram, setSram] = useState<SramEntry | null>(null);
     const [sramTestOpen, setSramTestOpen] = useState(false);
     const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -145,6 +149,7 @@ function App() {
         startOperation,
     } = useChipJobWorkflow({
         chip,
+        region,
         buffer,
         busy,
         programmer,
@@ -162,7 +167,10 @@ function App() {
     });
 
     function selectChip(detail: ChipDetail) {
-        if (detail.name !== chip?.name) setProgramCount(0);
+        if (detail.name !== chip?.name) {
+            setProgramCount(0);
+            setRegion("code");
+        }
         setSram(null);
         setChip(detail);
         setObservedId(null);
@@ -342,6 +350,8 @@ function App() {
                     <BufferWorkspace
                         ref={bufferWorkspace}
                         chip={chip}
+                        region={region}
+                        onRegion={setRegion}
                         demo={demo}
                         demoImage={demoImage}
                         modalOpen={modalOpen}

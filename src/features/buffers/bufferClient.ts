@@ -6,6 +6,7 @@ import type {
     ChipDetail,
     ImageFormat,
     ImportPreview,
+    MemoryRegion,
     OpenOutcome,
 } from "../../shared/contracts";
 import { demoByte } from "./demoBytes";
@@ -60,13 +61,26 @@ export function listenFileActions(handler: (action: string) => void) {
     return listen<string>("file-action", ({ payload }) => handler(payload));
 }
 
+/** Opens an image file for the code or data region. */
 export async function openImage(
     demo: DemoImage | null,
     chip: ChipDetail | null,
+    region: MemoryRegion,
     title: string,
     filter: string,
 ): Promise<OpenOutcome | null> {
     if (demo === "basedHex") return { kind: "preview", preview: demoPreview };
+    if (demo && region === "data")
+        return {
+            kind: "loaded",
+            buffer: {
+                ...demoImage,
+                source: "settings.eep",
+                size: 512,
+                crc32: "6C2F8E10",
+                region,
+            },
+        };
     if (demo) {
         return {
             kind: "loaded",
@@ -76,18 +90,20 @@ export async function openImage(
                     : demoImage,
         };
     }
-    return invoke<OpenOutcome | null>("open_image", { title, filter });
+    return invoke<OpenOutcome | null>("open_image", { title, filter, region });
 }
 
 export async function confirmImport(
     demo: boolean,
     preview: ImportPreview,
     baseAddress: number,
+    region: MemoryRegion,
 ): Promise<BufferMetadata> {
     if (demo) {
         const result = rebase(preview.layout, baseAddress);
         return {
             ...demoImage,
+            region,
             revision: Date.now(),
             source: preview.source,
             size: result.size,

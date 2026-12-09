@@ -3,6 +3,7 @@
 use minipro_core::device::ProgrammerModel;
 
 use super::{PassOutcome, REPORTED_RUNS, compare_passes, validate};
+use crate::jobs::MemoryRegion;
 use crate::{
     buffers::compare::Run,
     chip_jobs::{admit, validate_request},
@@ -115,11 +116,10 @@ fn request(chip: &str, operation: JobOperation, passes: Option<u8>) -> JobReques
         chip_name: chip.into(),
         connection: ConnectionMethod::Zif,
         region: if chip.starts_with("ATF") {
-            "fuses"
+            MemoryRegion::Fuses
         } else {
-            "code"
-        }
-        .into(),
+            MemoryRegion::Code
+        },
         image: None,
         confirmed: false,
         passes,

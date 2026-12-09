@@ -4,7 +4,7 @@
 use super::compare::{ComparisonSummary, Jump, Side};
 use super::{BufferList, BufferMetadata, BufferStore, OpenOutcome, import::file_name};
 use crate::image_format::{ImageFormat, OPEN_EXTENSIONS};
-use crate::jobs::BufferReference;
+use crate::jobs::{BufferReference, MemoryRegion};
 use crate::model_profile::ConnectedModel;
 use std::{io::Write, path::Path, sync::Arc};
 use tauri::{State, WebviewWindow, ipc::Response};
@@ -29,7 +29,7 @@ pub async fn buffer_range(
     store.range(&reference, offset, length).map(Response::new)
 }
 
-/// Compares the image with the dump, using `chip_name`'s code region for the size rule.
+/// Compares the image with the dump, using the size of `chip_name`'s region for the size rule.
 #[tauri::command]
 pub async fn compare_buffers(
     store: State<'_, Arc<BufferStore>>,
@@ -80,6 +80,7 @@ pub async fn open_image(
     store: State<'_, Arc<BufferStore>>,
     title: String,
     filter: String,
+    region: Option<MemoryRegion>,
 ) -> Result<Option<OpenOutcome>, String> {
     let store = Arc::clone(&store);
     tauri::async_runtime::spawn_blocking(move || {
@@ -98,7 +99,9 @@ pub async fn open_image(
             return Ok(None);
         };
         let path = path.into_path().map_err(|error| error.to_string())?;
-        store.open_path(&path).map(Some)
+        store
+            .open_path(&path, region.unwrap_or(MemoryRegion::Code))
+            .map(Some)
     })
     .await
     .map_err(|error| error.to_string())?

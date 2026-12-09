@@ -8,6 +8,7 @@ import type {
     JobRequest,
     JobResult,
     JobStatus,
+    MemoryRegion,
 } from "../../shared/contracts";
 
 import { demoBlankCrc32 } from "../buffers/bufferClient";
@@ -47,10 +48,19 @@ type Translate = (
     values?: Record<string, string | number>,
 ) => string;
 
+/** The bytes the chip holds in the code or data region. */
+export function regionBytes(chip: ChipDetail, region: MemoryRegion) {
+    return region === "data"
+        ? (chip.dataMemoryBytes ?? 0)
+        : chip.codeMemoryBytes;
+}
+
+/** Why the buffer cannot be programmed or verified into `region`, or null. */
 export function bufferCompatibility(
     buffer: BufferMetadata,
     chip: ChipDetail,
     t: Translate,
+    region: MemoryRegion = "code",
 ) {
     if (chip.fuseCount !== null) {
         if (buffer.region !== "fuses") return t("operations.jedecRequired");
@@ -73,15 +83,23 @@ export function bufferCompatibility(
             });
         return null;
     }
-    if (buffer.region !== "code") return t("operations.binRequired");
+    if (buffer.region !== region) {
+        if (buffer.region === "fuses") return t("operations.binRequired");
+        return t(
+            region === "data"
+                ? "operations.eepromImageRequired"
+                : "operations.codeImageRequired",
+        );
+    }
     if (buffer.size === 0) return t("operations.theImageIsEmpty");
-    if (buffer.size > chip.codeMemoryBytes) {
+    const capacity = regionBytes(chip, region);
+    if (buffer.size > capacity) {
         return t(
             "This image has {{count}} bytes. {{chip}} holds {{capacity}} bytes.",
             {
                 count: buffer.size.toLocaleString(),
                 chip: chip.name,
-                capacity: chip.codeMemoryBytes.toLocaleString(),
+                capacity: capacity.toLocaleString(),
             },
         );
     }
@@ -106,11 +124,12 @@ export function bufferPadding(
         }
         return null;
     }
-    if (chip.fuseCount !== null || buffer.size >= chip.codeMemoryBytes) {
+    const capacity = regionBytes(chip, buffer.region);
+    if (chip.fuseCount !== null || buffer.size >= capacity) {
         return null;
     }
     return t("operations.theRemainingBytesWillBe", {
-        count: (chip.codeMemoryBytes - buffer.size).toLocaleString(),
+        count: (capacity - buffer.size).toLocaleString(),
     });
 }
 
@@ -166,7 +185,7 @@ export async function simulateChipJob(
 ): Promise<JobResult> {
     const { operation, image } = request;
     const jobId = "demo";
-    const total = 524288;
+    const total = request.region === "data" ? 1024 : 524288;
     const destructive = operation === "program" || operation === "erase";
     onProgress({
         jobId,
@@ -223,7 +242,7 @@ export async function simulateChipJob(
         return simulateStableRead(
             request.passes,
             scenario,
-            demoDump(scenario),
+            demoDump(scenario, request),
             onProgress,
         );
     }
@@ -299,10 +318,22 @@ export async function simulateChipJob(
             firstNonBlankAddress: scenario === "blank" ? null : 1,
         };
     }
-    return { kind: "readComplete", buffer: demoDump(scenario) };
+    return { kind: "readComplete", buffer: demoDump(scenario, request) };
 }
 
-function demoDump(scenario: DemoResponse): BufferMetadata {
+function demoDump(scenario: DemoResponse, request: JobRequest): BufferMetadata {
+    if (request.region === "data")
+        return {
+            id: "dump",
+            revision: Date.now(),
+            source: `${request.chipName} EEPROM dump`,
+            size: 1024,
+            crc32: scenario === "blank" ? "B83AFFF4" : "3F5A1C02",
+            chipName: request.chipName,
+            region: "data",
+            format: null,
+            layout: null,
+        };
     return {
         id: "dump",
         revision: Date.now(),

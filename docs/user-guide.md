@@ -32,13 +32,23 @@ On a T48, select the base **SST39SF040** entry for the DIP-32 chip installed dir
 
 For the same chip, **Verify** compares the selected image or chip dump with the entire 512 KiB code region. **Program** erases the chip, checks that it is blank, writes the selected buffer, and verifies every byte. Each of these steps, the contact and ID checks, and skipping blank blocks can be switched off in the Program dialog; the choice is remembered. **Erase** in the operations menu erases the chip and checks that the region is blank. Program and Erase both require confirmation. These operations passed on a physical T48. The physical USB interruption test also passed, with no automatic retry after reconnection. See the [hardware validation record](t48-integration.md#program-erase-and-verify-desktop-validation).
 
+## Microcontrollers
+
+Microcontrollers in the ZIF socket can be read, erased, programmed, and verified on a T48. The in-circuit-only entries (`(ISP)`, `(ICSP)`) stay unavailable.
+
+For an MCU with an EEPROM, the buffer toolbar shows **Code** and **EEPROM**. The selected region applies to **Read**, **Stable Read…**, **Verify**, and **Program**, and to the next image you open: an `.eep` file is opened with **EEPROM** selected. A dump or image keeps its region, shown in the buffer header, and is only programmed or verified into that region. **Blank Check** covers the code memory only.
+
+**Erase** clears the whole MCU: code, EEPROM, and lock bits; some parts also reset their configuration. Programming the code memory with the erase step does the same. Programming the EEPROM never erases the chip: the erase, blank check, and skip-blank steps are not offered, and each EEPROM byte is written over in place. One-time-programmable parts (PIC12C, PIC16C, 87C51) are programmed without the erase step.
+
+BurnKit does not read or write fuses, configuration words, or lock bits yet. After an erase, the MCU keeps whatever configuration the erase left. None of this has been run on hardware.
+
 ## Comparing the image with a chip dump
 
 ![Comparison of an image with a chip dump, with differing bytes highlighted](screenshots/compare.png)
 
 When both an image and a chip dump are loaded, **Compare** in the buffer toolbar compares them byte by byte; its tooltip says what is missing when it is unavailable. The summary shows whether they are identical or how many bytes differ in how many runs, with the first and last differing address. Differing bytes are highlighted in the hex view, and hovering one shows the other buffer's value. The comparison is discarded as soon as either buffer or the selected chip changes.
 
-The size rule matches Verify. When a chip is selected and the image fits in its code region, the image is padded with `0xFF` to the region size before comparing, so Compare reports the differences Verify would find. Without a chip, for a PLD fuse map, or when the image is larger than the region, the buffers are compared as they are; the bytes past the end of the shorter buffer are not compared, and the summary says which buffer is shorter and by how much.
+The size rule matches Verify. When a chip is selected and the image fits in its code or EEPROM region, the image is padded with `0xFF` to the region size before comparing, so Compare reports the differences Verify would find. Without a chip, for a PLD fuse map, or when the image is larger than the region, the buffers are compared as they are; the bytes past the end of the shorter buffer are not compared, and the summary says which buffer is shorter and by how much.
 
 **Next difference** (⌘G) and **Previous difference** (⇧⌘G), or the arrow buttons next to the summary, select the start of the neighbouring run and scroll to it, wrapping around at the ends with a note. A difference past the end of the shorter buffer is shown in the other one. **Image** and **Chip dump** switch the view while keeping the same address at the top, so you can flip between them. Up to 65,536 runs are indexed for fast navigation; beyond that the totals stay exact and further runs are found by scanning.
 

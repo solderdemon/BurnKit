@@ -19,7 +19,6 @@ const reasons = {
     noErase: "No electrical erase.",
     pld: "PLD: only 16V8, 20V8, and 22V10 are supported.",
     nand: "NAND bad-block handling is not supported.",
-    mcu: "Fuses and lock bits are not supported.",
     unsupported: "Not supported for this chip.",
 };
 
@@ -38,6 +37,8 @@ interface DemoPart extends Omit<CatalogEntry, "support"> {
     noWrite?: string;
     /** The part has no electrical erase: Program runs without it. */
     noErase?: boolean;
+    /** An MCU's EEPROM; its Erase clears the whole chip. */
+    eepromBytes?: number;
     clearsWriteProtection?: boolean;
     /** A logic IC, opened for its test by the T48 logic rule. */
     logic?: boolean;
@@ -120,7 +121,7 @@ const parts: DemoPart[] = [
         bytes: 32768,
         pins: 28,
         expectedId: 0x1e950f,
-        noWrite: reasons.mcu,
+        eepromBytes: 1024,
     },
     {
         name: "ATF750C@DIP24",
@@ -231,6 +232,7 @@ export function demoChip({
         programmerModel: demoModel,
         support,
         codeMemoryBytes: part?.bytes ?? 0,
+        dataMemoryBytes: supported ? (part?.eepromBytes ?? null) : null,
         blankValue: 0xff,
         fuseCount: null,
         standardFuseCount: null,
@@ -244,6 +246,7 @@ export function demoChip({
             : null,
         expectedId: part?.expectedId ?? null,
         clearsWriteProtection: part?.clearsWriteProtection ?? false,
+        erasesWholeChip: supported && part?.eepromBytes !== undefined,
         placement: supported && !adapterPackage ? directPlacement(pins) : null,
         capabilities: {
             read,

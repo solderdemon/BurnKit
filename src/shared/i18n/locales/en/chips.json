@@ -57,7 +57,7 @@
     "pinAtSocket": "{{pin}} (ZIF {{socket}})",
     "adapterRequired": "Adapter: {{name}}",
     "adapterPlacementPending": "Placement unknown: follow the adapter's pin 1 mark.",
-    "mcuUnavailable": "Fuses and lock bits are not supported.",
+    "mcuUnavailable": "MCU family not supported.",
     "nandUnavailable": "NAND bad-block handling is not supported.",
     "emmcUnavailable": "eMMC is not supported.",
     "logicUnavailable": "Logic IC tests are not supported.",
