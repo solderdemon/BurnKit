@@ -54,6 +54,8 @@ Find the part by its marking (`SN74LS148N`) or catalog number (`74148`), place i
 
 ## Programmer self-test
 
+**Autodetect…** with the SPI filter of the chip picker reads the JEDEC ID of a 25-series SPI flash, 8-pin in DIP-8 or on a SOIC-8 adapter, or 16-pin on a SOIC-16 adapter, and lists the catalog parts with that ID. The programmer powers the chip for the read, so the dialog asks for confirmation that it is SPI flash. An ID of all zeros or all ones means no chip answered. Autodetect follows the protocol code and scripted tests; it has not yet been run on a physical T48.
+
 **Diagnostics** in the status bar shows the programmer model and firmware and runs the T48 self-test. The test switches each VPP, VCC, and ground driver on by itself, drives every I/O pin low and high, and checks that the overcurrent protection trips. The result is listed per test, and faulty socket contacts are marked on the diagram.
 
 ![Diagnostics dialog with the programmer self-test results](screenshots/self-test.png)

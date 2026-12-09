@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::buffers::{BufferMetadata, compare::Run};
 use crate::chip_jobs::logic::{AutoFindReport, LogicReport};
 use crate::chip_jobs::self_test::SelfTestReport;
+use crate::chip_jobs::spi_detect::SpiDetectReport;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -149,6 +150,8 @@ pub enum JobResult {
     LogicTest(LogicReport),
     /// The logic parts whose test vectors an unmarked chip passed.
     LogicAutoFind(AutoFindReport),
+    /// The JEDEC ID of an SPI flash and the catalog parts that carry it.
+    SpiDetect(SpiDetectReport),
     /// The programmer self-test, per test group and pin driver.
     SelfTest(SelfTestReport),
     VerificationMismatch {

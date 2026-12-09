@@ -1,0 +1,18 @@
+{
+    "open": "Autodetect…",
+    "title": "SPI Autodetect",
+    "package": "Package",
+    "package8": "8-pin: DIP-8, SOIC-8 on adapter",
+    "package16": "16-pin: SOIC-16 on adapter",
+    "confirm": "The chip is a 25-series SPI flash. Any other chip may be damaged.",
+    "start": "Read ID",
+    "reading": "Reading…",
+    "running": "Reading the JEDEC ID…",
+    "jedecId": "JEDEC ID",
+    "select": "Select",
+    "matchesSummary": "ID {{id}}: {{names}}.",
+    "noMatchSummary": "ID {{id}}: no catalog part.",
+    "noResponse": "ID {{id}}: no chip answered. Check placement and contact.",
+    "unconfirmed": "Confirm that the chip in the socket is a 25-series SPI flash.",
+    "unknownPackage": "SPI autodetect reads 8-pin or 16-pin chips."
+}

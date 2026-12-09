@@ -27,6 +27,8 @@ type ChipPickerProps = {
     onSelectPinned: (entry: PinnedEntry) => void;
     /** Opens auto-find, offered with the logic IC filter. */
     onAutoFind: () => void;
+    /** Opens SPI autodetect, offered with the SPI filter. */
+    onSpiDetect: () => void;
 };
 
 export default function ChipPicker(props: ChipPickerProps) {
@@ -239,6 +241,20 @@ export default function ChipPicker(props: ChipPickerProps) {
                     >
                         <MagnifyingGlass size={13} aria-hidden="true" />
                         {t("logic.identifyUnmarked")}
+                    </button>
+                )}
+                {category === "spi" && (
+                    <button
+                        type="button"
+                        className="secondary chip-picker-auto-find"
+                        disabled={loadingChip}
+                        onClick={() => {
+                            closePicker();
+                            props.onSpiDetect();
+                        }}
+                    >
+                        <MagnifyingGlass size={13} aria-hidden="true" />
+                        {t("spiDetect.open")}
                     </button>
                 )}
             </div>

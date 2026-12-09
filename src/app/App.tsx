@@ -25,6 +25,8 @@ import AutoFindDialog from "../features/logic-test/AutoFindDialog";
 import LogicWorkspace from "../features/logic-test/LogicWorkspace";
 import { useAutoFind } from "../features/logic-test/useAutoFind";
 import DiagnosticsDialog from "../features/self-test/DiagnosticsDialog";
+import SpiDetectDialog from "../features/spi-detect/SpiDetectDialog";
+import { useSpiDetect } from "../features/spi-detect/useSpiDetect";
 import { useSelfTest } from "../features/self-test/useSelfTest";
 import { useProgrammerConnection } from "../features/programmer/useProgrammerConnection";
 import { useSramWorkflow } from "../features/diagnostics/useSramWorkflow";
@@ -169,6 +171,17 @@ function App() {
         setInspectorOpen(true);
     }
     const { autoFindOpen, openAutoFind, autoFindProps } = useAutoFind({
+        demo,
+        busy,
+        programmer,
+        setBusy,
+        setDrawerOpen,
+        record,
+        resetConnection,
+        onChip: selectChip,
+    });
+
+    const { spiDetectOpen, openSpiDetect, spiDetectProps } = useSpiDetect({
         demo,
         busy,
         programmer,
@@ -403,8 +416,10 @@ function App() {
                 }}
                 onSelect={selectChip}
                 onAutoFind={openAutoFind}
+                onSpiDetect={openSpiDetect}
             />
             {autoFindOpen && <AutoFindDialog {...autoFindProps} />}
+            {spiDetectOpen && <SpiDetectDialog {...spiDetectProps} />}
             {diagnosticsOpen && <DiagnosticsDialog {...diagnosticsProps} />}
             {eraseOpen && chip && (
                 <ConfirmationDialog

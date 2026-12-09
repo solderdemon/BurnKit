@@ -1,0 +1,18 @@
+{
+    "open": "Автовизначення…",
+    "title": "Автовизначення SPI",
+    "package": "Корпус",
+    "package8": "8 виводів: DIP-8, SOIC-8 на адаптері",
+    "package16": "16 виводів: SOIC-16 на адаптері",
+    "confirm": "У сокеті SPI flash серії 25. Інша мікросхема може згоріти.",
+    "start": "Прочитати ID",
+    "reading": "Читання…",
+    "running": "Читання JEDEC ID…",
+    "jedecId": "JEDEC ID",
+    "select": "Вибрати",
+    "matchesSummary": "ID {{id}}: {{names}}.",
+    "noMatchSummary": "ID {{id}}: у каталозі немає.",
+    "noResponse": "ID {{id}}: мікросхема не відповіла. Перевірте розміщення й контакт.",
+    "unconfirmed": "Підтвердьте, що в сокеті SPI flash серії 25.",
+    "unknownPackage": "Автовизначення SPI читає мікросхеми з 8 або 16 виводами."
+}

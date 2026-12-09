@@ -66,7 +66,8 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 
 ### 2. T48 release: the sellable base
 
-- [ ] Qualify SPI NOR flash (25-series) in SOIC-8 and DIP-8 with an adapter, including SPI autodetect.
+- [x] Add SPI autodetect for 8-pin and 16-pin chips, from the SPI filter of the chip picker, behind a confirmation that the chip is SPI flash, listing the catalog parts with the JEDEC ID read, with scripted tests.
+- [ ] Qualify SPI NOR flash (25-series) in SOIC-8 and DIP-8 with an adapter, including SPI autodetect on a physical T48.
 - [ ] Qualify I²C (24-series), Microwire (93-series), and SPI (25/95-series) EEPROMs.
 - [ ] Qualify 27-series EPROMs, 28-series EEPROMs, and the remaining parallel NOR families.
 - [x] Open and save Intel HEX and S-Record, with address and checksum validation and a preview of offsets and gaps.

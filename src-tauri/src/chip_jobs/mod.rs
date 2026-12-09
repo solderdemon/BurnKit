@@ -5,6 +5,7 @@ mod contacts;
 mod default_scripted_tests;
 pub mod logic;
 pub mod self_test;
+pub mod spi_detect;
 mod stable;
 #[cfg(test)]
 mod tests;

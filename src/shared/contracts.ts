@@ -152,6 +152,27 @@ export interface AutoFindOptions {
     supplies: string[];
 }
 
+export interface SpiDetectRequest {
+    pins: number;
+    confirmed: boolean;
+}
+
+export interface SpiDetectReport {
+    pins: number;
+    /** Manufacturer byte, then the two device bytes. */
+    jedecId: number;
+    /** False when the ID reads all zeros or all ones: no chip answered. */
+    responded: boolean;
+    matches: ChipIdentity[];
+}
+
+export interface SpiDetectOptions {
+    reason: string | null;
+    pinCounts: number[];
+    /** Where an 8-pin chip, or its SOIC-8 adapter, sits. */
+    placement: ZifPlacement;
+}
+
 /** A programmer self-test group, in the order the test runs them. */
 export type SelfTestGroup = "vpp" | "vcc" | "gnd" | "logic0" | "logic1";
 
@@ -200,6 +221,7 @@ export type JobResult =
     | ({ kind: "unstableRead" } & UnstableReport)
     | ({ kind: "logicTest" } & LogicReport)
     | ({ kind: "logicAutoFind" } & AutoFindReport)
+    | ({ kind: "spiDetect" } & SpiDetectReport)
     | ({ kind: "selfTest" } & SelfTestReport)
     | {
           kind: "verificationMismatch";

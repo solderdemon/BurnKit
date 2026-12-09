@@ -247,7 +247,8 @@ export function useChipJobWorkflow({
                     break;
                 }
                 case "logicAutoFind":
-                    // Auto-find runs from its own dialog.
+                case "spiDetect":
+                    // Auto-find and SPI autodetect run from their own dialogs.
                     break;
                 case "chipId": {
                     setObservedId(result);

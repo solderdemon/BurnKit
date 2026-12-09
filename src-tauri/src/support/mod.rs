@@ -23,7 +23,7 @@ use serde::Serialize;
 use std::{collections::HashMap, sync::LazyLock};
 
 pub use chip::{ChipSupport, clears_write_protection};
-pub use package::{ZifPlacement, adapter_package, socket_position};
+pub use package::{ZifPlacement, adapter_package, dip_placement, socket_position};
 pub use rules::SupportTier;
 
 /// The rules in file order, with family defaults after every other rule so
