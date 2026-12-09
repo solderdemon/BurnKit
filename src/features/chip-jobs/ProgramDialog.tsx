@@ -45,7 +45,7 @@ export default function ProgramDialog({
 }) {
     const t = useTranslation();
     const { enabled, setEnabled, prepareSound } = useProgramSound(state);
-    const { options, isFixed, setOption } = useProgramOptions(chip);
+    const { options, shown, isFixed, setOption } = useProgramOptions(chip);
     // The options may change after a run; its status may not.
     const [verified, setVerified] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -85,7 +85,7 @@ export default function ProgramDialog({
             <div className="program-body">
                 <fieldset className="program-options" disabled={locked}>
                     <legend>{t("operations.programOptions")}</legend>
-                    {programOptions.map(({ name, label }) => (
+                    {shown.map(({ name, label }) => (
                         <label key={name}>
                             <input
                                 type="checkbox"

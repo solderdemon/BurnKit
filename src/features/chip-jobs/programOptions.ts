@@ -35,28 +35,51 @@ function savedOptions(): ProgramOptions {
     return options;
 }
 
-/** The steps the chip has: the value it is fixed to, or null for a choice. */
+/**
+ * Whether the chip has the step: never (the option is hidden), always (shown
+ * on and locked), or as a choice.
+ */
+type Support = "absent" | "always" | "choice";
+
+function support(option: ProgramOption, chip: ChipDetail): Support {
+    if (chip.fuseCount !== null) {
+        // A PLD is always erased, and its fuses are written row by row.
+        if (option === "erase") return "always";
+        return option === "verify" ? "choice" : "absent";
+    }
+    const { capabilities } = chip;
+    const available = {
+        checkContacts: capabilities.checkContacts.available,
+        checkId: capabilities.readId.available,
+        erase: capabilities.erase.available,
+        blankCheck: capabilities.blankCheck.available,
+        // Skipped blocks must be known to be blank.
+        skipBlank:
+            capabilities.erase.available || capabilities.blankCheck.available,
+        verify: capabilities.verify.available,
+    }[option];
+    return available ? "choice" : "absent";
+}
+
+/** The value the step is fixed to on this chip, or null for a choice. */
 function fixedValue(
     option: ProgramOption,
     chip: ChipDetail,
     chosen: ProgramOptions,
 ): boolean | null {
-    if (chip.fuseCount !== null) {
-        // A PLD is always erased, and its fuses are written row by row.
-        if (option === "verify") return null;
-        return option === "erase";
+    switch (support(option, chip)) {
+        case "absent":
+            return false;
+        case "always":
+            return true;
     }
-    switch (option) {
-        case "checkContacts":
-            return chip.capabilities.checkContacts.available ? null : false;
-        case "checkId":
-            return chip.capabilities.readId.available ? null : false;
-        case "skipBlank":
-            // Skipped blocks must be known to be blank.
-            return chosen.erase || chosen.blankCheck ? null : false;
-        default:
-            return null;
+    if (option === "skipBlank") {
+        const erases = fixedValue("erase", chip, chosen) ?? chosen.erase;
+        const checks =
+            fixedValue("blankCheck", chip, chosen) ?? chosen.blankCheck;
+        return erases || checks ? null : false;
     }
+    return null;
 }
 
 /** The remembered choice of steps, and what it comes to on this chip. */
@@ -75,6 +98,10 @@ export function useProgramOptions(chip: ChipDetail) {
         options[name] = fixedValue(name, chip, chosen) ?? chosen[name];
     return {
         options,
+        /** The steps the chip has, in the order they run. */
+        shown: programOptions.filter(
+            ({ name }) => support(name, chip) !== "absent",
+        ),
         isFixed: (name: ProgramOption) =>
             fixedValue(name, chip, chosen) !== null,
         setOption: (name: ProgramOption, value: boolean) =>
