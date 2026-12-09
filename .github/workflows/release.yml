@@ -74,8 +74,61 @@ jobs:
             - name: Install frontend dependencies
               run: bun install --frozen-lockfile
 
+            # Tauri signs, notarizes, and staples the macOS app and DMG when
+            # these are set. Without the secrets the build stays unsigned.
+            - name: Configure macOS signing
+              if: runner.os == 'macOS'
+              shell: bash
+              env:
+                  APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+                  APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+                  APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+                  APPLE_ID: ${{ secrets.APPLE_ID }}
+                  APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+                  APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+              run: |
+                  signing=(APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY)
+                  notarizing=(APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID)
+                  set_count() { local n=0; for name in "$@"; do [[ -n "${!name}" ]] && n=$((n + 1)); done; echo "$n"; }
+                  signed=$(set_count "${signing[@]}")
+                  notarized=$(set_count "${notarizing[@]}")
+                  if [[ $signed -eq 0 && $notarized -eq 0 ]]; then
+                      echo 'No Apple signing secrets: building an unsigned app.'
+                      exit 0
+                  fi
+                  if [[ $signed -ne 3 || $notarized -ne 3 ]]; then
+                      echo 'Set all six Apple signing and notarization secrets, or none.' >&2
+                      exit 1
+                  fi
+                  for name in "${signing[@]}" "${notarizing[@]}"; do
+                      echo "$name<<EOF_$name" >> "$GITHUB_ENV"
+                      echo "${!name}" >> "$GITHUB_ENV"
+                      echo "EOF_$name" >> "$GITHUB_ENV"
+                  done
+                  echo 'BURNKIT_SIGNED=1' >> "$GITHUB_ENV"
+
             - name: Build installers
               run: bun run tauri build --ci --target '${{ matrix.target }}' --bundles '${{ matrix.bundles }}' -- --locked
+
+            # Tauri notarizes and staples the app; the DMG around it is
+            # notarized and stapled here, so it opens without a warning.
+            - name: Notarize the DMG and check the signatures
+              if: runner.os == 'macOS' && env.BURNKIT_SIGNED == '1'
+              shell: bash
+              run: |
+                  bundle="src-tauri/target/${{ matrix.target }}/release/bundle"
+                  app=$(ls -d "$bundle"/macos/*.app)
+                  dmg=$(ls "$bundle"/dmg/*.dmg)
+                  codesign --verify --verbose=2 "$dmg"
+                  xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" \
+                      --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+                  xcrun stapler staple "$dmg"
+                  xcrun stapler validate "$dmg"
+                  codesign --verify --deep --strict --verbose=2 "$app"
+                  spctl --assess --type execute --verbose "$app"
+                  xcrun stapler validate "$app"
+                  codesign --verify --verbose=2 "$dmg"
+                  spctl --assess --type open --context context:primary-signature --verbose "$dmg"
 
             - name: Upload installers
               uses: actions/upload-artifact@v7
@@ -156,7 +209,7 @@ jobs:
                           --title "BurnKit ${tag#v}" --notes-file - <<'NOTES'
                   BurnKit is a desktop app for the XGecu T48 chip programmer. This release includes installers for macOS (Intel and Apple Silicon), Linux (x64 and ARM64), and Windows (x64 and ARM64).
 
-                  These builds lack release signing and macOS notarization. Check T48 access with the existing XGPro driver on Windows and with regular user permissions on Linux. Use the SST39SF040 integration procedure in the repository to verify read, erase, program, and verify on each platform.
+                  The macOS DMG is signed and notarized when the repository has the Apple signing secrets; the Windows and Linux builds lack release signing. Check T48 access with the existing XGPro driver on Windows and with regular user permissions on Linux. Use the SST39SF040 integration procedure in the repository to verify read, erase, program, and verify on each platform.
                   NOTES
                   fi
 

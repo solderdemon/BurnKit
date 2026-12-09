@@ -15,7 +15,7 @@ BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `mini
 | Diagnostics | SRAM tests for 18 parts. The AS6C4008-55PCN, AS6C62256-55PCN, and AS6C6264-55PCN are validated on hardware; the others are pending. Logic IC tests for 319 logic part names on the T48 are Experimental, 38 of them from [generated profiles](tools/logic-profiles) that add to or correct the vendored catalog, with per-vector and per-pin results and auto-find for unmarked parts; only the 74148 has been run on hardware. A Diagnostics dialog, opened from the status bar without selecting a chip, shows the connected programmer and runs the T48 self-test with an empty socket, reporting each test and pin driver; it has not been run on hardware. |
 | Files | BIN, Intel HEX, and S-Record open and save, with an address and gap preview, and JEDEC for PLDs. |
 | Workspace | Chip picker with type filters, hex view with byte selection, image-versus-dump comparison, byte inspector, chip inspector, socket placement diagram, adapter guidance, activity panel, and a hardware-free demo mode. |
-| Packaging | An unsigned Apple Silicon DMG builds and runs. Signing and notarization are open. |
+| Packaging | An unsigned Apple Silicon DMG builds and runs. The release workflow signs and notarizes it once the Apple secrets are set; no signed build has run yet. |
 
 See the [T48 integration record](docs/t48-integration.md) and the [macOS qualification record](docs/macos-release-qualification.md) for the hardware evidence.
 
@@ -77,8 +77,8 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [x] Validate the SRAM tests on the AS6C62256-55PCN and AS6C6264-55PCN. Reported by the operator on 2026-12-09; see the [record](docs/t48-integration.md#sram-test-on-the-as6c62256-and-as6c6264).
 - [ ] Record a hardware validation of the ATF PLD profiles, which are enabled without one.
 - [ ] Close the open safety checks: a physical chip ID mismatch and a second simultaneous job must both be rejected before any destructive phase. In: scripted tests that an ID mismatch stops Erase and Program before any erase, unprotect, or write command, and that a second job is refused while the first holds the programmer. Pending: both on a physical T48 with the packaged app.
-- [ ] Sign, notarize, and staple the macOS build, then repeat the full cycle from a fresh download.
-- [ ] Settle licensing and notices (see [Selling BurnKit](#selling-burnkit)).
+- [ ] Sign, notarize, and staple the macOS build, then repeat the full cycle from a fresh download. In: the release workflow signs the app and DMG, notarizes and staples both, and checks them with Gatekeeper when the six Apple secrets are set. Pending: a Developer ID certificate, a signed run, and the full cycle from a fresh download.
+- [ ] Settle licensing and notices (see [Selling BurnKit](#selling-burnkit)). In: BurnKit is GPL-3.0-or-later, and generated third-party notices for every bundled Rust crate and npm package ship in the app, checked in CI. Pending: the legal review of the catalog data and the notices.
 
 ### 3. Full T48 catalog
 

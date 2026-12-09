@@ -1,6 +1,7 @@
 {
     "name": "burnkit",
     "private": true,
+    "license": "GPL-3.0-or-later",
     "version": "0.1.0",
     "type": "module",
     "scripts": {
@@ -12,8 +13,9 @@
         "format": "biome format --write . && cargo fmt --manifest-path src-tauri/Cargo.toml",
         "format:check": "biome format . && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
         "lint": "biome lint . && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- --no-deps -D warnings",
-        "check": "bun run format:check && bun run lint && bun run logic-profiles --check && bun run build",
+        "check": "bun run format:check && bun run lint && bun run logic-profiles --check && bun run notices --check && bun run build",
         "logic-profiles": "bun tools/logic-profiles/generate.ts",
+        "notices": "bun tools/notices/generate.ts",
         "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --workspace --locked"
     },
     "dependencies": {

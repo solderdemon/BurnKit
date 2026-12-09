@@ -64,4 +64,19 @@ A supported USB programmer is needed for real operations. To try the interface w
 
 Push a version tag such as `v0.1.0` to run the [Release workflow](https://github.com/solderdemon/BurnKit/actions/workflows/release.yml). When all builds succeed, the workflow links to a draft in [GitHub Releases](https://github.com/solderdemon/BurnKit/releases). It contains a universal macOS DMG, Debian packages and AppImages for Linux x64 and ARM64, and Windows setup executables for x64 and ARM64. To build installers from a branch, run the workflow manually and download the packages from the run's artifacts.
 
-These packages are for manual testing. macOS and Windows builds lack release signing, and the macOS build is not notarized. The packages do not install USB drivers or Linux device permissions. On Windows, start with the existing XGPro driver. On Linux, the user needs USB access to `a466:0a53`, the ID used by the T48. Follow the [T48 integration record](docs/t48-integration.md) to check the installed application with a programmer.
+These packages are for manual testing. Windows builds lack release signing. The macOS app and DMG are signed with a Developer ID, notarized, and stapled when the repository has these Actions secrets; with none of them the build is unsigned:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE` | The Developer ID Application certificate and key, exported as `.p12` and base64-encoded |
+| `APPLE_CERTIFICATE_PASSWORD` | The `.p12` export password |
+| `APPLE_SIGNING_IDENTITY` | The certificate name, such as `Developer ID Application: Name (TEAMID)` |
+| `APPLE_ID` | The Apple ID of the developer account |
+| `APPLE_PASSWORD` | An app-specific password for that Apple ID |
+| `APPLE_TEAM_ID` | The team ID |
+
+A signed build also notarizes and staples the DMG, then checks both signatures, the Gatekeeper assessment, and the stapled tickets before it uploads the DMG. The packages do not install USB drivers or Linux device permissions. On Windows, start with the existing XGPro driver. On Linux, the user needs USB access to `a466:0a53`, the ID used by the T48. Follow the [T48 integration record](docs/t48-integration.md) to check the installed application with a programmer.
+
+## License
+
+BurnKit is licensed under the [GNU General Public License, version 3 or later](LICENSE), as required by the vendored `minipro-core`. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the license of every bundled Rust crate and npm package; regenerate it with `bun run notices` after a dependency change. Both files ship inside the app bundle.
