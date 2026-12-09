@@ -208,7 +208,10 @@ fn previous_allowlist(chip: &Device, operation: JobOperation) -> bool {
         && chip.chip_id == 0xBFB7
         && chip.code_memory_bytes() == 524_288;
     if operation == JobOperation::ReadId && !chip.flags.has_chip_id
-        || operation == JobOperation::LogicTest
+        || matches!(
+            operation,
+            JobOperation::LogicTest | JobOperation::ReadConfig | JobOperation::WriteConfig
+        )
     {
         return false;
     }

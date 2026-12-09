@@ -6,6 +6,7 @@ use crate::buffers::{BufferMetadata, compare::Run};
 use crate::chip_jobs::logic::{AutoFindReport, LogicReport};
 use crate::chip_jobs::self_test::SelfTestReport;
 use crate::chip_jobs::spi_detect::SpiDetectReport;
+use crate::mcu_config::{ConfigValue, ConfigWrite};
 pub use crate::memory_region::MemoryRegion;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,6 +29,9 @@ pub enum JobOperation {
     CheckContacts,
     /// A logic IC against its catalog test vectors.
     LogicTest,
+    /// The fuse words, user IDs, and lock bits of an MCU.
+    ReadConfig,
+    WriteConfig,
 }
 
 impl JobOperation {
@@ -36,7 +40,7 @@ impl JobOperation {
     }
 
     pub fn is_destructive(self) -> bool {
-        matches!(self, Self::Program | Self::Erase)
+        matches!(self, Self::Program | Self::Erase | Self::WriteConfig)
     }
 }
 
@@ -58,6 +62,9 @@ pub struct JobRequest {
     /// The steps of a Program job. `None` runs all of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub program: Option<ProgramOptions>,
+    /// The values of a Write Config job.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<ConfigWrite>,
 }
 
 /// The steps around the write of a Program job, in the order they run.
@@ -155,6 +162,8 @@ pub enum JobResult {
     SpiDetect(SpiDetectReport),
     /// The programmer self-test, per test group and pin driver.
     SelfTest(SelfTestReport),
+    /// The configuration of an MCU, as read or as read back after a write.
+    Configuration(ConfigReport),
     VerificationMismatch {
         address: Option<u64>,
         expected: Option<u8>,
@@ -166,6 +175,24 @@ pub enum JobResult {
         requires_reconnect: bool,
         check_placement: bool,
     },
+}
+
+/// The configuration words the chip returned. After a write, `written`
+/// names the words written and `unset` those that read back otherwise.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigReport {
+    pub values: Vec<ConfigValue>,
+    pub written: Vec<String>,
+    pub unset: Vec<UnsetWord>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnsetWord {
+    pub name: String,
+    pub expected: u16,
+    pub actual: u16,
 }
 
 /// What a pin contact check measured.
@@ -255,6 +282,7 @@ mod tests {
             confirmed: true,
             passes: None,
             program: None,
+            config: None,
         };
         let json = serde_json::to_value(&request).unwrap();
         assert_eq!(json["chipName"], "example (DIP8)");

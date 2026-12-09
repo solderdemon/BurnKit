@@ -16,6 +16,7 @@ fn jobs_are_unavailable_on_unqualified_models() {
         confirmed: false,
         passes: None,
         program: None,
+        config: None,
     };
     assert!(validate_request(&request, ModelProfile::new(ProgrammerModel::T48)).is_ok());
     for model in [
@@ -42,6 +43,7 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
         confirmed: false,
         passes: None,
         program: None,
+        config: None,
     };
     assert!(validate_request(&request, t48).is_ok());
     request.operation = JobOperation::Program;
@@ -140,6 +142,7 @@ fn request(chip_name: &str, operation: JobOperation, region: MemoryRegion) -> Jo
         confirmed: operation.is_destructive(),
         passes: None,
         program: None,
+        config: None,
     }
 }
 
@@ -383,4 +386,61 @@ fn the_eeprom_takes_read_verify_and_program_without_an_erase() {
             "{name}"
         );
     }
+}
+
+fn rejection_message(result: Result<(), JobRejection>) -> String {
+    match result {
+        Err(JobRejection::InvalidRequest { message } | JobRejection::Unavailable { message }) => {
+            message
+        }
+        other => panic!("expected a rejection, got {other:?}"),
+    }
+}
+
+#[test]
+fn write_config_carries_its_values_and_confirms_risky_changes() {
+    use crate::mcu_config::{ACCESS_RISK_UNCONFIRMED, ConfigValue, ConfigWrite};
+    const MCU: &str = "ATMEGA328P@DIP28";
+    let value = |name: &str, value| ConfigValue {
+        name: name.into(),
+        value,
+    };
+    let observed = vec![
+        value("lfuse", 0x62),
+        value("hfuse", 0xd9),
+        value("efuse", 0xff),
+        value("lock", 0xff),
+    ];
+    let write = |proposed, access_risk_confirmed| ConfigWrite {
+        observed: observed.clone(),
+        proposed,
+        access_risk_confirmed,
+    };
+
+    assert!(admitted(&request(MCU, JobOperation::ReadConfig, MemoryRegion::Code)).is_ok());
+    let mut job = request(MCU, JobOperation::WriteConfig, MemoryRegion::Code);
+    assert!(admitted(&job).is_err(), "no values");
+    job.config = Some(write(vec![value("efuse", 0xfd)], false));
+    assert!(admitted(&job).is_ok(), "efuse is not risky");
+    job.confirmed = false;
+    assert!(admitted(&job).is_err(), "unconfirmed write");
+    job.confirmed = true;
+    job.config = Some(write(vec![value("hfuse", 0x59)], false));
+    assert_eq!(rejection_message(admitted(&job)), ACCESS_RISK_UNCONFIRMED);
+    job.config = Some(write(vec![value("hfuse", 0x59)], true));
+    assert!(admitted(&job).is_ok());
+    job.region = MemoryRegion::Data;
+    assert!(admitted(&job).is_err(), "not a memory region job");
+
+    let mut read = request(MCU, JobOperation::Read, MemoryRegion::Code);
+    read.config = job.config.clone();
+    assert!(admitted(&read).is_err(), "values on a read");
+    assert!(
+        admitted(&request(
+            QUALIFIED_CHIP,
+            JobOperation::ReadConfig,
+            MemoryRegion::Code
+        ))
+        .is_err()
+    );
 }

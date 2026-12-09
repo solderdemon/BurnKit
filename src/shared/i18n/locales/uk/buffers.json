@@ -107,5 +107,6 @@
     "stableDump": "Стабільний · проходів: {{count}}",
     "stableDumpHint": "Однакових проходів: {{count}}",
     "eeprom": "EEPROM",
-    "region": "Регіон пам’яті"
+    "region": "Регіон пам’яті",
+    "config": "Конфігурація"
 }

@@ -7,7 +7,7 @@ use std::sync::{Arc, atomic::Ordering};
 
 use minipro_core::{MiniproHandle, device::Device, error::MiniproError, operations};
 
-use super::{ChipOutcome, ChipTarget, contacts, logic, stable, updates::JobUpdates};
+use super::{ChipOutcome, ChipTarget, config, contacts, logic, stable, updates::JobUpdates};
 use crate::{
     jobs::{JobOperation, JobPhase, JobResult, MemoryRegion},
     pld,
@@ -74,6 +74,9 @@ pub(super) fn transfer(
     };
 
     match operation {
+        JobOperation::ReadConfig | JobOperation::WriteConfig => {
+            config::run(handle, target, updates, target_may_have_changed)
+        }
         JobOperation::Read => stable::read_region(
             updates,
             target.passes,

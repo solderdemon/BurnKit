@@ -14,6 +14,7 @@ import {
     Pulse,
     Selection,
     SidebarSimple,
+    SlidersHorizontal,
     Stack,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -36,6 +37,8 @@ const operationIcons: Record<JobOperation, Icon> = {
     erase: Eraser,
     checkContacts: PlugsConnected,
     logicTest: Pulse,
+    readConfig: SlidersHorizontal,
+    writeConfig: SlidersHorizontal,
 };
 
 function isFullscreen() {

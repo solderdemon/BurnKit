@@ -3,6 +3,7 @@
 
 use crate::chip_jobs::logic::{self, LogicDetail};
 use crate::jobs::{JobOperation, MemoryRegion};
+use crate::mcu_config::{self, ConfigField};
 use crate::model_profile::{ConnectedModel, ModelProfile};
 use crate::support::{
     self, ChipSupport, SupportSummary, ZifPlacement,
@@ -48,6 +49,8 @@ pub struct ChipDetail {
     capabilities: ChipCapabilities,
     /// The test vectors and power pins of a logic IC.
     logic: Option<LogicDetail>,
+    /// The configuration words of an MCU that Read Config can read.
+    configuration: Option<Vec<ConfigField>>,
 }
 
 #[derive(Serialize)]
@@ -103,6 +106,8 @@ struct ChipCapabilities {
     verify: ActionAvailability,
     check_contacts: ActionAvailability,
     logic_test: ActionAvailability,
+    read_config: ActionAvailability,
+    write_config: ActionAvailability,
 }
 
 #[derive(Serialize)]
@@ -150,6 +155,8 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         verify: action(JobOperation::Verify),
         check_contacts: action(JobOperation::CheckContacts),
         logic_test: action(JobOperation::LogicTest),
+        read_config: action(JobOperation::ReadConfig),
+        write_config: action(JobOperation::WriteConfig),
     };
     ChipDetail {
         programmer_model: profile.model().to_string(),
@@ -181,6 +188,8 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         support: support.summary(),
         capabilities,
         logic: logic::detail(&chip),
+        configuration: mcu_config::layout(&chip)
+            .filter(|_| support.allows(JobOperation::ReadConfig)),
         name: chip.name,
         manufacturer: chip.manufacturer,
     }

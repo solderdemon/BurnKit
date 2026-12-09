@@ -34,6 +34,7 @@ import BlankField, { hasBlankField } from "./hex/BlankField";
 import HexView from "./hex/HexView";
 import ImportPreviewDialog from "./ImportPreviewDialog";
 import SaveImageDialog from "./SaveImageDialog";
+import RegionSwitch, { type MemoryView } from "./RegionSwitch";
 import { useBufferNavigation } from "./useBufferNavigation";
 import { useImageFiles } from "./useImageFiles";
 import "./buffers.css";
@@ -47,7 +48,7 @@ export default function BufferWorkspace({
     ref,
     chip,
     region,
-    onRegion,
+    onView,
     demo,
     demoImage,
     modalOpen,
@@ -62,7 +63,7 @@ export default function BufferWorkspace({
     chip: ChipDetail | null;
     /** The code memory or, on a chip that has one, the EEPROM. */
     region: MemoryRegion;
-    onRegion: (region: MemoryRegion) => void;
+    onView: (view: MemoryView) => void;
     demo: boolean;
     demoImage: DemoImage;
     modalOpen: boolean;
@@ -182,27 +183,13 @@ export default function BufferWorkspace({
                             {t("buffers.chipDump")}
                         </button>
                     </fieldset>
-                    {chip?.dataMemoryBytes && (
-                        <fieldset
-                            className="buffer-switch"
-                            aria-label={t("buffers.region")}
-                        >
-                            {(["code", "data"] as const).map((option) => (
-                                <button
-                                    key={option}
-                                    type="button"
-                                    aria-pressed={region === option}
-                                    disabled={blocked}
-                                    onClick={() => onRegion(option)}
-                                >
-                                    {t(
-                                        option === "data"
-                                            ? "buffers.eeprom"
-                                            : "buffers.code",
-                                    )}
-                                </button>
-                            ))}
-                        </fieldset>
+                    {chip && (
+                        <RegionSwitch
+                            chip={chip}
+                            view={region === "data" ? "data" : "code"}
+                            disabled={blocked}
+                            onView={onView}
+                        />
                     )}
                     <CompareButton
                         blockedReason={comparing.blockedReason}

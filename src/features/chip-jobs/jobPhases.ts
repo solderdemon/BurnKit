@@ -45,6 +45,8 @@ export function phaseDetail(
             if (operation === "blankCheck")
                 return t("operations.checkingForProgrammedBytes");
             if (operation === "logicTest") return t("logic.applyingVectors");
+            if (operation === "readConfig" || operation === "writeConfig")
+                return t("config.readingConfiguration");
             return pass && passCount
                 ? t("operations.readingPass", { pass, count: passCount })
                 : t(
@@ -53,6 +55,7 @@ export function phaseDetail(
                           : "operations.readingCodeMemory",
                   );
         case "verification":
+            if (operation === "writeConfig") return t("config.readingBack");
             // Without a byte count, verification is the blank check after an erase.
             return bytesTotal === null
                 ? t("operations.checkingErasedCodeMemory")

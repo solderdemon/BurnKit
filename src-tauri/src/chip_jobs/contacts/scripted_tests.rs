@@ -117,6 +117,7 @@ fn run(transport: &ScriptedTransport, chip: Device, operation: JobOperation) -> 
         region: crate::jobs::MemoryRegion::Code,
         passes: None,
         program: Default::default(),
+        config: None,
         model: ProgrammerModel::T48,
         library_write_sequence: false,
     };
@@ -280,6 +281,7 @@ fn check_request(chip_name: &str) -> JobRequest {
         confirmed: false,
         passes: None,
         program: None,
+        config: None,
     }
 }
 

@@ -13,6 +13,7 @@ import type {
 
 import { demoBlankCrc32 } from "../buffers/bufferClient";
 import { demoLogicReport } from "../logic-test/logicTest";
+import { simulateConfig } from "../mcu-config/mcuConfig";
 import { demoContactReport } from "./contactCheck";
 import { simulateStableRead } from "./stableRead";
 
@@ -25,6 +26,8 @@ export const operationLabels: Record<JobOperation, string> = {
     erase: "Erase",
     checkContacts: "Check Contacts",
     logicTest: "Logic Test",
+    readConfig: "Read Config",
+    writeConfig: "Write Config",
 };
 
 export type DemoResponse =
@@ -236,6 +239,15 @@ export async function simulateChipJob(
             expected: 0xbfb7,
             observed: scenario === "wrongId" ? 0xbfb6 : 0xbfb7,
             matches: scenario !== "wrongId",
+        };
+    }
+    if (operation === "readConfig" || operation === "writeConfig") {
+        await step("transfer");
+        if (operation === "writeConfig") await step("verification");
+        await step("cleanup");
+        return {
+            kind: "configuration",
+            ...simulateConfig(request, scenario === "mismatch"),
         };
     }
     if (request.passes) {

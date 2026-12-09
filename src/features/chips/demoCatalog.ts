@@ -4,6 +4,7 @@ import type {
     ActionAvailability,
     CatalogEntry,
     ChipDetail,
+    ConfigField,
     SupportSummary,
 } from "../../shared/contracts";
 import {
@@ -42,7 +43,45 @@ interface DemoPart extends Omit<CatalogEntry, "support"> {
     clearsWriteProtection?: boolean;
     /** A logic IC, opened for its test by the T48 logic rule. */
     logic?: boolean;
+    /** An MCU's configuration words. */
+    configuration?: ConfigField[];
 }
+
+/** The ATmega328P words as the catalog's avr_11 configuration gives them. */
+const atmegaConfiguration: ConfigField[] = [
+    {
+        name: "lfuse",
+        section: "fuse",
+        mask: 0xff,
+        default: 0x62,
+        digits: 2,
+        risk: "clockSource",
+    },
+    {
+        name: "hfuse",
+        section: "fuse",
+        mask: 0xff,
+        default: 0xd9,
+        digits: 2,
+        risk: "programmingAccess",
+    },
+    {
+        name: "efuse",
+        section: "fuse",
+        mask: 0x07,
+        default: 0xf8,
+        digits: 2,
+        risk: null,
+    },
+    {
+        name: "lock",
+        section: "lock",
+        mask: 0x3f,
+        default: 0xff,
+        digits: 2,
+        risk: "lockBits",
+    },
+];
 
 const parts: DemoPart[] = [
     {
@@ -122,6 +161,7 @@ const parts: DemoPart[] = [
         pins: 28,
         expectedId: 0x1e950f,
         eepromBytes: 1024,
+        configuration: atmegaConfiguration,
     },
     {
         name: "ATF750C@DIP24",
@@ -226,6 +266,10 @@ export function demoChip({
               ? blocked(part.noWrite)
               : enabled;
     const adapterPackage = part?.adapterPackage ?? null;
+    const configuration = supported ? (part?.configuration ?? null) : null;
+    const noConfiguration = supported
+        ? "No configuration words."
+        : (support.reason ?? unavailable.reason);
     return {
         name,
         manufacturer,
@@ -266,7 +310,10 @@ export function demoChip({
                 logic && supported
                     ? enabled
                     : blocked(support.reason ?? reasons.unsupported),
+            readConfig: configuration ? enabled : blocked(noConfiguration),
+            writeConfig: configuration ? enabled : blocked(noConfiguration),
         },
+        configuration,
         logic: logic
             ? {
                   vectorCount: demoVectors.length,

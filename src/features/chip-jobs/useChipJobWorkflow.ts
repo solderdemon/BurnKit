@@ -6,6 +6,8 @@ import type {
     BufferList,
     BufferMetadata,
     ChipDetail,
+    ConfigReport,
+    ConfigWrite,
     JobOperation,
     JobProgress,
     JobRequest,
@@ -25,6 +27,7 @@ import {
     simulateChipJob,
 } from "./chipJobs";
 import { failingPinsLabel, logicSummary } from "../logic-test/logicTest";
+import { configSummary } from "../mcu-config/mcuConfig";
 import { contactSummary } from "./contactCheck";
 import { phaseDetail, preflightDetail } from "./jobPhases";
 import { unstableSummary } from "./stableRead";
@@ -39,6 +42,8 @@ export interface RunOptions {
     passes?: number;
     /** The steps of a Program job. */
     program?: ProgramOptions;
+    /** The values of a Write Config job. */
+    config?: ConfigWrite;
 }
 
 /** A programming log line: the seconds since the job started, and what began. */
@@ -100,6 +105,10 @@ export function useChipJobWorkflow({
     const [programState, setProgramState] = useState<Activity["state"]>();
     const [programCount, setProgramCount] = useState(0);
     const [logicReport, setLogicReport] = useState<LogicReport | null>(null);
+    /** The last configuration read from or written to a chip, by name. */
+    const [configReport, setConfigReport] = useState<
+        (ConfigReport & { chipName: string }) | null
+    >(null);
     const blockedReason = busy
         ? t("operations.theProgrammerIsBusy")
         : !chip
@@ -135,10 +144,13 @@ export function useChipJobWorkflow({
     async function runOperation(
         operation: JobOperation,
         image: BufferMetadata | null,
-        { confirmed = false, passes, program }: RunOptions = {},
+        { confirmed = false, passes, program, config }: RunOptions = {},
     ) {
         if (!chip || operationBlock(operation, image)) return;
-        const destructive = operation === "program" || operation === "erase";
+        const destructive =
+            operation === "program" ||
+            operation === "erase" ||
+            operation === "writeConfig";
         const request: JobRequest = {
             operation,
             chipName: chip.name,
@@ -153,6 +165,7 @@ export function useChipJobWorkflow({
             confirmed,
             ...(passes ? { passes } : {}),
             ...(program ? { program } : {}),
+            ...(config ? { config } : {}),
         };
         const programming = operation === "program";
         const preflight = preflightDetail(operation, t);
@@ -258,6 +271,16 @@ export function useChipJobWorkflow({
                             badPins: report.failingPins,
                             badPinsLabel: failingPinsLabel,
                         });
+                    break;
+                }
+                case "configuration": {
+                    const { kind: _, ...report } = result;
+                    setConfigReport({ ...report, chipName: chip.name });
+                    finish(
+                        configSummary(report, operation === "writeConfig", t),
+                        report.unset.length > 0 ? "error" : "success",
+                        false,
+                    );
                     break;
                 }
                 case "logicAutoFind":
@@ -424,6 +447,7 @@ export function useChipJobWorkflow({
         setProgramCount,
         logicReport,
         setLogicReport,
+        configReport,
         chipBlock,
         operationBlock,
         runOperation,

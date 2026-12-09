@@ -6,6 +6,7 @@ import BufferWorkspace, {
     type BufferWorkspaceHandle,
 } from "../features/buffers/BufferWorkspace";
 import ByteInspector from "../features/buffers/inspector/ByteInspector";
+import type { MemoryView } from "../features/buffers/RegionSwitch";
 import ConfirmationDialog from "../features/chip-jobs/ConfirmationDialog";
 import StableReadDialog from "../features/chip-jobs/StableReadDialog";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
@@ -23,6 +24,7 @@ import SramInspector from "../features/diagnostics/SramInspector";
 import SramWorkspace from "../features/diagnostics/SramWorkspace";
 import AutoFindDialog from "../features/logic-test/AutoFindDialog";
 import LogicWorkspace from "../features/logic-test/LogicWorkspace";
+import ConfigWorkspace from "../features/mcu-config/ConfigWorkspace";
 import { useAutoFind } from "../features/logic-test/useAutoFind";
 import DiagnosticsDialog from "../features/self-test/DiagnosticsDialog";
 import SpiDetectDialog from "../features/spi-detect/SpiDetectDialog";
@@ -60,9 +62,14 @@ function App() {
         () => !demo && !firstLaunchDismissed(),
     );
     const [chip, setChip] = useState<ChipDetail | null>(null);
-    const [chosenRegion, setRegion] = useState<MemoryRegion>("code");
-    // The EEPROM stays selected only while the chip has one.
-    const region = chip?.dataMemoryBytes ? chosenRegion : "code";
+    const [chosenView, setView] = useState<MemoryView>("code");
+    // The EEPROM and the configuration stay selected only while the chip has them.
+    const view =
+        (chosenView === "data" && chip?.dataMemoryBytes) ||
+        (chosenView === "config" && chip?.configuration)
+            ? chosenView
+            : "code";
+    const region: MemoryRegion = view === "data" ? "data" : "code";
     const [sram, setSram] = useState<SramEntry | null>(null);
     const [sramTestOpen, setSramTestOpen] = useState(false);
     const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -142,6 +149,7 @@ function App() {
         setProgramCount,
         logicReport,
         setLogicReport,
+        configReport,
         chipBlock,
         operationBlock,
         runOperation,
@@ -169,7 +177,7 @@ function App() {
     function selectChip(detail: ChipDetail) {
         if (detail.name !== chip?.name) {
             setProgramCount(0);
-            setRegion("code");
+            setView("code");
         }
         setSram(null);
         setChip(detail);
@@ -346,12 +354,34 @@ function App() {
                         blockedReason={operationBlock("logicTest", null)}
                         onRun={() => void runOperation("logicTest", null)}
                     />
+                ) : view === "config" && chip?.configuration ? (
+                    <ConfigWorkspace
+                        key={chip.name}
+                        chip={chip}
+                        fields={chip.configuration}
+                        report={
+                            configReport?.chipName === chip.name
+                                ? configReport
+                                : null
+                        }
+                        running={chipJobActive}
+                        readBlocked={operationBlock("readConfig", null)}
+                        writeBlocked={operationBlock("writeConfig", null)}
+                        onView={setView}
+                        onRead={() => void runOperation("readConfig", null)}
+                        onWrite={(config) =>
+                            void runOperation("writeConfig", null, {
+                                confirmed: true,
+                                config,
+                            })
+                        }
+                    />
                 ) : (
                     <BufferWorkspace
                         ref={bufferWorkspace}
                         chip={chip}
                         region={region}
-                        onRegion={setRegion}
+                        onView={setView}
                         demo={demo}
                         demoImage={demoImage}
                         modalOpen={modalOpen}

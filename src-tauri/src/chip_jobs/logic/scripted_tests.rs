@@ -149,6 +149,7 @@ fn test_7400(faults: Vec<(usize, Fault)>) -> (JobResult, ScriptedTransport) {
         region: crate::jobs::MemoryRegion::Code,
         passes: None,
         program: Default::default(),
+        config: None,
         model: ProgrammerModel::T48,
         library_write_sequence: false,
     };

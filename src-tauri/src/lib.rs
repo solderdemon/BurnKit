@@ -7,6 +7,7 @@ mod image_format;
 mod jedec;
 pub mod jobs;
 mod logic_catalog;
+mod mcu_config;
 mod memory_region;
 mod model_profile;
 mod pld;

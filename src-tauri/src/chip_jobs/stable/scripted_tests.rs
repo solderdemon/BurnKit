@@ -117,6 +117,7 @@ fn run_read(transport: ScriptedTransport, passes: Option<u8>, buffers: &BufferSt
         region: crate::jobs::MemoryRegion::Code,
         passes,
         program: Default::default(),
+        config: None,
         model: ProgrammerModel::T48,
         library_write_sequence: false,
     };

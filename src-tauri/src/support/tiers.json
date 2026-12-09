@@ -407,7 +407,9 @@
                 "blankCheck",
                 "verify",
                 "erase",
-                "program"
+                "program",
+                "readConfig",
+                "writeConfig"
             ],
             "familyDefault": true
         },

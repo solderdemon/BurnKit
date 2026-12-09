@@ -1,0 +1,150 @@
+.config {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+}
+.config-title {
+    margin: 0;
+    font: 600 12px var(--mono);
+    overflow-wrap: anywhere;
+}
+.config-status {
+    margin: 0;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted-text);
+    font-size: 12px;
+}
+.config-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px 12px 16px;
+}
+.config-table,
+.config-changes {
+    width: 100%;
+    border-collapse: collapse;
+}
+.config-table {
+    max-width: 760px;
+}
+.config-changes {
+    margin: 0 0 12px;
+}
+.config-table th,
+.config-table td,
+.config-changes th,
+.config-changes td {
+    padding: 0 10px;
+    height: 44px;
+    border-bottom: 1px solid var(--line);
+    font: 12px var(--mono);
+    text-align: left;
+    white-space: nowrap;
+}
+.config-changes th,
+.config-changes td {
+    height: 36px;
+}
+.config-table th:first-child,
+.config-table td:first-child,
+.config-changes th:first-child,
+.config-changes td:first-child {
+    padding-left: 0;
+}
+.config-table thead th,
+.config-changes thead th {
+    height: 28px;
+    color: var(--muted-text);
+    font:
+        500 11px system-ui,
+        sans-serif;
+}
+.config-table tbody th,
+.config-changes tbody th {
+    font-weight: 600;
+}
+.config-name {
+    display: block;
+}
+.config-section {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted-text);
+    font:
+        11px system-ui,
+        sans-serif;
+}
+.config-muted {
+    color: var(--muted-text);
+}
+.config-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.config-field {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--control);
+    color: var(--muted-text);
+    font: 12px var(--mono);
+    transition:
+        border-color 120ms,
+        box-shadow 120ms;
+}
+.config-field:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-tint);
+}
+.config-field input {
+    min-width: 0;
+    padding: 0 0 0 1px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-transform: uppercase;
+}
+.config-field:has(input:disabled) {
+    background: var(--panel);
+}
+.config-field:has(input[aria-invalid="true"]) {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+.config-table tr[data-changed="true"] .config-field {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+}
+.config-table tr[data-changed="true"] .config-field input {
+    color: var(--accent-text);
+    font-weight: 600;
+}
+.config-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    color: var(--danger-text);
+    font:
+        500 11px system-ui,
+        sans-serif;
+}
+.config-badge[data-risk="clockSource"] {
+    background: color-mix(in srgb, var(--warning-text) 14%, transparent);
+    color: var(--warning-text);
+}
+.config-table tr[data-unset="true"] .config-name {
+    color: var(--danger-text);
+}

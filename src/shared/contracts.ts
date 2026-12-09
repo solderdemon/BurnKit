@@ -13,7 +13,9 @@ export type JobOperation =
     | "program"
     | "erase"
     | "checkContacts"
-    | "logicTest";
+    | "logicTest"
+    | "readConfig"
+    | "writeConfig";
 export type ConnectionMethod = "zif" | "icsp";
 export type JobPhase =
     | "preflight"
@@ -38,6 +40,44 @@ export interface JobRequest {
     passes?: number;
     /** The steps of a Program job; all of them when not set. */
     program?: ProgramOptions;
+    /** The values of a Write Config job. */
+    config?: ConfigWrite;
+}
+
+export type ConfigSection = "fuse" | "userId" | "lock";
+/** Why changing a configuration word can leave the chip unprogrammable. */
+export type ConfigRisk = "lockBits" | "programmingAccess" | "clockSource";
+
+/** A configuration word of an MCU, by its catalog name. */
+export interface ConfigField {
+    name: string;
+    section: ConfigSection;
+    /** The bits of the word the chip uses. */
+    mask: number;
+    default: number | null;
+    /** Hex digits: 2 for a byte, 4 for a PIC word. */
+    digits: number;
+    risk: ConfigRisk | null;
+}
+
+export interface ConfigValue {
+    name: string;
+    value: number;
+}
+
+export interface ConfigWrite {
+    /** The values the user saw; the chip must still hold them. */
+    observed: ConfigValue[];
+    /** The words to change. */
+    proposed: ConfigValue[];
+    accessRiskConfirmed: boolean;
+}
+
+/** The words the chip returned; after a write, what was written and what did not take. */
+export interface ConfigReport {
+    values: ConfigValue[];
+    written: string[];
+    unset: { name: string; expected: number; actual: number }[];
 }
 
 /** The steps around the write of a Program job, in the order they run. */
@@ -226,6 +266,7 @@ export type JobResult =
     | ({ kind: "logicAutoFind" } & AutoFindReport)
     | ({ kind: "spiDetect" } & SpiDetectReport)
     | ({ kind: "selfTest" } & SelfTestReport)
+    | ({ kind: "configuration" } & ConfigReport)
     | {
           kind: "verificationMismatch";
           address: number | null;
@@ -364,9 +405,13 @@ export interface ChipDetail extends ChipIdentity {
         verify: ActionAvailability;
         checkContacts: ActionAvailability;
         logicTest: ActionAvailability;
+        readConfig: ActionAvailability;
+        writeConfig: ActionAvailability;
     };
     /** The test vectors and power pins of a logic IC. */
     logic: LogicDetail | null;
+    /** The configuration words of an MCU that can be read. */
+    configuration: ConfigField[] | null;
 }
 
 export interface LogicDetail {

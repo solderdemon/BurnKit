@@ -25,6 +25,8 @@ pub enum Operation {
     Erase,
     SramTest,
     LogicTest,
+    ReadConfig,
+    WriteConfig,
 }
 
 impl Operation {
@@ -39,6 +41,8 @@ impl Operation {
             JobOperation::Program => Self::Program,
             JobOperation::Erase => Self::Erase,
             JobOperation::LogicTest => Self::LogicTest,
+            JobOperation::ReadConfig => Self::ReadConfig,
+            JobOperation::WriteConfig => Self::WriteConfig,
             JobOperation::CheckContacts => return None,
         })
     }

@@ -141,6 +141,7 @@ pub(super) fn run_in(
         region,
         passes: None,
         program,
+        config: None,
         model: ProgrammerModel::T48,
         library_write_sequence: true,
     };

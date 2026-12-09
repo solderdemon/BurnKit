@@ -16,7 +16,10 @@ pub const WRITE_PROTECTION: &str =
     "Write protection not supported yet: Erase and Program unavailable.";
 pub const NO_PIN_CHECK: &str = "No contact check: Erase and Program unavailable.";
 
-pub(super) const CHIP_OPERATIONS: [JobOperation; 7] = [
+pub const NO_CONFIGURATION: &str = "No configuration words.";
+pub const NO_PIN_CHECK_CONFIG: &str = "No contact check: Write Config unavailable.";
+
+pub(super) const CHIP_OPERATIONS: [JobOperation; 9] = [
     JobOperation::ReadId,
     JobOperation::Read,
     JobOperation::BlankCheck,
@@ -24,6 +27,8 @@ pub(super) const CHIP_OPERATIONS: [JobOperation; 7] = [
     JobOperation::Program,
     JobOperation::Erase,
     JobOperation::LogicTest,
+    JobOperation::ReadConfig,
+    JobOperation::WriteConfig,
 ];
 
 #[derive(Clone, Copy)]
@@ -232,6 +237,16 @@ fn chip_limit(
             }
         }
         JobOperation::Read | JobOperation::BlankCheck | JobOperation::Verify => None,
+        JobOperation::ReadConfig | JobOperation::WriteConfig
+            if crate::mcu_config::layout(chip).is_none() =>
+        {
+            Some(NO_CONFIGURATION)
+        }
+        JobOperation::ReadConfig => None,
+        // A write needs the contact gate, as Program and Erase do.
+        JobOperation::WriteConfig => {
+            (!profile.pin_check_gate_applies(chip)).then_some(NO_PIN_CHECK_CONFIG)
+        }
         // Offered by `ChipSupport::resolve` from the other operations.
         JobOperation::CheckContacts => Some(UNSUPPORTED_OPERATION),
         // Answered for every chip above.

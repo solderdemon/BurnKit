@@ -1,5 +1,8 @@
 //! Chip jobs: validation, the programmer transaction, and the result.
 
+mod config;
+#[cfg(test)]
+mod config_scripted_tests;
 mod contacts;
 #[cfg(test)]
 mod default_scripted_tests;
@@ -33,10 +36,11 @@ use crate::{
         ConnectionMethod, JobOperation, JobPhase, JobProgress, JobRejection, JobRequest, JobResult,
         JobStatus, MemoryRegion, ProgramOptions,
     },
+    mcu_config::{self, ConfigWrite},
     model_profile::{ConnectedModel, ModelProfile},
     pld,
     programmer::{HardwareLock, HardwareReservation},
-    support::{self, ChipSupport, UNQUALIFIED_MODEL},
+    support::{self, ChipSupport, NO_CONFIGURATION, UNQUALIFIED_MODEL},
     trace::{JobTrace, JobTraces},
     transaction::{self, TransactionError},
 };
@@ -77,6 +81,22 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
         }));
     }
     stable::validate(request).map_err(invalid_request)?;
+    if request.config.is_some() != (request.operation == JobOperation::WriteConfig) {
+        return Err(invalid_request(if request.config.is_some() {
+            "Configuration values only apply to Write Config."
+        } else {
+            "Write Config needs the observed and proposed values."
+        }));
+    }
+    if matches!(
+        request.operation,
+        JobOperation::ReadConfig | JobOperation::WriteConfig
+    ) && request.region != MemoryRegion::Code
+    {
+        return Err(invalid_request(
+            "The selected memory region does not match the chip.",
+        ));
+    }
     if let Some(options) = request.program {
         if request.operation != JobOperation::Program {
             return Err(invalid_request(
@@ -154,6 +174,10 @@ fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRej
     {
         return Err(invalid_request(NO_ERASE_STEP));
     }
+    if let Some(write) = &request.config {
+        let fields = mcu_config::layout(&chip).ok_or_else(|| invalid_request(NO_CONFIGURATION))?;
+        mcu_config::plan(&fields, write).map_err(invalid_request)?;
+    }
     Ok(Admitted {
         library_write_sequence: support.family_default(),
         chip,
@@ -210,6 +234,7 @@ pub async fn start_job(
         region: request.region,
         passes: request.passes,
         program: request.program.unwrap_or_default(),
+        config: request.config.clone(),
         model: profile.model(),
         library_write_sequence,
     };
@@ -328,6 +353,8 @@ struct ChipTarget {
     /// The pass count of a stable read.
     passes: Option<u8>,
     program: ProgramOptions,
+    /// The values of a Write Config job.
+    config: Option<ConfigWrite>,
     /// The model the request was validated for.
     model: ProgrammerModel,
     /// Restart the transaction after the erase and before the verification

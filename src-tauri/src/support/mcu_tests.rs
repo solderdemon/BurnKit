@@ -29,7 +29,16 @@ fn socket_microcontrollers_are_written_behind_the_contact_check() {
     }
     assert_eq!(
         enabled("ATMEGA328P@DIP28", t48()),
-        [ReadId, Read, BlankCheck, Verify, Program, Erase]
+        [
+            ReadId,
+            Read,
+            BlankCheck,
+            Verify,
+            Program,
+            Erase,
+            ReadConfig,
+            WriteConfig
+        ]
     );
 
     // One-time-programmable parts are programmed without the erase step.
@@ -46,6 +55,8 @@ fn socket_microcontrollers_are_written_behind_the_contact_check() {
     assert!(support.allows(Read));
     assert_eq!(support.reason(&unchecked, Program), NO_PIN_CHECK);
     assert_eq!(support.reason(&unchecked, Erase), NO_PIN_CHECK);
+    // Its catalog entry has no configuration words.
+    assert_eq!(support.reason(&unchecked, ReadConfig), NO_CONFIGURATION);
 
     let in_circuit = chip("PIC18F24J10(ISP)");
     let support = ChipSupport::resolve(&in_circuit, t48());
@@ -100,4 +111,31 @@ fn only_microcontrollers_have_a_data_region() {
     // A PIC16 without data memory has no EEPROM region.
     let no_eeprom = chip("PIC16F54@DIP18");
     assert_eq!(MemoryRegion::Data.bytes(&no_eeprom), None);
+}
+
+#[test]
+fn only_microcontrollers_with_configuration_words_read_them() {
+    use JobOperation::*;
+    let memory = chip("SST39SF040");
+    let support = ChipSupport::resolve(&memory, t48());
+    assert!(!support.allows(ReadConfig) && !support.allows(WriteConfig));
+    for (entry, record) in T48_CATALOG.iter() {
+        let mcu = record.as_ref().unwrap();
+        let support = ChipSupport::resolve(mcu, t48());
+        if support.allows(ReadConfig) {
+            assert_eq!(mcu.chip_type, ChipType::Mcu as u32, "{}", entry.name);
+            assert!(crate::mcu_config::layout(mcu).is_some(), "{}", entry.name);
+        }
+        if support.allows(WriteConfig) {
+            assert!(support.allows(CheckContacts), "{}", entry.name);
+        } else if support.allows(ReadConfig) {
+            // Without a contact check, the configuration is only read.
+            assert_eq!(
+                support.reason(mcu, WriteConfig),
+                chip::NO_PIN_CHECK_CONFIG,
+                "{}",
+                entry.name
+            );
+        }
+    }
 }
