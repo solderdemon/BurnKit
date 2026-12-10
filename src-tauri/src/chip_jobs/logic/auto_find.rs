@@ -195,7 +195,7 @@ pub(super) fn admit(
     profile: ModelProfile,
 ) -> Result<(Vec<Device>, Option<u8>), JobRejection> {
     let unavailable = |message: String| JobRejection::Unavailable { message };
-    if !support::model_is_qualified(profile.model()) {
+    if !support::model_grants(profile.model(), support::Operation::LogicTest) {
         return Err(unavailable(UNQUALIFIED_MODEL.into()));
     }
     let vcc = match &request.supply {

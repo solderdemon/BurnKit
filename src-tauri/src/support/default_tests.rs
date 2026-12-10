@@ -312,3 +312,46 @@ fn family_defaults_must_be_experimental_family_rules() {
         assert!(rules::parse(&file(rule)).is_err(), "{rule}");
     }
 }
+
+#[test]
+fn the_t56_and_t76_open_the_same_families_as_experimental() {
+    use JobOperation::*;
+    for model in [ProgrammerModel::T56, ProgrammerModel::T76] {
+        let profile = ModelProfile::new(model);
+        let flash = find("SST39SF010A", model).unwrap();
+        let support = ChipSupport::resolve(&flash, profile);
+        assert_eq!(
+            support.summary().tier(),
+            SupportTier::Experimental,
+            "{model}"
+        );
+        assert!(support.family_default());
+        for operation in [ReadId, Read, BlankCheck, Verify] {
+            assert!(support.allows(operation), "{model} {operation:?}");
+        }
+        // A write needs the contact gate, which the library runs on the
+        // T76 for some chips and never on the T56.
+        let gated = profile.pin_check_gate_applies(&flash);
+        assert_eq!(support.allows(Program), gated, "{model}");
+        if !gated {
+            assert_eq!(support.reason(&flash, Program), NO_PIN_CHECK);
+        }
+        // The T48 profiles of PLDs, SRAMs, and logic ICs stay on the T48.
+        let pld = find("ATF22V10C", model).unwrap();
+        assert!(enabled_on(&pld, profile).is_empty(), "{model}");
+        assert!(!model_grants(model, Operation::SramTest));
+        assert!(!model_grants(model, Operation::LogicTest));
+    }
+    assert!(
+        !ModelProfile::new(ProgrammerModel::T56)
+            .pin_check_gate_applies(&find("SST39SF010A", ProgrammerModel::T56).unwrap())
+    );
+}
+
+fn enabled_on(chip: &Device, profile: ModelProfile) -> Vec<JobOperation> {
+    let support = ChipSupport::resolve(chip, profile);
+    chip::CHIP_OPERATIONS
+        .into_iter()
+        .filter(|&operation| support.allows(operation))
+        .collect()
+}

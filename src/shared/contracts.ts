@@ -341,6 +341,8 @@ export interface ActionAvailability {
 export interface ZifPlacement {
     socketPins: number;
     chipPinToSocket: number[];
+    /** The lever is at the top of the socket (T56, T76), not the bottom. */
+    leverTop?: boolean;
 }
 
 export type PackageFamily =

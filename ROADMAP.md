@@ -95,14 +95,14 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 
 ### 4. T56
 
-- [ ] Add a first-run step that fetches the T56 algorithm files from the official XGPro installer, verifies them, and stores them in the user's data folder.
-- [ ] Add the 56-pin socket to the placement diagram and the T56 model profile.
+- [ ] Add a first-run step that fetches the T56 algorithm files from the official XGPro installer, verifies them, and stores them in the user's data folder. In: Settings downloads the XGPro installers (or takes them from files), checks them against the library's pinned SHA-256 hashes, and writes `algorithm.xml` to the library's per-user data folder, which the minipro CLI shares; a T56 or T76 job without it is refused with a pointer to Settings. Pending: a real download and a first job on a physical T56.
+- [ ] Add the 56-pin socket to the placement diagram and the T56 model profile. In: the T56 has a 48-pin socket with the lever at the top, which the diagram draws, and the T56 opens the same memory, MCU, and NVRAM families as the T48 as Experimental. Its writes stay off: the library has no T56 contact check, and a write needs one. Pending: a physical T56.
 - [ ] Qualify the families already Verified on the T48, then NAND flash in TSOP-48.
 - [ ] Add NAND handling to the workspace: spare area, bad-block table, and skip policy.
 
 ### 5. T76
 
-- [ ] Add the T76 algorithm setup and model profile, including 1.8 V parts.
+- [ ] Add the T76 algorithm setup and model profile, including 1.8 V parts. In: the same algorithm setup and Experimental families as the T56; writes are on where the library runs the T76 contact check for the chip. Pending: a physical T76, and the 1.8 V parts.
 - [ ] Qualify the families Verified on the T56.
 - [ ] eMMC: partition selection (user area, boot 1, boot 2, RPMB), capacity display, and ISP wiring guidance.
 - [ ] Large images: stream NAND and eMMC data to disk rather than holding them in memory, and raise the 128 MiB image limit.

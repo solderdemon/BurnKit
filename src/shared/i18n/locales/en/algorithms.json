@@ -1,0 +1,14 @@
+{
+    "title": "T56/T76 algorithms",
+    "status": "Installed",
+    "missing": "No",
+    "download": "Download",
+    "update": "Download again",
+    "fromFiles": "From files…",
+    "pickTitle": "XGPro installers",
+    "installers": "XGPro installers",
+    "starting": "Starting…",
+    "downloading": "{{archive}}: {{received}} of {{total}} MiB",
+    "downloadingUnknown": "{{archive}}: {{received}} MiB",
+    "extracting": "{{archive}}: {{done}} of {{total}} algorithms"
+}

@@ -106,7 +106,9 @@ pub struct JobTrace {
 impl JobTrace {
     /// Open the programmer with this trace observing every transfer.
     pub fn open(&self) -> ProgrammerResult<MiniproHandle> {
-        let handle = MiniproHandle::open_observed(self.recorder.clone())?;
+        let mut handle = MiniproHandle::open_observed(self.recorder.clone())?;
+        // The T56 and T76 find each chip's algorithm through these paths.
+        handle.db_paths = Some(crate::support::bundled_database());
         self.recorder.set_programmer(&handle.info, handle.usb.pid());
         Ok(handle)
     }

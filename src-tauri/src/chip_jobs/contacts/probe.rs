@@ -45,6 +45,9 @@ pub async fn probe_socket(
     if !support::model_is_qualified(profile.model()) {
         return Err(support::UNQUALIFIED_MODEL.into());
     }
+    if crate::algorithms::needed(profile.model()) && crate::algorithms::installed().is_none() {
+        return Err(crate::algorithms::MISSING.into());
+    }
     let chip = support::find(&chip_name, profile.model()).map_err(|error| error.to_string())?;
     if !ModelProfile::new(profile.model()).pin_check_gate_applies(&chip) {
         return Ok(ContactOutcome::NotAvailable);
@@ -54,6 +57,7 @@ pub async fn probe_socket(
     tauri::async_runtime::spawn_blocking(move || {
         let _reservation = reservation;
         let mut handle = MiniproHandle::open().map_err(|error| error.to_string())?;
+        handle.db_paths = Some(support::bundled_database());
         if handle.info.model != profile.model() {
             return Err(format!(
                 "Expected a {}. Found {}.",

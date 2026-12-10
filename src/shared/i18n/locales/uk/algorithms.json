@@ -1,0 +1,14 @@
+{
+    "title": "Алгоритми T56/T76",
+    "status": "Встановлено",
+    "missing": "Ні",
+    "download": "Завантажити",
+    "update": "Завантажити знову",
+    "fromFiles": "З файлів…",
+    "pickTitle": "Інсталятори XGPro",
+    "installers": "Інсталятори XGPro",
+    "starting": "Початок…",
+    "downloading": "{{archive}}: {{received}} з {{total}} МіБ",
+    "downloadingUnknown": "{{archive}}: {{received}} МіБ",
+    "extracting": "{{archive}}: {{done}} з {{total}} алгоритмів"
+}

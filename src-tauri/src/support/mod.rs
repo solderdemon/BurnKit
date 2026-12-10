@@ -18,7 +18,8 @@ use minipro_core::{
     device::{Device, ProgrammerModel},
     error::MiniproError,
 };
-use rules::{Match, Operation, Rule};
+pub use rules::Operation;
+use rules::{Match, Rule};
 use serde::Serialize;
 use std::{collections::HashMap, sync::LazyLock};
 
@@ -82,6 +83,13 @@ fn chip_job_rules(model: ProgrammerModel) -> impl Iterator<Item = &'static Rule>
     RULES
         .iter()
         .filter(move |rule| rule.model == model && rule.grants_chip_jobs())
+}
+
+/// Whether any rule of this model grants the operation.
+pub fn model_grants(model: ProgrammerModel, operation: Operation) -> bool {
+    RULES
+        .iter()
+        .any(|rule| rule.model == model && rule.grants(operation))
 }
 
 /// Whether any chip operation is enabled on this model.
@@ -150,7 +158,7 @@ pub fn bundled_database() -> DatabasePaths {
             "../../vendor/minipro-core/embedded/infoic.xml.gz"
         )),
         logicic: crate::logic_catalog::bundled(),
-        algorithms: None,
+        algorithms: crate::algorithms::installed(),
     }
 }
 

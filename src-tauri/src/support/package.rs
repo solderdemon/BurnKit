@@ -14,6 +14,8 @@ use crate::model_profile::ModelProfile;
 pub struct ZifPlacement {
     pub(crate) socket_pins: usize,
     pub(crate) chip_pin_to_socket: Vec<usize>,
+    /// The lever at the socket's pin-1 end, as on the T56 and T76.
+    pub(crate) lever_top: bool,
 }
 
 /// The `@package` suffix of a catalog name. Logic IC names use the suffix
@@ -84,5 +86,6 @@ pub fn dip_placement(pins: usize, profile: ModelProfile) -> ZifPlacement {
         chip_pin_to_socket: (1..=pins)
             .filter_map(|pin| device_to_zif(&zif, pin, pins))
             .collect(),
+        lever_top: zif.lever_top,
     }
 }

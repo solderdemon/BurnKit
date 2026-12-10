@@ -271,9 +271,9 @@ mod tests {
         assert!(flash.placement.is_some());
         assert!(flash.capabilities.check_contacts.available);
 
-        let t56 = ModelProfile::new(ProgrammerModel::T56);
-        let (chip, support) = resolve_chip("SST39SF040", t56).unwrap();
-        let unqualified = detail(chip, &support, t56);
+        let tl866 = ModelProfile::new(ProgrammerModel::Tl866iiPlus);
+        let (chip, support) = resolve_chip("SST39SF040", tl866).unwrap();
+        let unqualified = detail(chip, &support, tl866);
         assert_eq!(unqualified.support.tier(), SupportTier::Unavailable);
         assert_eq!(unqualified.capabilities.read.reason, UNQUALIFIED_MODEL);
         assert!(unqualified.placement.is_none());
@@ -324,9 +324,9 @@ mod tests {
 
         // On a model BurnKit has not qualified, the DIP version is named
         // but no placement is drawn.
-        let t56 = ModelProfile::new(ProgrammerModel::T56);
-        let (chip, support) = resolve_chip("W25Q64FV@SOIC8", t56).unwrap();
-        let unqualified = detail(chip, &support, t56);
+        let tl866 = ModelProfile::new(ProgrammerModel::Tl866iiPlus);
+        let (chip, support) = resolve_chip("W25Q64FV@SOIC8", tl866).unwrap();
+        let unqualified = detail(chip, &support, tl866);
         if let Some(dip) = unqualified.adapter.and_then(|guide| guide.dip_equivalent) {
             assert_eq!(dip.placement, None);
         }

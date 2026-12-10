@@ -311,7 +311,7 @@ mod tests {
         assert_eq!(tier(&t48, "ATF20V8B"), SupportTier::Experimental);
         assert_eq!(tier(&t48, "SST39SF040@PLCC32"), SupportTier::Experimental);
         assert_eq!(tier(&t48, "ATMEGA328P@DIP28"), SupportTier::Experimental);
-        assert_eq!(tier(&t56, "SST39SF040"), SupportTier::Unavailable);
+        assert_eq!(tier(&t56, "SST39SF040"), SupportTier::Experimental);
     }
 
     /// The chip picker shows the tier and reason that the inspector and the

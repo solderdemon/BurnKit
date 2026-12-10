@@ -5,7 +5,7 @@ import "./chips.css";
 const width = 160;
 const center = width / 2;
 const pitch = 9;
-const bodyTop = 2;
+const margin = 2;
 const leverLength = 22;
 const bodyPad = 14;
 const slot = { width: 30, height: 4.5, left: 35, right: 95 };
@@ -15,8 +15,9 @@ const labelSize = 11;
 const notch = 5;
 
 /**
- * The chip in the ZIF socket, seen with the lever at the bottom, so pin 1
- * is at the top left. `badPins` are chip pins without contact, or
+ * The chip in the ZIF socket, seen from the front of the programmer, with
+ * the lever at the bottom (T48) or at the top (T56, T76). Socket pin 1 is
+ * at the top left either way. `badPins` are chip pins without contact, or
  * the pins that `badPinsLabel` names (a plural message with `pins`): they
  * are drawn in red and numbered, and listed in text for screen readers.
  *
@@ -78,7 +79,8 @@ export default function SocketDiagram({
                 : String(socketPin),
         )
         .join(", ");
-    // Row 1 is the one farthest from the lever.
+    // Row 1 is the top row, which holds socket pin 1.
+    const bodyTop = margin + (placement.leverTop ? leverLength : 0);
     const rowY = (row: number) => bodyTop + bodyPad + pitch * (row - 0.5);
     const bodyHeight = half * pitch + bodyPad * 2;
     const bodyBottom = bodyTop + bodyHeight;
@@ -102,14 +104,21 @@ export default function SocketDiagram({
         <figure className={compact ? "zif-figure zif-compact" : "zif-figure"}>
             <div className="zif-drawing" aria-hidden="true">
                 <svg
-                    viewBox={`0 0 ${width} ${bodyBottom + leverLength}`}
+                    viewBox={`0 0 ${width} ${margin + bodyHeight + leverLength}`}
                     role="presentation"
                 >
-                    <path className="zif-lever" d={`M124 ${bodyBottom}v10`} />
+                    <path
+                        className="zif-lever"
+                        d={
+                            placement.leverTop
+                                ? `M124 ${bodyTop}v-10`
+                                : `M124 ${bodyBottom}v10`
+                        }
+                    />
                     <circle
                         className="zif-lever"
                         cx={124}
-                        cy={bodyBottom + 15}
+                        cy={placement.leverTop ? bodyTop - 15 : bodyBottom + 15}
                         r={5}
                     />
                     <rect

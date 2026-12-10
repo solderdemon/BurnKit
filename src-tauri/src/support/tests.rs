@@ -7,12 +7,11 @@ use minipro_core::{
 };
 use std::{path::Path, sync::LazyLock};
 
-pub(super) const OTHER_MODELS: [ProgrammerModel; 5] = [
+/// The models without a single rule.
+pub(super) const OTHER_MODELS: [ProgrammerModel; 3] = [
     ProgrammerModel::Tl866a,
     ProgrammerModel::Tl866cs,
     ProgrammerModel::Tl866iiPlus,
-    ProgrammerModel::T56,
-    ProgrammerModel::T76,
 ];
 
 pub(super) fn t48() -> ModelProfile {
@@ -165,7 +164,7 @@ fn tiers_and_reasons_follow_the_rules() {
     let other = chip("ATF750C-TEST");
     let support = ChipSupport::resolve(&other, t48());
     assert_eq!(support.summary().reason(), Some(exclusions::PLD));
-    let support = ChipSupport::resolve(&flash, ModelProfile::new(ProgrammerModel::T56));
+    let support = ChipSupport::resolve(&flash, ModelProfile::new(ProgrammerModel::Tl866iiPlus));
     assert_eq!(support.summary().tier(), SupportTier::Unavailable);
     assert_eq!(
         support.reason(&flash, JobOperation::Read),
@@ -292,7 +291,7 @@ fn explicit_rule_entries_keep_the_previous_allowlist() {
 
 #[test]
 fn no_catalog_entry_is_supported_on_other_models() {
-    for model in [ProgrammerModel::T56, ProgrammerModel::T76] {
+    for model in OTHER_MODELS {
         let catalog = list_devices_for_model(&bundled_database(), None, model).unwrap();
         let profile = ModelProfile::new(model);
         let records = bundled_records(model).unwrap();

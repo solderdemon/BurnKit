@@ -3,6 +3,7 @@ import { useState } from "react";
 import Select from "../../shared/Select";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import { useLanguage, useTranslation } from "../../shared/i18n";
+import AlgorithmsSection from "../algorithms/AlgorithmsSection";
 import UsageStatsSection from "../stats/UsageStatsSection";
 import { getThemePreference, setThemePreference } from "./theme";
 import "./settings.css";
@@ -97,6 +98,7 @@ export default function Settings({ demo }: { demo: boolean }) {
                             ]}
                         />
                     </div>
+                    <AlgorithmsSection demo={demo} />
                     <UsageStatsSection demo={demo} />
                 </WorkspaceDialog>
             )}

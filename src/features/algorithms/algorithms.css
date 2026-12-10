@@ -1,0 +1,50 @@
+.algorithms {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.algorithms h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+}
+
+.algorithms dl {
+    margin: 0;
+}
+
+.algorithms dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.algorithms dt {
+    color: var(--muted-text);
+}
+
+.algorithms dd {
+    margin: 0;
+}
+
+.algorithms-progress,
+.algorithms-error {
+    margin: 10px 0 0;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.algorithms-progress {
+    color: var(--muted-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.algorithms-error {
+    color: var(--danger-text);
+}
+
+.algorithms-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}

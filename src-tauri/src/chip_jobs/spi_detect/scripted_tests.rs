@@ -176,7 +176,7 @@ fn requests_need_a_known_package_a_confirmation_and_a_qualified_model() {
     assert_eq!(
         message(admit(
             &request(8, true),
-            ModelProfile::new(ProgrammerModel::T56)
+            ModelProfile::new(ProgrammerModel::Tl866iiPlus)
         )),
         UNQUALIFIED_MODEL
     );

@@ -88,6 +88,11 @@ pub(super) fn admit(request: &SpiDetectRequest, profile: ModelProfile) -> Result
             message: UNQUALIFIED_MODEL.into(),
         });
     }
+    if crate::algorithms::needed(profile.model()) && crate::algorithms::installed().is_none() {
+        return Err(JobRejection::Unavailable {
+            message: crate::algorithms::MISSING.into(),
+        });
+    }
     let id_type = PACKAGES
         .iter()
         .find(|&&(pins, _)| pins == request.pins)

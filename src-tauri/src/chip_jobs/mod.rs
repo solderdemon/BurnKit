@@ -32,6 +32,7 @@ use minipro_core::{
 use tauri::{State, ipc::Channel};
 
 use crate::{
+    algorithms,
     buffers::BufferStore,
     history::{self, HistoryStore},
     jobs::{
@@ -147,7 +148,12 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
     }
     if !support::may_support(profile.model(), &request.chip_name) {
         return Err(JobRejection::Unavailable {
-            message: "This operation is not supported for this chip on the T48 yet.".into(),
+            message: "This operation is not supported for this chip on this programmer yet.".into(),
+        });
+    }
+    if algorithms::needed(profile.model()) && algorithms::installed().is_none() {
+        return Err(JobRejection::Unavailable {
+            message: algorithms::MISSING.into(),
         });
     }
     Ok(())
