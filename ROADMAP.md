@@ -73,7 +73,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 - [x] Open and save Intel HEX and S-Record, with address and checksum validation and a preview of offsets and gaps.
 - [ ] Add stable reads. The code and scripted tests are in; confirmation on a physical T48 is pending.
 - [x] Add image-versus-dump comparison with difference navigation, and a byte inspector.
-- [ ] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram. The code and scripted tests are in; confirmation on a physical T48 is pending.
+- [x] Enable the pin contact check wherever the T48 supports it, and show the failing pins on the socket diagram. Covered by scripted tests; reported on a physical T48 by the operator on 2026-12-10; see the [record](docs/t48-integration.md#pin-contact-check).
 - [x] Validate the SRAM tests on the AS6C62256-55PCN and AS6C6264-55PCN. Reported by the operator on 2026-12-09; see the [record](docs/t48-integration.md#sram-test-on-the-as6c62256-and-as6c6264).
 - [x] Record a hardware validation of the ATF PLD profiles, which are enabled without one. ATF16V8 and ATF22V10 in DIP reported by the operator on 2026-12-10; see the [record](docs/t48-integration.md#atf16v8-and-atf22v10-programming).
 - [x] Close the open safety checks: a physical chip ID mismatch and a second simultaneous job must both be rejected before any destructive phase. Scripted tests cover both; reported on a physical T48 with the packaged app by the operator on 2026-12-10; see the [record](docs/t48-integration.md#safety-checks-in-the-packaged-app).
