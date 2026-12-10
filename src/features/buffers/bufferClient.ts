@@ -61,6 +61,16 @@ export function listenFileActions(handler: (action: string) => void) {
     return listen<string>("file-action", ({ payload }) => handler(payload));
 }
 
+/** The number of files dropped on the window, after each drop. */
+export function listenImageDrops(handler: (count: number) => void) {
+    return listen<number>("image-dropped", ({ payload }) => handler(payload));
+}
+
+/** Opens the file last dropped on the window, if it was not opened yet. */
+export function openDroppedImage(region: MemoryRegion) {
+    return invoke<OpenOutcome | null>("open_dropped_image", { region });
+}
+
 /** Opens an image file for the code or data region. */
 export async function openImage(
     demo: DemoImage | null,

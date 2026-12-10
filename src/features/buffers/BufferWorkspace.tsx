@@ -1,5 +1,6 @@
 import { useTranslation } from "../../shared/i18n";
 import {
+    FileArrowDown,
     FileDashed,
     FloppyDisk,
     FolderOpen,
@@ -36,6 +37,7 @@ import ImportPreviewDialog from "./ImportPreviewDialog";
 import SaveImageDialog from "./SaveImageDialog";
 import RegionSwitch, { type MemoryView } from "./RegionSwitch";
 import { useBufferNavigation } from "./useBufferNavigation";
+import { useImageDrop } from "./useImageDrop";
 import { useImageFiles } from "./useImageFiles";
 import "./buffers.css";
 
@@ -85,6 +87,7 @@ export default function BufferWorkspace({
         previewError,
         saving,
         openImage,
+        openDropped,
         confirmPreview,
         cancelPreview,
         startSave,
@@ -136,6 +139,12 @@ export default function BufferWorkspace({
 
     const blocked =
         !ready || pending || modalOpen || preview !== null || saving !== null;
+    const dragging = useImageDrop({
+        demo,
+        blocked,
+        onDrop: openDropped,
+        onError: (message) => setStatus({ error: true, message }),
+    });
     useImperativeHandle(ref, () => ({
         openImage: (onLoaded) => {
             if (!blocked) openImage(onLoaded);
@@ -340,6 +349,12 @@ export default function BufferWorkspace({
                     ) : (
                         <p>{t("buffers.loadingBuffers")}</p>
                     )}
+                </div>
+            )}
+            {dragging && (
+                <div className="drop-overlay" aria-hidden="true">
+                    <FileArrowDown size={36} weight="thin" />
+                    <strong>{t("buffers.dropToOpen")}</strong>
                 </div>
             )}
             {preview && (

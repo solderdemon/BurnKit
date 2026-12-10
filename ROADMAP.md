@@ -112,7 +112,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 
 - [ ] Projects: save the chip, image, regions, fuses, and operation sequence together and reopen them in one step.
 - [ ] Batch mode with pass and fail counts, automatic start on chip insertion where the model supports it, and serial-number injection.
-- [ ] Recent chips, favorites, drag and drop for images, and a full operation history with exportable logs.
+- [x] Recent chips, favorites, drag and drop for images, and a full operation history with exportable logs. The history keeps the last 10,000 jobs in `history.jsonl` in the app data folder, from the same point as the statistics, and exports them as CSV from the activity panel.
 - [ ] Chip health check and multi-read comparison for failing parts.
 
 ### 7. More platforms and programmers

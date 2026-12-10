@@ -217,6 +217,10 @@
     font-weight: 500;
     white-space: nowrap;
 }
+.chip-result-recent {
+    display: block;
+    color: var(--muted-text);
+}
 .chip-result-type[data-pinned] {
     border-color: transparent;
     color: var(--accent-text);

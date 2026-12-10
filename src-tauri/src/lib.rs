@@ -3,6 +3,7 @@ mod catalog;
 mod chip_category;
 mod chip_detail;
 mod chip_jobs;
+mod history;
 mod image_format;
 mod jedec;
 pub mod jobs;
@@ -21,7 +22,7 @@ mod transaction;
 
 use std::sync::Arc;
 use tauri::{
-    Emitter, Manager,
+    DragDropEvent, Emitter, Manager, WindowEvent,
     menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu},
 };
 
@@ -74,6 +75,7 @@ fn localize_file_menu(
 pub fn run() {
     catalog::preload();
     let stats = Arc::new(stats::StatsStore::default());
+    let history = Arc::new(history::HistoryStore::default());
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -86,16 +88,31 @@ pub fn run() {
                 let _ = window.emit("file-action", action);
             }
         })
+        .on_window_event(|window, event| {
+            // The interface hears only how many files came; the path stays here.
+            if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+                let count = window
+                    .state::<Arc<buffers::BufferStore>>()
+                    .drop_files(paths);
+                let _ = window.emit("image-dropped", count);
+            }
+        })
         .manage(Arc::new(buffers::BufferStore::default()))
         .manage(programmer::HardwareLock::default())
         .manage(model_profile::ConnectedModel::default())
-        .manage(Arc::new(chip_jobs::ChipJobs::new(Arc::clone(&stats))))
+        .manage(Arc::new(chip_jobs::ChipJobs::new(
+            Arc::clone(&stats),
+            Arc::clone(&history),
+        )))
         .manage(Arc::new(trace::JobTraces::default()))
         .manage(stats)
+        .manage(history)
         .setup(|app| {
             if let Ok(folder) = app.path().app_data_dir() {
                 app.state::<Arc<stats::StatsStore>>()
                     .load(folder.join("stats.json"));
+                app.state::<Arc<history::HistoryStore>>()
+                    .load(folder.join("history.jsonl"));
             }
             Ok(())
         })
@@ -108,6 +125,7 @@ pub fn run() {
             buffers::commands::list_buffers,
             buffers::commands::buffer_range,
             buffers::commands::open_image,
+            buffers::commands::open_dropped_image,
             buffers::commands::confirm_import,
             buffers::commands::cancel_import,
             buffers::commands::save_image,
@@ -125,7 +143,9 @@ pub fn run() {
             program_log::save_program_log,
             trace::save::save_job_trace,
             sram::test_sram,
-            stats::usage_stats
+            stats::usage_stats,
+            history::operation_history,
+            history::export::save_operation_history
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -15,13 +15,16 @@ import ProgramDialog from "../features/chip-jobs/ProgramDialog";
 import ChipInspector from "../features/chips/ChipInspector";
 import ChipPicker from "../features/chips/ChipPicker";
 import PlacementDialog from "../features/chips/PlacementDialog";
+import { pinnedKey } from "../features/chips/useFavoriteChips";
 import { useModelChipRefresh } from "../features/chips/useModelChipRefresh";
+import { rememberRecentChip } from "../features/chips/useRecentChips";
 import {
     type SramEntry,
     sramEntries,
 } from "../features/diagnostics/sramCatalog";
 import SramInspector from "../features/diagnostics/SramInspector";
 import SramWorkspace from "../features/diagnostics/SramWorkspace";
+import HistoryDialog from "../features/history/HistoryDialog";
 import AutoFindDialog from "../features/logic-test/AutoFindDialog";
 import LogicWorkspace from "../features/logic-test/LogicWorkspace";
 import ConfigWorkspace from "../features/mcu-config/ConfigWorkspace";
@@ -74,6 +77,7 @@ function App() {
     const [sramTestOpen, setSramTestOpen] = useState(false);
     const [inspectorOpen, setInspectorOpen] = useState(true);
     const [drawerOpen, setDrawerOpen] = useState(false);
+    const [historyOpen, setHistoryOpen] = useState(false);
     const [activityLog, setActivityLog] = useState<Activity[]>([]);
     const activity = activityLog[activityLog.length - 1] ?? null;
     const nextActivityId = useRef(0);
@@ -175,6 +179,7 @@ function App() {
     });
 
     function selectChip(detail: ChipDetail) {
+        rememberRecentChip(detail.name);
         if (detail.name !== chip?.name) {
             setProgramCount(0);
             setView("code");
@@ -258,6 +263,7 @@ function App() {
         eraseOpen ||
         stableReadOpen ||
         sramTestOpen ||
+        historyOpen ||
         programDialog !== null;
     const bufferWorkspace = useRef<BufferWorkspaceHandle>(null);
     // Choosing a file takes a while: the chip and dialogs may have changed
@@ -418,6 +424,7 @@ function App() {
                     demo={demo}
                     onClear={() => setActivityLog([])}
                     onClose={() => setDrawerOpen(false)}
+                    onHistory={() => setHistoryOpen(true)}
                 />
             )}
             <StatusBar
@@ -448,6 +455,7 @@ function App() {
                         ({ name }) => name === entry.name,
                     );
                     if (!next) return;
+                    rememberRecentChip(pinnedKey(next.name));
                     setSram(next);
                     setChip(null);
                     setProgramCount(0);
@@ -462,6 +470,12 @@ function App() {
             {autoFindOpen && <AutoFindDialog {...autoFindProps} />}
             {spiDetectOpen && <SpiDetectDialog {...spiDetectProps} />}
             {diagnosticsOpen && <DiagnosticsDialog {...diagnosticsProps} />}
+            {historyOpen && (
+                <HistoryDialog
+                    demo={demo}
+                    onClose={() => setHistoryOpen(false)}
+                />
+            )}
             {eraseOpen && chip && (
                 <ConfirmationDialog
                     chip={chip}

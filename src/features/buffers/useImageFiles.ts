@@ -5,12 +5,14 @@ import type {
     ChipDetail,
     ImportPreview,
     MemoryRegion,
+    OpenOutcome,
 } from "../../shared/contracts";
 import { useTranslation } from "../../shared/i18n";
 import {
     cancelImport,
     confirmImport,
     type DemoImage,
+    openDroppedImage,
     openImage as openBufferImage,
     saveBuffer as saveBufferFile,
 } from "./bufferClient";
@@ -81,21 +83,34 @@ export function useImageFiles({
         onLoaded?.(image);
     }
 
+    function showOutcome(outcome: OpenOutcome | null) {
+        if (outcome?.kind === "loaded") showImage(outcome.buffer);
+        if (outcome?.kind === "preview") {
+            setPreviewError(null);
+            setPreview({ ...outcome.preview, region });
+        }
+    }
+
     function openImage(onLoaded?: (image: BufferMetadata) => void) {
         void runFileAction(async () => {
             afterOpen.current = onLoaded;
-            const outcome = await openBufferImage(
-                demo,
-                chip,
-                region,
-                t("app.openImageTitle"),
-                t("app.firmwareImages"),
+            showOutcome(
+                await openBufferImage(
+                    demo,
+                    chip,
+                    region,
+                    t("app.openImageTitle"),
+                    t("app.firmwareImages"),
+                ),
             );
-            if (outcome?.kind === "loaded") showImage(outcome.buffer);
-            if (outcome?.kind === "preview") {
-                setPreviewError(null);
-                setPreview({ ...outcome.preview, region });
-            }
+        });
+    }
+
+    /** Opens the file dropped on the window, like a file from the dialog. */
+    function openDropped() {
+        void runFileAction(async () => {
+            afterOpen.current = undefined;
+            showOutcome(await openDroppedImage(region));
         });
     }
 
@@ -155,6 +170,7 @@ export function useImageFiles({
         previewError,
         saving,
         openImage,
+        openDropped,
         confirmPreview,
         cancelPreview,
         startSave: setSaving,

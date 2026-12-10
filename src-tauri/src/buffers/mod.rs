@@ -51,6 +51,16 @@ pub struct BufferMetadata {
     stable_passes: Option<u8>,
 }
 
+impl BufferMetadata {
+    pub fn size(&self) -> usize {
+        self.size
+    }
+
+    pub fn crc32(&self) -> &str {
+        &self.crc32
+    }
+}
+
 #[cfg(test)]
 impl BufferMetadata {
     pub fn reference(&self) -> &BufferReference {
@@ -141,9 +151,24 @@ pub struct BufferList {
 pub struct BufferStore {
     buffers: Mutex<Buffers>,
     file_dialog: Mutex<()>,
+    /// The file last dropped on the window, until the interface opens it.
+    /// The path never passes through the webview.
+    dropped: Mutex<Option<std::path::PathBuf>>,
 }
 
 impl BufferStore {
+    /// Keeps the one file dropped on the window; a drop of several files
+    /// keeps none. Returns the number of files dropped.
+    pub fn drop_files(&self, paths: &[std::path::PathBuf]) -> usize {
+        if let Ok(mut dropped) = self.dropped.lock() {
+            *dropped = match paths {
+                [path] => Some(path.clone()),
+                _ => None,
+            };
+        }
+        paths.len()
+    }
+
     fn lock(&self) -> Result<MutexGuard<'_, Buffers>, String> {
         self.buffers
             .lock()

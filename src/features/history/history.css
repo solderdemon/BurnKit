@@ -1,0 +1,117 @@
+.history-dialog {
+    width: min(920px, calc(100vw - 48px));
+    height: min(640px, calc(100vh - 48px));
+    display: flex;
+    flex-direction: column;
+}
+.history-dialog[open] {
+    display: flex;
+}
+.history-dialog .dialog-heading h2 {
+    margin-right: auto;
+}
+.history-notice {
+    color: var(--muted-text);
+    font-size: 12px;
+}
+.history-filters {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.history-search {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--control);
+    color: var(--muted-text);
+}
+.history-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 0;
+    border: 0;
+    outline: 0;
+    color: var(--text);
+    background: transparent;
+}
+.history-table-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+.history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.history-table th {
+    position: sticky;
+    top: 0;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--muted-text);
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+}
+.history-table td {
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+}
+.history-table tr:last-child td {
+    border-bottom: 0;
+}
+.history-time,
+.history-number {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.history-time {
+    color: var(--muted-text);
+}
+.history-number {
+    text-align: right;
+}
+.history-chip {
+    font-family: var(--mono);
+    overflow-wrap: anywhere;
+}
+.history-result {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+}
+.history-result svg {
+    flex: none;
+    margin-top: 1px;
+}
+.history-table tr[data-outcome="passed"] .history-result svg {
+    color: var(--success-text);
+}
+.history-table tr[data-outcome="failed"] .history-result svg {
+    color: var(--danger-text);
+}
+.history-table tr[data-outcome="error"] .history-result svg {
+    color: var(--warning-text);
+}
+.history-empty {
+    margin: 0;
+    padding: 24px;
+    color: var(--muted-text);
+    text-align: center;
+}
+.history-footer {
+    margin-top: 8px;
+    color: var(--muted-text);
+    font-size: 12px;
+}

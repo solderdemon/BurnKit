@@ -1,4 +1,4 @@
-import { Check, Star } from "@phosphor-icons/react";
+import { Check, ClockCounterClockwise, Star } from "@phosphor-icons/react";
 import { useTranslation } from "../../shared/i18n";
 import type { CatalogEntry } from "../../shared/contracts";
 import type { PinnedEntry } from "./ChipPicker";
@@ -12,6 +12,8 @@ type ChipResultRowProps = {
     disabled: boolean;
     pending: boolean;
     favorite: boolean;
+    /** Listed among the recent chips. */
+    recent: boolean;
     onSelect: () => void;
     onToggleFavorite: () => void;
     /** Moves focus above the first row. */
@@ -74,12 +76,20 @@ export default function ChipResultRow(props: ChipResultRowProps) {
                         : t(chipCategoryTag(entry.category))}
                 </span>
                 <span className="chip-result-check">
-                    {props.selected && (
+                    {props.selected ? (
                         <Check
                             size={15}
                             weight="bold"
                             aria-label={t("chips.selected")}
                         />
+                    ) : (
+                        props.recent && (
+                            <ClockCounterClockwise
+                                className="chip-result-recent"
+                                size={14}
+                                aria-label={t("chips.recent")}
+                            />
+                        )
                     )}
                 </span>
             </button>

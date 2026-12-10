@@ -82,4 +82,5 @@ mod store;
 #[cfg(test)]
 mod tests;
 
+pub use format::TraceHeader;
 pub use store::{JobTrace, JobTraces};

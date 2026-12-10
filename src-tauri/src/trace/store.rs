@@ -9,7 +9,7 @@ use minipro_core::{MiniproHandle, error::Result as ProgrammerResult};
 use serde::Serialize;
 
 use super::{
-    format::{JobKind, Trace, TraceJob},
+    format::{JobKind, Trace, TraceHeader, TraceJob},
     recorder::TraceRecorder,
 };
 
@@ -79,8 +79,10 @@ impl JobTraces {
             .clone()
     }
 
-    fn store(&self, trace: Trace) {
+    fn store(&self, trace: Trace) -> TraceHeader {
+        let header = trace.header.clone();
         *self.last.lock().unwrap_or_else(|error| error.into_inner()) = Some(Arc::new(trace));
+        header
     }
 }
 
@@ -109,21 +111,21 @@ impl JobTrace {
         Ok(handle)
     }
 
-    /// Store the trace with the job's result.
-    pub fn finish(&self, outcome: &impl Serialize) {
+    /// Store the trace with the job's result. Returns its header, which
+    /// the operation history records, unless the trace was already stored.
+    pub fn finish(&self, outcome: &impl Serialize) -> Option<TraceHeader> {
         let outcome = serde_json::to_value(outcome).unwrap_or(serde_json::Value::Null);
-        self.store_once(outcome);
+        self.store_once(outcome)
     }
 
-    fn store_once(&self, outcome: serde_json::Value) {
-        if !self.finished.swap(true, Ordering::AcqRel) {
-            self.store.store(self.recorder.trace(&self.job, outcome));
-        }
+    fn store_once(&self, outcome: serde_json::Value) -> Option<TraceHeader> {
+        (!self.finished.swap(true, Ordering::AcqRel))
+            .then(|| self.store.store(self.recorder.trace(&self.job, outcome)))
     }
 }
 
 impl Drop for JobTrace {
     fn drop(&mut self) {
-        self.store_once(serde_json::json!({ "kind": "interrupted" }));
+        let _ = self.store_once(serde_json::json!({ "kind": "interrupted" }));
     }
 }

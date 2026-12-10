@@ -1,6 +1,6 @@
 import { useTranslation } from "../../shared/i18n";
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
     CatalogEntry,
     ChipCategory,
@@ -15,6 +15,7 @@ import {
     pinnedKey,
     useFavoriteChips,
 } from "./useFavoriteChips";
+import { readRecentChips } from "./useRecentChips";
 import "./chips.css";
 
 // Entries the app handles itself, listed ahead of the programmer catalog.
@@ -61,9 +62,18 @@ export default function ChipPicker(props: ChipPickerProps) {
         catalog?.attempt !== catalogAttempt ||
         catalog?.model !== programmerModel;
     const { favorites, toggleFavorite } = useFavoriteChips();
-    // The search reads the latest favorites without starting again on a toggle.
-    const favoritesRef = useRef(favorites);
-    favoritesRef.current = favorites;
+    // Recent chips lead the list, after the favorites, until a search starts.
+    const recents = useMemo(
+        () => (props.open ? readRecentChips() : []),
+        [props.open],
+    );
+    const shownRecents = searchTerm
+        ? []
+        : recents.filter((key) => !favorites.includes(key));
+    // The search reads the latest favorites and recent chips without
+    // starting again on a toggle.
+    const leadingRef = useRef<string[]>([]);
+    leadingRef.current = [...favorites, ...shownRecents];
     const matches: (CatalogEntry | PinnedEntry)[] = [
         ...props.pinned.filter((entry) =>
             matchesSearch(entry, searchTerm, category),
@@ -72,9 +82,16 @@ export default function ChipPicker(props: ChipPickerProps) {
     ];
     const isFavorite = (entry: CatalogEntry | PinnedEntry) =>
         favorites.includes(entryKey(entry));
+    const recentIndex = (entry: CatalogEntry | PinnedEntry) =>
+        isFavorite(entry) ? -1 : shownRecents.indexOf(entryKey(entry));
     const entries = [
         ...matches.filter(isFavorite),
-        ...matches.filter((entry) => !isFavorite(entry)),
+        ...matches
+            .filter((entry) => recentIndex(entry) >= 0)
+            .sort((a, b) => recentIndex(a) - recentIndex(b)),
+        ...matches.filter(
+            (entry) => !isFavorite(entry) && recentIndex(entry) < 0,
+        ),
     ];
     const resultsRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
@@ -96,7 +113,7 @@ export default function ChipPicker(props: ChipPickerProps) {
                         demo,
                         searchTerm,
                         category,
-                        catalogFavorites(favoritesRef.current),
+                        catalogFavorites(leadingRef.current),
                     );
                     if (active) {
                         setCatalog({ ...request, entries });
@@ -336,6 +353,7 @@ export default function ChipPicker(props: ChipPickerProps) {
                         disabled={catalogPending || loadingChip}
                         pending={catalogPending}
                         favorite={isFavorite(entry)}
+                        recent={recentIndex(entry) >= 0}
                         onSelect={() => void selectChip(entry)}
                         onToggleFavorite={() => toggleFavorite(entryKey(entry))}
                         onLeaveTop={() => searchRef.current?.focus()}

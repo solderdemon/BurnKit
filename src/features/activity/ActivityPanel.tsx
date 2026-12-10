@@ -1,5 +1,11 @@
 import { useTranslation } from "../../shared/i18n";
-import { Copy, FloppyDisk, Trash, X } from "@phosphor-icons/react";
+import {
+    ClockCounterClockwise,
+    Copy,
+    FloppyDisk,
+    Trash,
+    X,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { saveJobTrace } from "./jobTraceClient";
 import { type Activity, ActivityIcon } from "./StatusBar";
@@ -10,12 +16,15 @@ export default function ActivityPanel({
     demo,
     onClear,
     onClose,
+    onHistory,
 }: {
     entries: Activity[];
     progress: number | null;
     demo: boolean;
     onClear: () => void;
     onClose: () => void;
+    /** Opens the operation history of every session. */
+    onHistory: () => void;
 }) {
     const t = useTranslation();
     const [notice, setNotice] = useState<{ id?: number; message: string }>();
@@ -65,6 +74,15 @@ export default function ActivityPanel({
             <div className="activity-heading">
                 <h2>{t("activity.activity")}</h2>
                 <span role="status">{noticeMessage}</span>
+                <button
+                    type="button"
+                    className="text-button"
+                    aria-haspopup="dialog"
+                    onClick={onHistory}
+                >
+                    <ClockCounterClockwise size={14} aria-hidden="true" />{" "}
+                    {t("history.open")}
+                </button>
                 <button
                     type="button"
                     className="text-button"

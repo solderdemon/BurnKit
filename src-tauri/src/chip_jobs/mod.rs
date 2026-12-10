@@ -32,6 +32,7 @@ use tauri::{State, ipc::Channel};
 
 use crate::{
     buffers::BufferStore,
+    history::{self, HistoryStore},
     jobs::{
         ConnectionMethod, JobOperation, JobPhase, JobProgress, JobRejection, JobRequest, JobResult,
         JobStatus, MemoryRegion, ProgramOptions,
@@ -54,12 +55,14 @@ pub struct ChipJobs {
     /// The running job whose cancellation was requested.
     cancel: Mutex<Option<String>>,
     stats: Arc<StatsStore>,
+    operations: Arc<HistoryStore>,
 }
 
 impl ChipJobs {
-    pub fn new(stats: Arc<StatsStore>) -> Self {
+    pub fn new(stats: Arc<StatsStore>, history: Arc<HistoryStore>) -> Self {
         Self {
             stats,
+            operations: history,
             ..Self::default()
         }
     }
@@ -271,7 +274,7 @@ pub async fn start_job(
 /// holds the hardware reservation until the job's result is stored. `work`
 /// sets its flag once the chip may have changed, which a panic reports.
 /// The statistics count every job's time, and the result of a chip job of
-/// operation `counted`.
+/// operation `counted`; the operation history records every job.
 fn launch(
     jobs: &Arc<ChipJobs>,
     reservation: HardwareReservation,
@@ -307,7 +310,11 @@ fn launch(
                 target_may_have_changed,
             )
         });
-        updates.trace.finish(&result);
+        let header = updates.trace.finish(&result);
+        updates
+            .jobs
+            .operations
+            .record(header, history::chip_job(&result));
         let tally = counted.and_then(|operation| stats::chip_job(operation, &result));
         updates.jobs.stats.record(tally, started.elapsed());
         if let Ok(mut history) = updates.jobs.history.lock()

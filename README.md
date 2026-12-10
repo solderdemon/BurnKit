@@ -32,11 +32,12 @@ A report that a part reads and writes correctly is as useful as a bug report: it
 ## Features
 
 - **Chip operations:** Read, Read ID, Blank Check, Erase, Program, and Verify, with a chip ID check before any write (Program can switch it off).
-- **Image files:** BIN, Intel HEX, and Motorola S-Record, with address, checksum, and gap validation; JEDEC for PLDs.
+- **Image files:** BIN, Intel HEX, and Motorola S-Record, with address, checksum, and gap validation; JEDEC for PLDs. Open them from the menu or by dropping a file on the window.
 - **Hex view and comparison:** image against chip dump, with difference navigation and a byte inspector.
 - **Socket guidance:** a placement diagram for the ZIF socket, the required adapter for other packages, and a pin contact check that shows which pins have no contact.
 - **Stable reads:** two to five passes compared with each other for old or marginal chips.
 - **Diagnostics:** SRAM tests, logic IC tests with per-pin results, identification of unmarked logic ICs, SPI flash autodetect by JEDEC ID, and a programmer self-test.
+- **History:** every job on the programmer with its result, kept between sessions, filterable, and exportable as CSV; favorite and recent chips lead the chip picker.
 - **Languages:** English and Ukrainian.
 
 | Compare an image with a chip dump | Find pins without contact |

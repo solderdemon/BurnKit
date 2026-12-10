@@ -1,4 +1,5 @@
 .buffer {
+    position: relative;
     flex: 1;
     min-width: 0;
     display: flex;
@@ -282,4 +283,20 @@
 }
 .hex-byte[data-selected="true"][data-state="diff"] {
     background: var(--danger);
+}
+
+.drop-overlay {
+    position: absolute;
+    inset: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 2px dashed var(--accent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    color: var(--accent-text);
+    pointer-events: none;
 }

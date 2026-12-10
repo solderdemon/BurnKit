@@ -107,6 +107,26 @@ pub async fn open_image(
     .map_err(|error| error.to_string())?
 }
 
+/// Opens the file last dropped on the window, as the dialog would.
+/// Returns `None` when there is none, or it was already opened.
+#[tauri::command]
+pub async fn open_dropped_image(
+    store: State<'_, Arc<BufferStore>>,
+    region: Option<MemoryRegion>,
+) -> Result<Option<OpenOutcome>, String> {
+    let store = Arc::clone(&store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = store.dropped.lock().ok().and_then(|mut path| path.take()) else {
+            return Ok(None);
+        };
+        store
+            .open_path(&path, region.unwrap_or(MemoryRegion::Code))
+            .map(Some)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 pub async fn confirm_import(
     store: State<'_, Arc<BufferStore>>,

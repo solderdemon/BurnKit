@@ -108,5 +108,7 @@
     "stableDumpHint": "{{count}} identical passes",
     "eeprom": "EEPROM",
     "region": "Memory region",
-    "config": "Config"
+    "config": "Config",
+    "dropToOpen": "Drop to open",
+    "dropOneFile": "Drop one image file at a time."
 }

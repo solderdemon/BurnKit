@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{State, ipc::Channel};
 
 use crate::{
+    history::{HistoryStore, Summary},
     model_profile::ModelProfile,
     programmer::HardwareLock,
     stats::{StatsStore, Tally},
@@ -117,6 +118,33 @@ impl SramReport {
     fn passed(&self) -> bool {
         self.tests.iter().all(|test| test.failures.is_empty())
     }
+
+    /// The history line: the tests that ran, or those that failed.
+    fn summary(&self) -> Summary {
+        let names = |failed: bool| {
+            self.tests
+                .iter()
+                .filter(|test| !failed || !test.failures.is_empty())
+                .map(|test| test.test.name())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        if self.passed() {
+            Summary::passed(names(false))
+        } else {
+            Summary::failed(format!("Failed: {}", names(true)))
+        }
+    }
+}
+
+impl SramTest {
+    fn name(self) -> &'static str {
+        match self {
+            Self::DataBus => "data bus",
+            Self::AddressBus => "address bus",
+            Self::MemoryCells => "memory cells",
+        }
+    }
 }
 
 fn run_selected_tests(
@@ -217,6 +245,7 @@ pub async fn test_sram(
     lock: State<'_, HardwareLock>,
     traces: State<'_, Arc<JobTraces>>,
     stats: State<'_, Arc<StatsStore>>,
+    history: State<'_, Arc<HistoryStore>>,
 ) -> Result<SramReport, SramError> {
     let tests: Vec<_> = [
         SramTest::DataBus,
@@ -233,12 +262,20 @@ pub async fn test_sram(
     let invalid = lock.invalid.clone();
     let traces = Arc::clone(&traces);
     let stats = Arc::clone(&stats);
+    let history = Arc::clone(&history);
     tauri::async_runtime::spawn_blocking(move || {
         let _reservation = reservation;
         let started = std::time::Instant::now();
         let trace = traces.begin_sram_test(&tests, &part);
         let result = run_tests(&part, &tests, &invalid, &on_progress, &trace);
-        trace.finish(&result);
+        let header = trace.finish(&result);
+        history.record(
+            header,
+            match &result {
+                Ok(report) => report.summary(),
+                Err(error) => Summary::error(error.message.clone()),
+            },
+        );
         let tally = result
             .as_ref()
             .ok()

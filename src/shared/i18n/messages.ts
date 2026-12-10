@@ -171,6 +171,83 @@ const patterns: Pattern[] = [
         key: "operations.verifiedFuses",
         fields: ["count"],
     },
+    // Operation history details.
+    {
+        expression: /^(\d+) bytes, CRC-32 ([0-9A-F]+)$/,
+        key: "history.readBytes",
+        fields: ["bytes", "crc"],
+    },
+    {
+        expression: /^ID (0x[0-9A-F]+)$/,
+        key: "history.chipId",
+        fields: ["id"],
+    },
+    {
+        expression: /^ID (0x[0-9A-F]+), expected (0x[0-9A-F]+)$/,
+        key: "history.chipIdMismatch",
+        fields: ["actual", "expected"],
+    },
+    {
+        expression: /^Not blank at (0x[0-9A-F]+)$/,
+        key: "history.notBlankAt",
+        fields: ["address"],
+    },
+    {
+        expression: /^Contact on (\d+) pins$/,
+        key: "history.contactOn",
+        fields: ["count"],
+    },
+    {
+        expression: /^No contact on pins (.+)$/,
+        key: "history.noContactOn",
+        fields: ["pins"],
+    },
+    {
+        expression: /^(\d+) bytes differ across (\d+) passes$/,
+        key: "history.unstable",
+        fields: ["bytes", "passes"],
+    },
+    {
+        expression: /^(\d+) vectors$/,
+        key: "history.vectors",
+        fields: ["count"],
+    },
+    {
+        expression: /^(\d+) of (\d+) vectors failed, pins (.*)$/,
+        key: "history.vectorsFailed",
+        fields: ["failed", "count", "pins"],
+    },
+    {
+        expression: /^No match, (\d+) of (\d+) tested$/,
+        key: "history.noMatch",
+        fields: ["tested", "count"],
+    },
+    {
+        expression:
+            /^Mismatch at (0x[0-9A-F]+): expected ([0-9A-F]+), read ([0-9A-F]+)$/,
+        key: "history.mismatchAt",
+        fields: ["address", "expected", "actual"],
+    },
+    {
+        expression: /^Did not take: (.+)$/,
+        key: "history.didNotTake",
+        fields: ["words"],
+    },
+    {
+        expression: /^(\d+) errors$/,
+        key: "history.errors",
+        fields: ["count"],
+    },
+    {
+        expression: /^Stopped, (\d+) errors$/,
+        key: "history.stoppedErrors",
+        fields: ["count"],
+    },
+    {
+        expression: /^Failed: (.+)$/,
+        key: "history.sramFailed",
+        fields: ["tests"],
+    },
 ];
 
 const prefixes: Array<[string, string]> = [
