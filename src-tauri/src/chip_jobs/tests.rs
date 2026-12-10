@@ -17,6 +17,7 @@ fn jobs_are_unavailable_on_unqualified_models() {
         passes: None,
         program: None,
         config: None,
+        serial: None,
     };
     assert!(validate_request(&request, ModelProfile::new(ProgrammerModel::T48)).is_ok());
     for model in [
@@ -44,6 +45,7 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
         passes: None,
         program: None,
         config: None,
+        serial: None,
     };
     assert!(validate_request(&request, t48).is_ok());
     request.operation = JobOperation::Program;
@@ -143,6 +145,7 @@ fn request(chip_name: &str, operation: JobOperation, region: MemoryRegion) -> Jo
         passes: None,
         program: None,
         config: None,
+        serial: None,
     }
 }
 

@@ -125,6 +125,7 @@ fn request(chip: &str, operation: JobOperation, passes: Option<u8>) -> JobReques
         passes,
         program: None,
         config: None,
+        serial: None,
     }
 }
 

@@ -12,6 +12,7 @@ import StableReadDialog from "../features/chip-jobs/StableReadDialog";
 import type { DemoResponse } from "../features/chip-jobs/chipJobs";
 import { useChipJobWorkflow } from "../features/chip-jobs/useChipJobWorkflow";
 import ProgramDialog from "../features/chip-jobs/ProgramDialog";
+import { noProgramCount } from "../features/chip-jobs/batch";
 import ChipInspector from "../features/chips/ChipInspector";
 import ChipPicker from "../features/chips/ChipPicker";
 import PlacementDialog from "../features/chips/PlacementDialog";
@@ -190,7 +191,7 @@ function App() {
     function selectChip(detail: ChipDetail) {
         rememberRecentChip(detail.name);
         if (detail.name !== chip?.name) {
-            setProgramCount(0);
+            setProgramCount(noProgramCount);
             setView("code");
         }
         setSram(null);
@@ -489,7 +490,7 @@ function App() {
                     rememberRecentChip(pinnedKey(next.name));
                     setSram(next);
                     setChip(null);
-                    setProgramCount(0);
+                    setProgramCount(noProgramCount);
                     setObservedId(null);
                     setPlacementIssue(undefined);
                     setLogicReport(null);
@@ -540,10 +541,11 @@ function App() {
                     count={programCount}
                     onClose={() => setProgramDialog(null)}
                     nextBlocked={operationBlock("program", programDialog.image)}
-                    onNext={(program) =>
+                    onNext={(program, serial) =>
                         void runOperation("program", programDialog.image, {
                             confirmed: true,
                             program,
+                            ...(serial ? { serial } : {}),
                         })
                     }
                 />

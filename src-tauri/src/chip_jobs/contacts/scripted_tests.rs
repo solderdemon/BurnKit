@@ -282,6 +282,7 @@ fn check_request(chip_name: &str) -> JobRequest {
         passes: None,
         program: None,
         config: None,
+        serial: None,
     }
 }
 

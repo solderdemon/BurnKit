@@ -3,6 +3,7 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import type { Activity } from "../activity/StatusBar";
 import { unavailable } from "../chips/demoCatalog";
 import type {
+    SerialPatch,
     BufferList,
     BufferMetadata,
     ChipDetail,
@@ -32,6 +33,7 @@ import { contactSummary } from "./contactCheck";
 import { phaseDetail, preflightDetail } from "./jobPhases";
 import { unstableSummary } from "./stableRead";
 import type { PlacementIssue } from "../chips/PlacementDialog";
+import { noProgramCount } from "./batch";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
@@ -44,6 +46,8 @@ export interface RunOptions {
     program?: ProgramOptions;
     /** The values of a Write Config job. */
     config?: ConfigWrite;
+    /** The serial number of a Program job. */
+    serial?: SerialPatch;
 }
 
 /** A programming log line: the seconds since the job started, and what began. */
@@ -103,7 +107,13 @@ export function useChipJobWorkflow({
     } | null>(null);
     const [programLog, setProgramLog] = useState<string[]>([]);
     const [programState, setProgramState] = useState<Activity["state"]>();
-    const [programCount, setProgramCount] = useState(0);
+    const [programCount, setProgramCount] = useState(noProgramCount);
+    const countProgram = (passed: boolean) =>
+        setProgramCount((count) =>
+            passed
+                ? { ...count, passed: count.passed + 1 }
+                : { ...count, failed: count.failed + 1 },
+        );
     const [logicReport, setLogicReport] = useState<LogicReport | null>(null);
     /** The last configuration read from or written to a chip, by name. */
     const [configReport, setConfigReport] = useState<
@@ -144,7 +154,7 @@ export function useChipJobWorkflow({
     async function runOperation(
         operation: JobOperation,
         image: BufferMetadata | null,
-        { confirmed = false, passes, program, config }: RunOptions = {},
+        { confirmed = false, passes, program, config, serial }: RunOptions = {},
     ) {
         if (!chip || operationBlock(operation, image)) return;
         const destructive =
@@ -166,6 +176,7 @@ export function useChipJobWorkflow({
             ...(passes ? { passes } : {}),
             ...(program ? { program } : {}),
             ...(config ? { config } : {}),
+            ...(serial ? { serial } : {}),
         };
         const programming = operation === "program";
         const preflight = preflightDetail(operation, t);
@@ -330,24 +341,32 @@ export function useChipJobWorkflow({
                     break;
                 }
                 case "success": {
-                    if (programming) setProgramCount((count) => count + 1);
-                    const bytes = result.message.match(
+                    if (programming) countProgram(true);
+                    // A Program job with a serial number names it last.
+                    const [, message, serialLabel] =
+                        /^(.*?)(?: Serial (\S+)\.)?$/.exec(result.message) ??
+                        [];
+                    const bytes = message.match(
                         /^(Programmed and verified|Verified) all (\d+) bytes\.$/,
                     );
+                    const detail = bytes
+                        ? t(
+                              bytes[1] === "Verified"
+                                  ? "Verified all {{count}} bytes."
+                                  : "Programmed and verified all {{count}} bytes.",
+                              { count: bytes[2] },
+                          )
+                        : t(message);
                     finish(
-                        bytes
-                            ? t(
-                                  bytes[1] === "Verified"
-                                      ? "Verified all {{count}} bytes."
-                                      : "Programmed and verified all {{count}} bytes.",
-                                  { count: bytes[2] },
-                              )
-                            : t(result.message),
+                        serialLabel
+                            ? `${detail} ${t("operations.serialWritten", { serial: serialLabel })}`
+                            : detail,
                         "success",
                     );
                     break;
                 }
                 case "verificationMismatch": {
+                    if (programming) countProgram(false);
                     const address =
                         result.address === null
                             ? ""
@@ -377,6 +396,8 @@ export function useChipJobWorkflow({
                     break;
                 }
                 case "operationError":
+                    if (programming && result.targetMayHaveChanged)
+                        countProgram(false);
                     if (result.requiresReconnect) resetConnection();
                     if (result.checkPlacement)
                         showPlacement({ message: result.message, badPins: [] });

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::buffers::{BufferMetadata, compare::Run};
 use crate::chip_jobs::logic::{AutoFindReport, LogicReport};
 use crate::chip_jobs::self_test::SelfTestReport;
+pub use crate::chip_jobs::serial::SerialPatch;
 use crate::chip_jobs::spi_detect::SpiDetectReport;
 use crate::mcu_config::{ConfigValue, ConfigWrite};
 pub use crate::memory_region::MemoryRegion;
@@ -65,6 +66,9 @@ pub struct JobRequest {
     /// The values of a Write Config job.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub config: Option<ConfigWrite>,
+    /// The serial number a Program job writes into its image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial: Option<SerialPatch>,
 }
 
 /// The steps around the write of a Program job, in the order they run.
@@ -283,6 +287,7 @@ mod tests {
             passes: None,
             program: None,
             config: None,
+            serial: None,
         };
         let json = serde_json::to_value(&request).unwrap();
         assert_eq!(json["chipName"], "example (DIP8)");

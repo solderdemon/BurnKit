@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
     BufferMetadata,
     ChipDetail,
     ProgramOptions,
+    SerialPatch,
 } from "../../shared/contracts";
 import { useTranslation } from "../../shared/i18n";
 import { useSpaceButton } from "../../shared/useSpaceButton";
@@ -10,8 +11,15 @@ import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import AdapterNotice from "../chips/AdapterNotice";
 import { chipNameParts } from "../chips/chipNames";
 import SocketDiagram from "../chips/SocketDiagram";
+import {
+    type ProgramCount,
+    serialLabel,
+    serialProblem,
+    useSerialNumber,
+} from "./batch";
 import { bufferPadding } from "./chipJobs";
 import ProgramLog from "./ProgramLog";
+import SerialFields from "./SerialFields";
 import { programOptions, useProgramOptions } from "./programOptions";
 import { useProgramSound } from "./useProgramSound";
 import "./ProgramDialog.css";
@@ -38,9 +46,9 @@ export default function ProgramDialog({
     demo: boolean;
     progress: number | null;
     badPins?: number[];
-    count: number;
+    count: ProgramCount;
     onClose: () => void;
-    onNext: (options: ProgramOptions) => void;
+    onNext: (options: ProgramOptions, serial: SerialPatch | null) => void;
     nextBlocked: string | null;
 }) {
     const t = useTranslation();
@@ -54,6 +62,22 @@ export default function ProgramDialog({
     const [saving, setSaving] = useState(false);
     const locked = running || saving;
     const programButton = useSpaceButton();
+    // A fuse map has no room for a serial number.
+    const serials = image.region !== "fuses";
+    const serial = useSerialNumber();
+    const serialBlock =
+        serials && serial.settings.enabled
+            ? serialProblem(serial.settings, image.size)
+            : null;
+    // Each chip that passes takes the next serial number.
+    const passed = useRef(count.passed);
+    const { advance } = serial;
+    const serialEnabled = serial.settings.enabled;
+    // The ref, not the dependencies, makes it one serial per chip.
+    useEffect(() => {
+        if (count.passed > passed.current && serialEnabled) advance();
+        passed.current = count.passed;
+    }, [count.passed, serialEnabled, advance]);
     const notice =
         image.region === "fuses"
             ? bufferPadding(image, chip, t)
@@ -108,6 +132,12 @@ export default function ProgramDialog({
                             {t(label)}
                         </label>
                     ))}
+                    {serials && (
+                        <SerialFields
+                            settings={serial.settings}
+                            onChange={serial.update}
+                        />
+                    )}
                     <label className="program-beep">
                         <input
                             type="checkbox"
@@ -130,6 +160,12 @@ export default function ProgramDialog({
                             .filter(({ name }) => options[name])
                             .map(({ label }) => t(label))
                             .join(", "),
+                        serials && serial.settings.enabled
+                            ? t("operations.serialAt", {
+                                  serial: serialLabel(serial.settings),
+                                  address: `0x${serial.settings.address.toString(16).toUpperCase()}`,
+                              })
+                            : "",
                         status ?? "",
                     ]}
                     saveTitle={t("app.saveLogTitle")}
@@ -161,12 +197,31 @@ export default function ProgramDialog({
                             value={progress ?? undefined}
                         />
                     )}
-                    {!running && nextBlocked && <span>{nextBlocked}</span>}
+                    {!running && (nextBlocked || serialBlock) && (
+                        <span>{nextBlocked ?? t(serialBlock ?? "")}</span>
+                    )}
                     <span>
                         {t("operations.programCount", {
-                            count: count.toLocaleString(),
+                            count: count.passed.toLocaleString(),
                         })}
+                        {count.failed > 0 && (
+                            <span className="program-failed">
+                                {t("operations.programFailedCount", {
+                                    count: count.failed.toLocaleString(),
+                                })}
+                            </span>
+                        )}
                     </span>
+                    {serials &&
+                        serial.settings.enabled &&
+                        !serialBlock &&
+                        !running && (
+                            <span>
+                                {t("operations.nextSerial", {
+                                    serial: serialLabel(serial.settings),
+                                })}
+                            </span>
+                        )}
                 </div>
                 <div className="program-actions">
                     <button
@@ -183,11 +238,15 @@ export default function ProgramDialog({
                         className="primary"
                         aria-label={actionLabel}
                         aria-keyshortcuts="Space"
-                        disabled={locked || nextBlocked !== null}
+                        disabled={
+                            locked ||
+                            nextBlocked !== null ||
+                            serialBlock !== null
+                        }
                         onClick={() => {
                             setVerified(options.verify);
                             prepareSound();
-                            onNext(options);
+                            onNext(options, serials ? serial.patch() : null);
                         }}
                     >
                         {actionLabel}

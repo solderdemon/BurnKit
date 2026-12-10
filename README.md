@@ -37,6 +37,7 @@ A report that a part reads and writes correctly is as useful as a bug report: it
 - **Socket guidance:** a placement diagram for the ZIF socket, the required adapter for other packages, and a pin contact check that shows which pins have no contact.
 - **Stable reads:** two to five passes compared with each other for old or marginal chips.
 - **Diagnostics:** SRAM tests, logic IC tests with per-pin results, identification of unmarked logic ICs, SPI flash autodetect by JEDEC ID, and a programmer self-test.
+- **Production runs:** pass and fail counts in the Program dialog, and a serial number written into each chip, as binary, ASCII, or BCD.
 - **Projects:** the chip, its code, EEPROM, or fuse-map images, the Program steps, and the MCU configuration words in one `.burnkit` file, from File › Save Project.
 - **History:** every job on the programmer with its result, kept between sessions, filterable, and exportable as CSV; favorite and recent chips lead the chip picker.
 - **Languages:** English and Ukrainian.

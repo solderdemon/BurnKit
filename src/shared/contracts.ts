@@ -42,6 +42,22 @@ export interface JobRequest {
     program?: ProgramOptions;
     /** The values of a Write Config job. */
     config?: ConfigWrite;
+    /** The serial number a Program job writes into its image. */
+    serial?: SerialPatch;
+}
+
+/** Binary in `width` bytes, or decimal ASCII or BCD in `width` digits. */
+export type SerialFormat = "bin" | "ascii" | "bcd";
+export type SerialChecksum = "none" | "xor" | "crc8";
+
+export interface SerialPatch {
+    value: number;
+    /** The offset in the region's image. */
+    address: number;
+    width: number;
+    format: SerialFormat;
+    littleEndian: boolean;
+    checksum: SerialChecksum;
 }
 
 export type ConfigSection = "fuse" | "userId" | "lock";

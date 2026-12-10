@@ -10,6 +10,7 @@ pub mod logic;
 #[cfg(test)]
 mod mcu_scripted_tests;
 pub mod self_test;
+pub mod serial;
 pub mod spi_detect;
 mod stable;
 #[cfg(test)]
@@ -95,6 +96,7 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
         }));
     }
     stable::validate(request).map_err(invalid_request)?;
+    serial::validate(request).map_err(invalid_request)?;
     if request.config.is_some() != (request.operation == JobOperation::WriteConfig) {
         return Err(invalid_request(if request.config.is_some() {
             "Configuration values only apply to Write Config."
@@ -232,11 +234,18 @@ pub async fn start_job(
         .image
         .as_ref()
         .map(|reference| {
-            buffers
+            let image = buffers
                 .capture_for_job(reference, &chip, request.region)
-                .map_err(invalid_request)
+                .map_err(invalid_request)?;
+            match &request.serial {
+                Some(serial) => serial::patch(&image, serial)
+                    .map(Arc::from)
+                    .map_err(invalid_request),
+                None => Ok(image),
+            }
         })
         .transpose()?;
+    let serial = request.serial.as_ref().map(serial::SerialPatch::label);
 
     let hardware = hardware.inner().clone();
     let buffers = Arc::clone(&buffers);
@@ -259,13 +268,19 @@ pub async fn start_job(
         |id| traces.begin_chip_job(id, &request.operation, &request.chip_name),
         Some(request.operation),
         move |updates, target_may_have_changed| {
-            run(
+            let result = run(
                 &target,
                 updates,
                 &hardware,
                 &buffers,
                 target_may_have_changed,
-            )
+            );
+            match (result, serial) {
+                (JobResult::Success { message }, Some(serial)) => JobResult::Success {
+                    message: format!("{message} Serial {serial}."),
+                },
+                (result, _) => result,
+            }
         },
     )
 }
