@@ -30,6 +30,48 @@
             }
         },
         {
+            "id": "t48-atf16v8-dip20",
+            "model": "T48",
+            "match": {
+                "chipType": 3,
+                "protocols": ["0x2a"],
+                "namePrefixes": ["ATF16V8"],
+                "pins": 20,
+                "adapter": 0
+            },
+            "tier": "verified",
+            "operations": ["read", "erase", "program", "verify"],
+            "evidence": {
+                "firmware": "00.1.39",
+                "part": "ATF16V8",
+                "package": "DIP-20",
+                "adapter": "none, direct ZIF",
+                "date": "2026-12-10",
+                "record": "docs/t48-integration.md#atf16v8-and-atf22v10-programming"
+            }
+        },
+        {
+            "id": "t48-atf22v10-dip24",
+            "model": "T48",
+            "match": {
+                "chipType": 3,
+                "protocols": ["0x2c"],
+                "namePrefixes": ["ATF22V10"],
+                "pins": 24,
+                "adapter": 0
+            },
+            "tier": "verified",
+            "operations": ["read", "erase", "program", "verify"],
+            "evidence": {
+                "firmware": "00.1.39",
+                "part": "ATF22V10",
+                "package": "DIP-24",
+                "adapter": "none, direct ZIF",
+                "date": "2026-12-10",
+                "record": "docs/t48-integration.md#atf16v8-and-atf22v10-programming"
+            }
+        },
+        {
             "id": "t48-16v8",
             "model": "T48",
             "match": {

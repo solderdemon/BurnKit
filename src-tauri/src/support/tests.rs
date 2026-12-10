@@ -141,12 +141,22 @@ fn tiers_and_reasons_follow_the_rules() {
     assert!(support.summary().reason().is_none());
     let pld = chip("ATF16V8B");
     let support = ChipSupport::resolve(&pld, t48());
-    assert_eq!(support.summary().tier(), SupportTier::Experimental);
+    assert_eq!(support.summary().tier(), SupportTier::Verified);
     assert!(support.summary().reason().is_none());
     assert_eq!(
         support.reason(&pld, JobOperation::BlankCheck),
         UNSUPPORTED_OPERATION
     );
+
+    // Only the DIP ATF16V8 and ATF22V10 have a hardware record.
+    for name in ["ATF20V8B", "GAL16V8", "ATF16LV8C"] {
+        let support = ChipSupport::resolve(&chip(name), t48());
+        assert_eq!(
+            support.summary().tier(),
+            SupportTier::Experimental,
+            "{name}"
+        );
+    }
 
     let variant = chip("ATF16V8B@SOIC20");
     let support = ChipSupport::resolve(&variant, t48());

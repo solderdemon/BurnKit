@@ -307,7 +307,8 @@ mod tests {
             catalog_matches(index, name, None, &[])[0].support.tier()
         };
         assert_eq!(tier(&t48, "SST39SF040"), SupportTier::Verified);
-        assert_eq!(tier(&t48, "ATF22V10C"), SupportTier::Experimental);
+        assert_eq!(tier(&t48, "ATF22V10C"), SupportTier::Verified);
+        assert_eq!(tier(&t48, "ATF20V8B"), SupportTier::Experimental);
         assert_eq!(tier(&t48, "SST39SF040@PLCC32"), SupportTier::Experimental);
         assert_eq!(tier(&t48, "ATMEGA328P@DIP28"), SupportTier::Experimental);
         assert_eq!(tier(&t56, "SST39SF040"), SupportTier::Unavailable);

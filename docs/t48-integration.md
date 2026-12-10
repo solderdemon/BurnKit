@@ -59,6 +59,10 @@ The user's subsequent photo shows the marking `39SF040 70-4C-PH` on a 32-pin DIP
 
 On 2026-12-09, the operator reported that BurnKit's SRAM test on a physical T48 passes known-good AS6C62256-55PCN and AS6C6264-55PCN chips with the `62256` and `6264` profiles, and fails the faulty chips of the same parts. The firmware, the chip markings of each run, the tests selected, and the socket placement were not recorded; the tier data assumes firmware 00.1.39, the tested version, and DIP-28 directly in the ZIF socket.
 
+## ATF16V8 and ATF22V10 programming
+
+On 2026-12-10, the operator reported programming various ATF16V8 and ATF22V10 chips with BurnKit on a physical T48, in DIP packages directly in the ZIF socket, and that the operations worked. The exact markings, the JEDEC files, the operations run on each chip, and the firmware were not recorded; the tier data assumes firmware 00.1.39, the tested version. ATF20V8, ATF16LV8, the GAL parts, and the `@package` variants on adapters were not covered and stay Experimental.
+
 ## Read-only desktop validation
 
 On 2026-11-24, the macOS desktop build connected to the T48 running firmware 00.1.39 with the same SST39SF040 DIP-32 seated directly in the ZIF socket. Read ID reported `0xBFB7`. Read exported 524,288 bytes with CRC-32 `54783345`, matching the earlier full dump byte for byte. Blank Check found programmed data at `0x00000000`.

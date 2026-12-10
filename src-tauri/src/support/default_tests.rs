@@ -103,7 +103,7 @@ fn explicit_rules_take_precedence_over_the_family_default() {
     assert_eq!(flash.summary().tier(), SupportTier::Verified);
     assert!(!flash.family_default());
     let pld = ChipSupport::resolve(&chip("ATF22V10C"), t48());
-    assert_eq!(pld.summary().tier(), SupportTier::Experimental);
+    assert_eq!(pld.summary().tier(), SupportTier::Verified);
     assert!(!pld.family_default());
 
     // The PLCC package is outside the Verified rule, so the default applies.
@@ -226,7 +226,8 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
         "T48 catalog: {} entries, {verified} Verified, {experimental} Experimental, {unavailable} Unavailable, {excluded} in a default family but excluded",
         T48_CATALOG.len()
     );
-    assert_eq!(verified, 1);
+    // The SST39SF040 and the 20 DIP ATF16V8 and ATF22V10 names.
+    assert_eq!(verified, 21);
     assert_eq!(verified + experimental + unavailable, T48_CATALOG.len());
     // Memories over 128 MiB and in-circuit-only microcontrollers.
     assert_eq!(excluded, 142);
