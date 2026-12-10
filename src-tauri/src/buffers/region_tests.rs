@@ -83,3 +83,31 @@ fn an_eeprom_dump_has_the_eeprom_size_and_compares_with_an_eeprom_image() {
             .is_err()
     );
 }
+
+#[test]
+fn each_region_keeps_its_last_image() {
+    let store = BufferStore::default();
+    let code = open(&store, &[0x0C; 32], MemoryRegion::Code);
+    let data = open(&store, &[0x0D; 8], MemoryRegion::Data);
+    assert_eq!(data.region, MemoryRegion::Data);
+
+    let shown = store.show_region(MemoryRegion::Code).unwrap().unwrap();
+    assert_eq!(shown, code);
+    assert!(store.lock().unwrap().is_current(code.reference()));
+    // A region without an image leaves the image shown.
+    assert_eq!(
+        store.show_region(MemoryRegion::Fuses).unwrap().unwrap(),
+        code
+    );
+    assert_eq!(
+        store.show_region(MemoryRegion::Data).unwrap().unwrap(),
+        data
+    );
+    let regions: Vec<_> = store
+        .region_images()
+        .unwrap()
+        .into_iter()
+        .map(|(metadata, _)| metadata.region)
+        .collect();
+    assert_eq!(regions, [MemoryRegion::Code, MemoryRegion::Data]);
+}

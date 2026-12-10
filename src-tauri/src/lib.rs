@@ -14,6 +14,7 @@ mod model_profile;
 mod pld;
 mod program_log;
 mod programmer;
+mod project;
 mod sram;
 mod stats;
 mod support;
@@ -28,43 +29,53 @@ use tauri::{
 
 fn file_menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::default(app)?;
-    let open = MenuItem::with_id(app, "open-image", "Open Image…", true, Some("CmdOrCtrl+O"))?;
-    let save = MenuItem::with_id(app, "save-image", "Save As…", true, Some("CmdOrCtrl+S"))?;
-    for item in menu.items()? {
-        if let MenuItemKind::Submenu(submenu) = item
+    let item = |id: &str, text: &str, accelerator: &str| {
+        MenuItem::with_id(app, id, text, true, Some(accelerator))
+    };
+    let open = item("open-image", "Open Image…", "CmdOrCtrl+O")?;
+    let save = item("save-image", "Save As…", "CmdOrCtrl+S")?;
+    let open_project = item("open-project", "Open Project…", "CmdOrCtrl+Shift+O")?;
+    let save_project = item("save-project", "Save Project…", "CmdOrCtrl+Shift+S")?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let items: [&dyn tauri::menu::IsMenuItem<tauri::Wry>; 5] =
+        [&open, &save, &separator, &open_project, &save_project];
+    for entry in menu.items()? {
+        if let MenuItemKind::Submenu(submenu) = entry
             && submenu.text()? == "File"
         {
-            submenu.insert_items(&[&open, &save, &PredefinedMenuItem::separator(app)?], 0)?;
+            submenu.insert_items(&items, 0)?;
+            submenu.insert(&PredefinedMenuItem::separator(app)?, items.len())?;
             return Ok(menu);
         }
     }
-    menu.insert(&Submenu::with_items(app, "File", true, &[&open, &save])?, 0)?;
+    menu.insert(&Submenu::with_items(app, "File", true, &items)?, 0)?;
     Ok(menu)
 }
 
-#[tauri::command]
-fn localize_file_menu(
-    app: tauri::AppHandle,
+/// The File menu's own items, by ID, and their localized text.
+#[derive(serde::Deserialize)]
+struct FileMenuText {
     file: String,
-    open: String,
-    save: String,
-) -> Result<(), String> {
+    items: Vec<(String, String)>,
+}
+
+#[tauri::command]
+fn localize_file_menu(app: tauri::AppHandle, text: FileMenuText) -> Result<(), String> {
     let Some(menu) = app.menu() else {
         return Ok(());
     };
-    for item in menu.items().map_err(|error| error.to_string())? {
-        if let MenuItemKind::Submenu(submenu) = item
-            && let Some(MenuItemKind::MenuItem(open_item)) = submenu.get("open-image")
+    for entry in menu.items().map_err(|error| error.to_string())? {
+        if let MenuItemKind::Submenu(submenu) = entry
+            && submenu.get("open-image").is_some()
         {
-            open_item
-                .set_text(&open)
-                .map_err(|error| error.to_string())?;
-            if let Some(MenuItemKind::MenuItem(save_item)) = submenu.get("save-image") {
-                save_item
-                    .set_text(&save)
-                    .map_err(|error| error.to_string())?;
+            for (id, label) in &text.items {
+                if let Some(MenuItemKind::MenuItem(item)) = submenu.get(id) {
+                    item.set_text(label).map_err(|error| error.to_string())?;
+                }
             }
-            submenu.set_text(&file).map_err(|error| error.to_string())?;
+            submenu
+                .set_text(&text.file)
+                .map_err(|error| error.to_string())?;
             break;
         }
     }
@@ -82,8 +93,10 @@ pub fn run() {
         .menu(file_menu)
         .on_menu_event(|app, event| {
             let action = event.id().as_ref();
-            if matches!(action, "open-image" | "save-image")
-                && let Some(window) = app.get_webview_window("main")
+            if matches!(
+                action,
+                "open-image" | "save-image" | "open-project" | "save-project"
+            ) && let Some(window) = app.get_webview_window("main")
             {
                 let _ = window.emit("file-action", action);
             }
@@ -126,6 +139,9 @@ pub fn run() {
             buffers::commands::buffer_range,
             buffers::commands::open_image,
             buffers::commands::open_dropped_image,
+            buffers::commands::show_region_image,
+            project::save_project,
+            project::open_project,
             buffers::commands::confirm_import,
             buffers::commands::cancel_import,
             buffers::commands::save_image,

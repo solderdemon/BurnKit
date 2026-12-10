@@ -107,6 +107,16 @@ pub async fn open_image(
     .map_err(|error| error.to_string())?
 }
 
+/// Shows the last image opened for `region`, if the image shown is of
+/// another region. Returns the image shown.
+#[tauri::command]
+pub async fn show_region_image(
+    store: State<'_, Arc<BufferStore>>,
+    region: MemoryRegion,
+) -> Result<Option<BufferMetadata>, String> {
+    store.show_region(region)
+}
+
 /// Opens the file last dropped on the window, as the dialog would.
 /// Returns `None` when there is none, or it was already opened.
 #[tauri::command]

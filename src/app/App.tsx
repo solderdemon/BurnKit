@@ -33,6 +33,7 @@ import DiagnosticsDialog from "../features/self-test/DiagnosticsDialog";
 import SpiDetectDialog from "../features/spi-detect/SpiDetectDialog";
 import { useSpiDetect } from "../features/spi-detect/useSpiDetect";
 import { useSelfTest } from "../features/self-test/useSelfTest";
+import { useProjectFiles } from "../features/project/useProjectFiles";
 import { useProgrammerConnection } from "../features/programmer/useProgrammerConnection";
 import { useSramWorkflow } from "../features/diagnostics/useSramWorkflow";
 import FirstLaunchNotice from "../features/welcome/FirstLaunchNotice";
@@ -44,6 +45,7 @@ import type {
     BufferList,
     BufferMetadata,
     ChipDetail,
+    ConfigValue,
     JobOperation,
     JobResult,
     MemoryRegion,
@@ -74,6 +76,13 @@ function App() {
             : "code";
     const region: MemoryRegion = view === "data" ? "data" : "code";
     const [sram, setSram] = useState<SramEntry | null>(null);
+    // The configuration words proposed for a chip, which a project saves.
+    const [plannedConfig, setPlannedConfig] = useState<{
+        chip: string;
+        values: ConfigValue[];
+    } | null>(null);
+    const chipPlannedConfig =
+        chip && plannedConfig?.chip === chip.name ? plannedConfig.values : null;
     const [sramTestOpen, setSramTestOpen] = useState(false);
     const [inspectorOpen, setInspectorOpen] = useState(true);
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -211,6 +220,24 @@ function App() {
         record,
         resetConnection,
         onChip: selectChip,
+    });
+
+    useProjectFiles({
+        demo,
+        busy,
+        chip,
+        plannedConfig: chipPlannedConfig,
+        record,
+        onOpened: (detail, list, config) => {
+            selectChip(detail);
+            setView("code");
+            setBuffers(list);
+            setActiveBuffer("image");
+            setSelection(null);
+            setPlannedConfig(
+                config ? { chip: detail.name, values: config } : null,
+            );
+        },
     });
 
     const { diagnosticsOpen, openDiagnostics, diagnosticsProps } = useSelfTest({
@@ -370,6 +397,10 @@ function App() {
                             configReport?.chipName === chip.name
                                 ? configReport
                                 : null
+                        }
+                        planned={chipPlannedConfig}
+                        onPlan={(values) =>
+                            setPlannedConfig({ chip: chip.name, values })
                         }
                         running={chipJobActive}
                         readBlocked={operationBlock("readConfig", null)}

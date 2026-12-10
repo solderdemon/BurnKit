@@ -110,7 +110,7 @@ Each milestone ends in a usable build. Later milestones depend on milestone 1; m
 
 ### 6. Production workflow
 
-- [ ] Projects: save the chip, image, regions, fuses, and operation sequence together and reopen them in one step.
+- [x] Projects: save the chip, image, regions, fuses, and operation sequence together and reopen them in one step. A `.burnkit` file holds the chip, the last image of each of its regions with its CRC-32, the steps of Program, and the configuration words to write, which reopen as proposals behind the usual read and confirmation. File › Open Project and Save Project; covered by scripted tests, not yet run in the packaged app.
 - [ ] Batch mode with pass and fail counts, automatic start on chip insertion where the model supports it, and serial-number injection.
 - [x] Recent chips, favorites, drag and drop for images, and a full operation history with exportable logs. The history keeps the last 10,000 jobs in `history.jsonl` in the app data folder, from the same point as the statistics, and exports them as CSV from the activity panel.
 - [ ] Chip health check and multi-read comparison for failing parts.

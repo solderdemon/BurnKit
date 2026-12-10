@@ -27,7 +27,8 @@ const defaults: ProgramOptions = {
     verify: true,
 };
 
-function savedOptions(): ProgramOptions {
+/** The remembered steps of Program, which a project saves. */
+export function savedOptions(): ProgramOptions {
     const options = { ...defaults };
     try {
         const saved = JSON.parse(localStorage.getItem(preference) ?? "{}");
@@ -100,6 +101,15 @@ function fixedValue(
         return erases || checks ? null : false;
     }
     return null;
+}
+
+/** Remembers the steps of a project for the next Program. */
+export function rememberOptions(options: ProgramOptions) {
+    try {
+        localStorage.setItem(preference, JSON.stringify(options));
+    } catch {
+        // Storage can be unavailable.
+    }
 }
 
 /**

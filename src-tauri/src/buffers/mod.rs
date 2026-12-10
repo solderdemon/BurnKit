@@ -14,6 +14,7 @@ use crate::jobs::{BufferReference, MemoryRegion};
 use capture::validate_size;
 use minipro_core::device::Device;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 const MAX_RANGE_BYTES: usize = 4096;
@@ -59,6 +60,34 @@ impl BufferMetadata {
     pub fn crc32(&self) -> &str {
         &self.crc32
     }
+
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    pub fn region(&self) -> MemoryRegion {
+        self.region
+    }
+
+    pub fn format(&self) -> Option<ImageFormat> {
+        self.format
+    }
+
+    pub fn layout(&self) -> Option<&ImageLayout> {
+        self.layout.as_deref()
+    }
+}
+
+/// A buffer's metadata with its bytes.
+pub type Snapshot = (BufferMetadata, Arc<[u8]>);
+
+/// An image as a project holds it, for [`BufferStore::replace_images`].
+pub struct RegionImage {
+    pub region: MemoryRegion,
+    pub source: String,
+    pub format: Option<ImageFormat>,
+    pub layout: Option<ImageLayout>,
+    pub bytes: Vec<u8>,
 }
 
 #[cfg(test)]
@@ -82,6 +111,7 @@ struct Origin {
     stable_passes: Option<u8>,
 }
 
+#[derive(Clone)]
 struct Buffer {
     metadata: BufferMetadata,
     bytes: Arc<[u8]>,
@@ -115,6 +145,9 @@ pub enum OpenOutcome {
 #[derive(Default)]
 struct Buffers {
     image: Option<Buffer>,
+    /// The last image of each region. Switching the region shows its
+    /// image again, and a project saves them all.
+    region_images: BTreeMap<MemoryRegion, Buffer>,
     dump: Option<Buffer>,
     pending: Option<PendingImport>,
     revision: u64,
@@ -141,7 +174,7 @@ impl Buffers {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct BufferList {
     image: Option<BufferMetadata>,
     dump: Option<BufferMetadata>,
@@ -204,15 +237,81 @@ impl BufferStore {
             layout: origin.layout.map(Box::new),
             stable_passes: origin.stable_passes,
         };
-        let slot = match kind {
-            BufferKind::Image => &mut buffers.image,
-            BufferKind::Dump => &mut buffers.dump,
-        };
-        *slot = Some(Buffer {
+        let buffer = Buffer {
             metadata: metadata.clone(),
             bytes,
-        });
+        };
+        match kind {
+            BufferKind::Image => {
+                buffers
+                    .region_images
+                    .insert(metadata.region, buffer.clone());
+                buffers.image = Some(buffer);
+            }
+            BufferKind::Dump => buffers.dump = Some(buffer),
+        }
         Ok(metadata)
+    }
+
+    /// Shows the last image of `region` in place of an image of another
+    /// region. Returns the image shown, unchanged when `region` has none.
+    pub fn show_region(&self, region: MemoryRegion) -> Result<Option<BufferMetadata>, String> {
+        let mut buffers = self.lock()?;
+        let shown = buffers.image.as_ref().map(|image| image.metadata.region);
+        if shown != Some(region)
+            && let Some(kept) = buffers.region_images.get(&region).cloned()
+        {
+            buffers.comparison = None;
+            buffers.image = Some(kept);
+        }
+        Ok(buffers.image.as_ref().map(|image| image.metadata.clone()))
+    }
+
+    /// The last image of each region, in region order.
+    pub fn region_images(&self) -> Result<Vec<Snapshot>, String> {
+        Ok(self
+            .lock()?
+            .region_images
+            .values()
+            .map(|buffer| (buffer.metadata.clone(), Arc::clone(&buffer.bytes)))
+            .collect())
+    }
+
+    /// Replaces every region's image with `images`, as a project opens,
+    /// and shows the one of `show`, or else the first.
+    pub fn replace_images(
+        &self,
+        images: Vec<RegionImage>,
+        show: MemoryRegion,
+    ) -> Result<BufferList, String> {
+        self.lock()?.region_images.clear();
+        let mut shown = None;
+        for image in images {
+            let origin = Origin {
+                source: image.source,
+                chip_name: None,
+                region: image.region,
+                format: image.format,
+                layout: image.layout,
+                stable_passes: None,
+            };
+            let metadata = self.publish(BufferKind::Image, origin, image.bytes)?;
+            if shown.is_none() || metadata.region == show {
+                shown = Some(metadata.region);
+            }
+        }
+        if let Some(region) = shown {
+            self.show_region(region)?;
+        }
+        let mut buffers = self.lock()?;
+        if shown.is_none() {
+            buffers.image = None;
+            buffers.comparison = None;
+        }
+        Ok(BufferList {
+            image: buffers.image.as_ref().map(|buffer| buffer.metadata.clone()),
+            dump: buffers.dump.as_ref().map(|buffer| buffer.metadata.clone()),
+        })
     }
 
     /// Publishes a simple file at once; holds any other record file for preview.

@@ -1,0 +1,17 @@
+{
+    "open": "Open Project…",
+    "save": "Save Project…",
+    "openTitle": "Open project",
+    "saveTitle": "Save project",
+    "filter": "BurnKit projects",
+    "busy": "Wait for the running job to finish.",
+    "selectChipFirst": "Select a chip first.",
+    "notProject": "This is not a BurnKit project.",
+    "damaged": "The project file is damaged.",
+    "newer": "This project was saved by a newer BurnKit.",
+    "checksum": "The {{region}} image in the project does not match its checksum.",
+    "noChip": "The {{model}} catalog has no {{chip}}, the chip of this project.",
+    "extraRegion": "The project holds a {{region}} image, which {{chip}} does not have.",
+    "couldNotSave": "Could not save the project. {{detail}}",
+    "couldNotOpen": "Could not open the project. {{detail}}"
+}

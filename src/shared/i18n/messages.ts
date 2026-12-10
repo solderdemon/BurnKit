@@ -171,6 +171,35 @@ const patterns: Pattern[] = [
         key: "operations.verifiedFuses",
         fields: ["count"],
     },
+    // Projects.
+    {
+        expression:
+            /^The (\S+) image in the project does not match its checksum\.$/,
+        key: "project.checksum",
+        fields: ["region"],
+    },
+    {
+        expression:
+            /^The (\S+) catalog has no (.+), the chip of this project\.$/,
+        key: "project.noChip",
+        fields: ["model", "chip"],
+    },
+    {
+        expression:
+            /^The project holds a (\S+) image, which (.+) does not have\.$/,
+        key: "project.extraRegion",
+        fields: ["region", "chip"],
+    },
+    {
+        expression: /^Could not save the project\. (.+)$/,
+        key: "project.couldNotSave",
+        fields: ["detail"],
+    },
+    {
+        expression: /^Could not open the project\. (.+)$/,
+        key: "project.couldNotOpen",
+        fields: ["detail"],
+    },
     // Operation history details.
     {
         expression: /^(\d+) bytes, CRC-32 ([0-9A-F]+)$/,

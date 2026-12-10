@@ -61,6 +61,11 @@ export function listenFileActions(handler: (action: string) => void) {
     return listen<string>("file-action", ({ payload }) => handler(payload));
 }
 
+/** Shows the last image opened for `region`, if another region's is shown. */
+export function showRegionImage(region: MemoryRegion) {
+    return invoke<BufferMetadata | null>("show_region_image", { region });
+}
+
 /** The number of files dropped on the window, after each drop. */
 export function listenImageDrops(handler: (count: number) => void) {
     return listen<number>("image-dropped", ({ payload }) => handler(payload));

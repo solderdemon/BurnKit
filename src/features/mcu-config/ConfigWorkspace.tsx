@@ -4,6 +4,7 @@ import type {
     ChipDetail,
     ConfigField,
     ConfigReport,
+    ConfigValue,
     ConfigWrite,
 } from "../../shared/contracts";
 import RegionSwitch, { type MemoryView } from "../buffers/RegionSwitch";
@@ -26,6 +27,8 @@ export default function ConfigWorkspace({
     chip,
     fields,
     report,
+    planned,
+    onPlan,
     running,
     readBlocked,
     writeBlocked,
@@ -37,6 +40,10 @@ export default function ConfigWorkspace({
     fields: ConfigField[];
     /** The chip's last read or written configuration, if any. */
     report: ConfigReport | null;
+    /** The values a project proposes, shown in place of the read ones. */
+    planned: ConfigValue[] | null;
+    /** Receives the proposed values after each edit, for a project. */
+    onPlan: (values: ConfigValue[]) => void;
     running: boolean;
     readBlocked: string | null;
     writeBlocked: string | null;
@@ -53,22 +60,30 @@ export default function ConfigWorkspace({
     }>({ observed: null, text: {} });
     const text = drafts.observed === observed ? drafts.text : {};
     const [writeOpen, setWriteOpen] = useState(false);
-    const typed = (field: ConfigField) => {
-        const current = observed && wordValue(observed, field.name);
-        return (
-            text[field.name] ??
-            (current === null || current === undefined
-                ? ""
-                : formatWord(current, field.digits))
-        );
+    const initial = (field: ConfigField) => {
+        const current =
+            (planned && wordValue(planned, field.name)) ??
+            (observed && wordValue(observed, field.name));
+        return current === null ? "" : formatWord(current, field.digits);
     };
+    const typed = (field: ConfigField) => text[field.name] ?? initial(field);
     const proposed = Object.fromEntries(
         fields.map((field) => [field.name, parseWord(typed(field), field)]),
     );
     const invalid = fields.some((field) => proposed[field.name] === null);
     const changes = observed ? changedWords(fields, observed, proposed) : [];
-    const setText = (next: Record<string, string>) =>
+    const setText = (next: Record<string, string>) => {
         setDrafts({ observed, text: next });
+        onPlan(
+            fields.flatMap((field) => {
+                const value = parseWord(
+                    next[field.name] ?? initial(field),
+                    field,
+                );
+                return value === null ? [] : [{ name: field.name, value }];
+            }),
+        );
+    };
 
     return (
         <section className="config" aria-labelledby="config-title">

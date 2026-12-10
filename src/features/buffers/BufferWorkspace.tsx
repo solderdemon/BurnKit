@@ -28,7 +28,12 @@ import {
     regionBytes,
 } from "../chip-jobs/chipJobs";
 import BufferHeader from "./BufferHeader";
-import { type DemoImage, listBuffers, listenFileActions } from "./bufferClient";
+import {
+    type DemoImage,
+    listBuffers,
+    listenFileActions,
+    showRegionImage,
+} from "./bufferClient";
 import CompareBar, { CompareButton } from "./compare/CompareBar";
 import { useComparison } from "./compare/useComparison";
 import BlankField, { hasBlankField } from "./hex/BlankField";
@@ -136,6 +141,32 @@ export default function BufferWorkspace({
             );
         };
     }, [demo, setBuffers, setStatus]);
+
+    // Each region keeps its last image: switching between the code memory
+    // and the EEPROM shows it again.
+    const shownRegion = useRef(region);
+    useEffect(() => {
+        if (demo || !ready || shownRegion.current === region) return;
+        shownRegion.current = region;
+        let current = true;
+        showRegionImage(region)
+            .then((image) => {
+                if (current && image)
+                    setBuffers((existing) =>
+                        existing.image?.id === image.id &&
+                        existing.image.revision === image.revision
+                            ? existing
+                            : { ...existing, image },
+                    );
+            })
+            .catch((reason) => {
+                if (current)
+                    setStatus({ error: true, message: String(reason) });
+            });
+        return () => {
+            current = false;
+        };
+    }, [demo, ready, region, setBuffers, setStatus]);
 
     const blocked =
         !ready || pending || modalOpen || preview !== null || saving !== null;

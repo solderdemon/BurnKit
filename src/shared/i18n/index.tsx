@@ -95,9 +95,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         void i18n.changeLanguage(locale);
         if (isTauri()) {
             void invoke("localize_file_menu", {
-                file: i18n.t("app.fileMenu"),
-                open: i18n.t("buffers.openImage"),
-                save: i18n.t("buffers.saveAs"),
+                text: {
+                    file: i18n.t("app.fileMenu"),
+                    items: [
+                        ["open-image", i18n.t("buffers.openImage")],
+                        ["save-image", i18n.t("buffers.saveAs")],
+                        ["open-project", i18n.t("project.open")],
+                        ["save-project", i18n.t("project.save")],
+                    ],
+                },
             }).catch((error) =>
                 console.error("Could not update the native menu", error),
             );
