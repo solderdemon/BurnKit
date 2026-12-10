@@ -221,49 +221,33 @@ fn newly_opened_families_read_through_the_same_job_path() {
     }
 }
 
+/// A chip that answers with another ID stops Erase and Program before any
+/// erase, unprotect, or write command, on the Verified part and on a family
+/// default entry alike.
 #[test]
-fn a_chip_id_mismatch_stops_a_default_entry_before_any_write() {
-    let part = chip("SST39SF010A");
-    let mut other = part.clone();
-    // The socket holds a chip that answers with another ID.
-    other.chip_id ^= 0x01;
-    let transport = fake_t48(&other, |_| 0xFF);
-    let (result, changed) = run(
-        &transport,
-        part,
-        JobOperation::Erase,
-        &BufferStore::default(),
-    );
-    assert!(
-        matches!(result, JobResult::ChipId { matches: false, .. }),
-        "{result:?}"
-    );
-    assert!(!changed);
-    assert!(!commands(&transport).contains(&ERASE));
-}
-
-#[test]
-fn a_chip_id_mismatch_stops_programming_before_any_destructive_step() {
-    let part = chip("SST39SF010A");
-    let mut other = part.clone();
-    other.chip_id ^= 0x01;
-    let transport = fake_t48(&other, |_| 0xFF);
-    let (result, changed) = run(
-        &transport,
-        part,
-        JobOperation::Program,
-        &BufferStore::default(),
-    );
-    assert!(
-        matches!(result, JobResult::ChipId { matches: false, .. }),
-        "{result:?}"
-    );
-    assert!(!changed);
-    let commands = commands(&transport);
-    assert!(!commands.contains(&ERASE));
-    assert!(!commands.contains(&WRITE_CODE));
-    assert!(!commands.contains(&PROTECT_OFF));
-    assert!(transport.failures().is_empty());
+fn a_chip_id_mismatch_stops_erase_and_program_before_any_destructive_command() {
+    for name in ["SST39SF040", "SST39SF010A"] {
+        for operation in [JobOperation::Erase, JobOperation::Program] {
+            let part = chip(name);
+            let mut other = part.clone();
+            other.chip_id ^= 0x01;
+            let transport = fake_t48(&other, |_| 0xFF);
+            let (result, changed) = run(&transport, part, operation, &BufferStore::default());
+            assert!(
+                matches!(result, JobResult::ChipId { matches: false, .. }),
+                "{name} {operation:?}: {result:?}"
+            );
+            assert!(!changed, "{name} {operation:?}");
+            let commands = commands(&transport);
+            for destructive in [ERASE, PROTECT_OFF, WRITE_CODE] {
+                assert!(
+                    !commands.contains(&destructive),
+                    "{name} {operation:?} sent {destructive:#04x}"
+                );
+            }
+            assert!(transport.failures().is_empty(), "{name} {operation:?}");
+        }
+    }
 }
 
 #[test]

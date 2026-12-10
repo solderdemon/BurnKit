@@ -63,6 +63,10 @@ On 2026-12-09, the operator reported that BurnKit's SRAM test on a physical T48 
 
 On 2026-12-10, the operator reported programming various ATF16V8 and ATF22V10 chips with BurnKit on a physical T48, in DIP packages directly in the ZIF socket, and that the operations worked. The exact markings, the JEDEC files, the operations run on each chip, and the firmware were not recorded; the tier data assumes firmware 00.1.39, the tested version. ATF20V8, ATF16LV8, the GAL parts, and the `@package` variants on adapters were not covered and stay Experimental.
 
+## Safety checks in the packaged app
+
+On 2026-12-10, the operator reported that both safety checks work on a physical T48 with the packaged app: with a chip answering another ID in the socket, Erase and Program stopped at the ID check, and a second job submitted while the first held the programmer was refused. The chip in the socket, the selected profile, the operations of the second job, and the firmware were not recorded. Scripted tests cover the same paths: `a_chip_id_mismatch_stops_erase_and_program_before_any_destructive_command` and `a_second_job_is_refused_until_the_first_has_stored_its_result`.
+
 ## Read-only desktop validation
 
 On 2026-11-24, the macOS desktop build connected to the T48 running firmware 00.1.39 with the same SST39SF040 DIP-32 seated directly in the ZIF socket. Read ID reported `0xBFB7`. Read exported 524,288 bytes with CRC-32 `54783345`, matching the earlier full dump byte for byte. Blank Check found programmed data at `0x00000000`.
