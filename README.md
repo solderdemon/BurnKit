@@ -66,7 +66,7 @@ A supported USB programmer is needed for real operations. To try the interface w
 
 ### Releases
 
-Push a version tag such as `v0.1.0` to run the [Release workflow](https://github.com/solderdemon/BurnKit/actions/workflows/release.yml). When all builds succeed, the workflow links to a draft in [GitHub Releases](https://github.com/solderdemon/BurnKit/releases). It contains a universal macOS DMG, Debian packages and AppImages for Linux x64 and ARM64, and Windows setup executables for x64 and ARM64. To build installers from a branch, run the workflow manually and download the packages from the run's artifacts.
+Push a version tag such as `v0.2.0` to run the [Release workflow](https://github.com/solderdemon/BurnKit/actions/workflows/release.yml). When all builds succeed, the workflow links to a draft in [GitHub Releases](https://github.com/solderdemon/BurnKit/releases). It contains a universal macOS DMG, Debian packages and AppImages for Linux x64 and ARM64, and Windows setup executables for x64 and ARM64. To build installers from a branch, run the workflow manually and download the packages from the run's artifacts.
 
 These packages are for manual testing. Windows builds lack release signing. The macOS app and DMG are signed with a Developer ID, notarized, and stapled when the repository has these Actions secrets; with none of them the build is unsigned:
 
