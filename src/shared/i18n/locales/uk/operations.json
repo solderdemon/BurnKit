@@ -136,5 +136,9 @@
     "serialOutside": "Серійний номер не вміщується в образ за цією адресою.",
     "nextSerial": "Наступний номер: {{serial}}",
     "serialAt": "Серійний номер {{serial}} за адресою {{address}}",
-    "serialWritten": "Серійний номер {{serial}}."
+    "serialWritten": "Серійний номер {{serial}}.",
+    "autoStart": "Старт при вставці",
+    "autoStartRemove": "Вийміть мікросхему.",
+    "autoStartInsert": "Вставте наступну мікросхему.",
+    "autoStartUnavailable": "Перевірка контактів не бачить цієї мікросхеми, тож автостарт неможливий."
 }

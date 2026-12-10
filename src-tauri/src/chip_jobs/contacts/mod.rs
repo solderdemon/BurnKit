@@ -19,6 +19,7 @@ use crate::{
     support,
 };
 
+pub mod probe;
 #[cfg(test)]
 mod scripted_tests;
 

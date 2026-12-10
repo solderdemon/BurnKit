@@ -20,6 +20,7 @@ import {
 import { bufferPadding } from "./chipJobs";
 import ProgramLog from "./ProgramLog";
 import SerialFields from "./SerialFields";
+import { useAutoStart } from "./useAutoStart";
 import { programOptions, useProgramOptions } from "./programOptions";
 import { useProgramSound } from "./useProgramSound";
 import "./ProgramDialog.css";
@@ -95,6 +96,23 @@ export default function ProgramDialog({
           : state === "error"
             ? t("operations.programmingFailed")
             : null;
+    const startBlocked = locked || nextBlocked !== null || serialBlock !== null;
+    function start() {
+        setVerified(options.verify);
+        prepareSound();
+        onNext(options, serials ? serial.patch() : null);
+    }
+    // Auto-start needs the contact check, which only the desktop app runs.
+    const autoStartOffered =
+        !demo && chip.capabilities.checkContacts?.available === true;
+    const [autoStartOn, setAutoStartOn] = useState(false);
+    const autoStart = useAutoStart({
+        enabled: autoStartOffered && autoStartOn,
+        chipName: chip.name,
+        running,
+        canStart: !startBlocked,
+        onInsert: start,
+    });
     const actionLabel =
         state === "success"
             ? t("operations.programNext")
@@ -137,6 +155,18 @@ export default function ProgramDialog({
                             settings={serial.settings}
                             onChange={serial.update}
                         />
+                    )}
+                    {autoStartOffered && (
+                        <label className="program-auto-start">
+                            <input
+                                type="checkbox"
+                                checked={autoStartOn}
+                                onChange={(event) =>
+                                    setAutoStartOn(event.target.checked)
+                                }
+                            />
+                            {t("operations.autoStart")}
+                        </label>
                     )}
                     <label className="program-beep">
                         <input
@@ -212,6 +242,21 @@ export default function ProgramDialog({
                             </span>
                         )}
                     </span>
+                    {autoStartOn && autoStartOffered && !running && (
+                        <span
+                            className={
+                                autoStart.error ? "program-failed" : undefined
+                            }
+                        >
+                            {autoStart.error
+                                ? t(autoStart.error)
+                                : t(
+                                      autoStart.phase === "remove"
+                                          ? "operations.autoStartRemove"
+                                          : "operations.autoStartInsert",
+                                  )}
+                        </span>
+                    )}
                     {serials &&
                         serial.settings.enabled &&
                         !serialBlock &&

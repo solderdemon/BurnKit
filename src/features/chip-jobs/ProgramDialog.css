@@ -61,9 +61,17 @@
 .program-options input {
     margin: 0;
 }
+.program-options .program-auto-start {
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+}
 .program-options .program-beep {
     padding-top: 10px;
     border-top: 1px solid var(--line);
+}
+.program-options .program-auto-start + .program-beep {
+    padding-top: 0;
+    border-top: 0;
 }
 .program-log {
     display: flex;

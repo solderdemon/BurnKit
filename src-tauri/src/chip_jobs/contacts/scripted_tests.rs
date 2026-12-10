@@ -314,3 +314,36 @@ fn the_standalone_check_is_refused_where_the_tiers_allow_nothing() {
         assert!(!support.allows(JobOperation::CheckContacts));
     }
 }
+
+#[test]
+fn the_socket_probe_tells_a_seated_chip_from_an_empty_socket() {
+    let chip = chip();
+    let probe = |reply: Vec<u8>| {
+        let transport = fake_t48(Some(reply));
+        let mut handle =
+            MiniproHandle::open_with_transport(transport.boxed(), TL866II_PID).unwrap();
+        let outcome = super::probe::probe(
+            &mut handle,
+            Arc::new(chip.clone()),
+            &support::bundled_database(),
+        )
+        .unwrap();
+        // The probe ends its transaction and sends nothing to the chip.
+        assert_eq!(
+            commands_after_pin_detect(&transport).unwrap(),
+            [BEGIN_TRANSACTION, END_TRANSACTION]
+        );
+        assert_eq!(data_reads(&transport), 0);
+        assert_eq!(transport.pending(), 0);
+        outcome
+    };
+
+    assert_eq!(probe(pin_detect_reply(&chip, &[])), ContactOutcome::Contact);
+    assert_eq!(
+        probe(pin_detect_reply(&chip, &[3])),
+        ContactOutcome::NoContact
+    );
+    let mut empty = pin_detect_reply(&chip, &[]);
+    empty[8..13].fill(0);
+    assert_eq!(probe(empty), ContactOutcome::EmptySocket);
+}

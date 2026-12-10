@@ -151,6 +151,7 @@ pub fn run() {
             chip_jobs::start_job,
             chip_jobs::job_status,
             chip_jobs::cancel_job,
+            chip_jobs::contacts::probe::probe_socket,
             chip_jobs::logic::auto_find::start_logic_auto_find,
             chip_jobs::logic::auto_find::logic_auto_find_options,
             chip_jobs::self_test::start_self_test,

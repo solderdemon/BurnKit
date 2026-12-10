@@ -3,7 +3,7 @@
 mod config;
 #[cfg(test)]
 mod config_scripted_tests;
-mod contacts;
+pub mod contacts;
 #[cfg(test)]
 mod default_scripted_tests;
 pub mod logic;

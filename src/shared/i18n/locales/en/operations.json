@@ -128,5 +128,9 @@
     "serialOutside": "The serial number does not fit in the image at this address.",
     "nextSerial": "Next serial: {{serial}}",
     "serialAt": "Serial {{serial}} at {{address}}",
-    "serialWritten": "Serial {{serial}}."
+    "serialWritten": "Serial {{serial}}.",
+    "autoStart": "Start on insertion",
+    "autoStartRemove": "Remove the chip.",
+    "autoStartInsert": "Insert the next chip.",
+    "autoStartUnavailable": "The contact check cannot see this chip, so it cannot start on insertion."
 }
