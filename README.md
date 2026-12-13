@@ -4,7 +4,7 @@ BurnKit is a desktop app for XGecu chip programmers: a modern alternative to XGP
 
 ![BurnKit workspace with a chip dump, the chip inspector, and the socket placement](docs/screenshots/workspace.png)
 
-BurnKit uses [minipro-core](https://github.com/Arcturus808/minipro-rs) (GPL-3.0-or-later) for programmer access. The [roadmap](ROADMAP.md) lists what is done and what comes next.
+BurnKit uses its own fork of [minipro-core](https://gitlab.com/arcturus8081/minipro-rs) (GPL-3.0-or-later) for programmer access; [the fork's notes](src-tauri/vendor/minipro-core/BURNKIT.md) list what it changes. The [roadmap](ROADMAP.md) lists what is done and what comes next.
 
 ## Status
 

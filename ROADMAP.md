@@ -6,7 +6,7 @@ The goal is full XGPro coverage with a better workflow. BurnKit does not copy XG
 
 ## Where BurnKit stands
 
-BurnKit uses Tauri 2, React, TypeScript, and Rust, with a vendored copy of `minipro-core` 0.14.1 for programmer access.
+BurnKit uses Tauri 2, React, TypeScript, and Rust, with its own fork of `minipro-core` 0.14.1 for programmer access. The fork lives in `src-tauri/vendor/minipro-core`; [its notes](src-tauri/vendor/minipro-core/BURNKIT.md) list every change from upstream. Gaps in the library, such as the T56 contact check, are closed there, not worked around in the app, but each needs hardware captures of the programmer first.
 
 | Area | State |
 | --- | --- |
