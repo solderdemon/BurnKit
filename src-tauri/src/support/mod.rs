@@ -9,6 +9,7 @@
 pub mod adapter;
 mod chip;
 mod exclusions;
+pub mod icsp;
 mod package;
 mod rules;
 

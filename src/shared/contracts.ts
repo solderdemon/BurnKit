@@ -394,6 +394,25 @@ export interface AdapterGuide {
     } | null;
 }
 
+export interface IcspGuide {
+    /** The wiring class, in the library's English wording. */
+    title: string;
+    /** The catalog entry is programmed in circuit only. */
+    inCircuitOnly: boolean;
+    /** The connections, by header pin. */
+    wires: IcspConnection[];
+    notes: string[];
+}
+
+export interface IcspConnection {
+    headerPin: number;
+    signal: string;
+    /** The chip pin, for a fixed 8-pin pinout in an 8-pin package. */
+    chipPin: number | null;
+    /** The chip side: a pin name, or a signal and port on an MCU. */
+    chipSignal: string;
+}
+
 export type AdditionalRegion =
     | "dataMemory"
     | "dataMemory2"
@@ -423,6 +442,8 @@ export interface ChipDetail extends ChipIdentity {
     /** Erase clears the whole MCU: code, EEPROM, and lock bits. */
     erasesWholeChip: boolean;
     placement: ZifPlacement | null;
+    /** The ICSP wiring on this model, where the chip can be programmed in circuit. */
+    icsp: IcspGuide | null;
     support: SupportSummary;
     capabilities: {
         read: ActionAvailability;

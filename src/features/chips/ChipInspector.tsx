@@ -7,6 +7,7 @@ import type {
 } from "../../shared/contracts";
 import { hex, size } from "../../shared/format";
 import AdapterNotice from "./AdapterNotice";
+import IcspWiring from "./IcspWiring";
 import { packageLabel } from "./adapterGuide";
 import type { PlacementIssue } from "./PlacementDialog";
 import { chipNameParts } from "./chipNames";
@@ -27,6 +28,14 @@ function unavailableNote(chip: ChipDetail) {
         return chip.capabilities.read.reason || chip.support.reason;
     const write = chip.capabilities.program;
     return chip.logic || write.available ? null : write.reason;
+}
+
+// Where the chip is programmed: the socket, in circuit, or either.
+function connectionLabel(chip: ChipDetail, t: (text: string) => string) {
+    if (!chip.icsp) return t("chips.zifSocket");
+    return chip.icsp.inCircuitOnly
+        ? t("icsp.connectionIcsp")
+        : t("icsp.connectionBoth");
 }
 
 export default function ChipInspector({
@@ -113,7 +122,7 @@ export default function ChipInspector({
                         </div>
                         <div>
                             <dt>{t("chips.connection")}</dt>
-                            <dd>{t("chips.zifSocket")}</dd>
+                            <dd>{connectionLabel(chip, t)}</dd>
                         </div>
                         {!chip.logic && (
                             <div>
@@ -171,10 +180,13 @@ export default function ChipInspector({
                             <AdapterNotice adapter={chip.adapter} compact />
                         </>
                     ) : (
-                        <p className="notice">
-                            {t("Placement unverified for this package.")}
-                        </p>
+                        !chip.icsp?.inCircuitOnly && (
+                            <p className="notice">
+                                {t("Placement unverified for this package.")}
+                            </p>
+                        )
                     )}
+                    {chip.icsp && <IcspWiring guide={chip.icsp} />}
                 </>
             ) : (
                 <p className="inspector-empty">{t("No chip selected")}</p>

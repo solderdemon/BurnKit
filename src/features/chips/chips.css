@@ -464,3 +464,44 @@
     gap: 6px;
     margin: 0 16px 12px;
 }
+
+.icsp-wiring {
+    margin-top: 16px;
+}
+.icsp-class {
+    margin: 0 0 8px;
+    font-weight: 500;
+}
+.icsp-wiring table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+.icsp-wiring th {
+    padding: 0 0 5px;
+    color: var(--muted-text);
+    font-size: 11px;
+    font-weight: 500;
+    text-align: left;
+}
+.icsp-wiring td {
+    padding: 5px 0;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 12px;
+}
+.icsp-wiring th:first-child,
+.icsp-wiring td:first-child {
+    width: 4.5em;
+}
+.icsp-chip-pin {
+    display: inline-block;
+    min-width: 1.6em;
+    color: var(--muted-text);
+}
+.icsp-note {
+    margin: 8px 0 0;
+    color: var(--muted-text);
+    font-size: 12px;
+    line-height: 1.5;
+}

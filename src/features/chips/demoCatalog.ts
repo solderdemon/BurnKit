@@ -5,8 +5,10 @@ import type {
     CatalogEntry,
     ChipDetail,
     ConfigField,
+    IcspGuide,
     SupportSummary,
 } from "../../shared/contracts";
+import { demoAvr, demoI2cEeprom } from "./demoIcsp";
 import {
     defaultModel as demoModel,
     partSupport,
@@ -43,6 +45,8 @@ interface DemoPart extends Omit<CatalogEntry, "support"> {
     logic?: boolean;
     /** An MCU's configuration words. */
     configuration?: ConfigField[];
+    /** The ICSP wiring on the T48. */
+    icsp?: IcspGuide;
 }
 
 /**
@@ -154,6 +158,7 @@ const parts: DemoPart[] = [
         name: "AT24C256@SOIC8",
         manufacturer: "Microchip",
         category: "serialEeprom",
+        icsp: demoI2cEeprom,
         familyDefault: true,
         bytes: 32768,
         pins: 8,
@@ -180,6 +185,7 @@ const parts: DemoPart[] = [
         expectedId: 0x1e950f,
         eepromBytes: 1024,
         configuration: atmegaConfiguration,
+        icsp: demoAvr,
     },
     {
         name: "ATF750C@DIP24",
@@ -310,6 +316,7 @@ export function demoChip({
         clearsWriteProtection: part?.clearsWriteProtection ?? false,
         erasesWholeChip: supported && part?.eepromBytes !== undefined,
         placement: supported && !adapterPackage ? directPlacement(pins) : null,
+        icsp: part?.icsp ?? null,
         capabilities: {
             read,
             readId:

@@ -8,6 +8,7 @@ use crate::model_profile::{ConnectedModel, ModelProfile};
 use crate::support::{
     self, ChipSupport, SupportSummary, ZifPlacement,
     adapter::{self, AdapterGuide},
+    icsp::{self, IcspGuide},
 };
 use minipro_core::{
     database::find_device,
@@ -45,6 +46,9 @@ pub struct ChipDetail {
     /// parts the configuration.
     erases_whole_chip: bool,
     placement: Option<ZifPlacement>,
+    /// The ICSP wiring on this model, where the catalog allows in-circuit
+    /// programming and the library has a table for the chip's class.
+    icsp: Option<IcspGuide>,
     support: SupportSummary,
     capabilities: ChipCapabilities,
     /// The test vectors and power pins of a logic IC.
@@ -185,6 +189,7 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
             && chip.flags.can_erase
             && (support.allows(JobOperation::Erase) || support.allows(JobOperation::Program)),
         placement: support.placement(&chip, profile),
+        icsp: icsp::guide(&chip, profile.model()),
         support: support.summary(),
         capabilities,
         logic: logic::detail(&chip),
