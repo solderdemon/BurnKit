@@ -1,5 +1,6 @@
-//! The named bits of AVR fuse words, from `avr_fuse_bits.json`, the risk
-//! of changing each of them, and the risk of a change to named bits.
+//! The named bits of AVR fuse words, from `avr_fuse_bits.json`, and of
+//! AT89 (8051) fuse bytes, from `at89_fuse_bits.json`; the risk of changing
+//! each of them, and the risk of a change to named bits.
 
 use std::{collections::HashMap, sync::LazyLock};
 
@@ -19,8 +20,8 @@ pub struct ConfigBit {
 
 #[derive(Deserialize)]
 struct Table {
-    /// Per avr-libc header or avrdude part, per fuse word: the bit names,
-    /// bit 7 first.
+    /// Per source layout (avr-libc header, avrdude part, or datasheet), per
+    /// fuse word: the bit names, bit 7 first.
     layouts: HashMap<String, HashMap<String, Vec<Option<String>>>>,
     /// Catalog part name to layout.
     parts: HashMap<String, String>,
@@ -30,10 +31,23 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
     serde_json::from_str(include_str!("avr_fuse_bits.json")).expect("valid AVR fuse bit table")
 });
 
+static AT89_TABLE: LazyLock<Table> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("at89_fuse_bits.json")).expect("valid AT89 fuse bit table")
+});
+
 /// The named bits of an AVR fuse word, within the bits the catalog says the
 /// word uses. `None` where the part or the word is not in the table.
 pub fn avr_fuse_bits(chip_name: &str, word: &str, mask: u16) -> Option<Vec<ConfigBit>> {
-    let layout = TABLE.layouts.get(TABLE.parts.get(&part_name(chip_name))?)?;
+    table_bits(&TABLE, chip_name, word, mask)
+}
+
+/// The named bits of an AT89 fuse byte, as `avr_fuse_bits`.
+pub fn at89_fuse_bits(chip_name: &str, word: &str, mask: u16) -> Option<Vec<ConfigBit>> {
+    table_bits(&AT89_TABLE, chip_name, word, mask)
+}
+
+fn table_bits(table: &Table, chip_name: &str, word: &str, mask: u16) -> Option<Vec<ConfigBit>> {
+    let layout = table.layouts.get(table.parts.get(&part_name(chip_name))?)?;
     Some(group(layout.get(word)?, mask))
 }
 
@@ -85,14 +99,18 @@ fn group(names: &[Option<String>], mask: u16) -> Vec<ConfigBit> {
     fields
 }
 
-/// RSTDISBL, SPIEN, and DWEN can each end serial programming; a reserved
-/// bit is not known to be safe. The clock bits, and RCEN on the AT90S1200,
-/// can select a source the socket does not provide. Brown-out, boot, watchdog, EEPROM, debug, and
+/// RSTDISBL, SPIEN, and DWEN can each end serial programming, as can
+/// SERIALPRG on the AT89; a reserved bit is not known to be safe. The clock
+/// bits, RCEN on the AT90S1200, and X2 on the AT89S8253 can select a source
+/// or a speed the socket does not provide. The AT89S8253's USERROWPRG only
+/// guards its user row. Brown-out, boot, watchdog, EEPROM, debug, and
 /// compatibility bits leave the chip programmable.
 fn bit_risk(name: &str) -> Option<ConfigRisk> {
     match name {
-        "RSTDISBL" | "SPIEN" | "DWEN" | "RESERVED" => Some(ConfigRisk::ProgrammingAccess),
-        "CKSEL" | "SUT_CKSEL" | "CKOPT" | "PLLCK" | "INTCAP" | "RCEN" => {
+        "RSTDISBL" | "SPIEN" | "DWEN" | "SERIALPRG" | "RESERVED" => {
+            Some(ConfigRisk::ProgrammingAccess)
+        }
+        "CKSEL" | "CLKSEL" | "SUT_CKSEL" | "CKOPT" | "PLLCK" | "INTCAP" | "RCEN" | "X2" => {
             Some(ConfigRisk::ClockSource)
         }
         _ => None,
@@ -129,13 +147,15 @@ pub(super) fn table_parts() -> Vec<String> {
 
 #[cfg(test)]
 pub(super) fn table_layouts_are_complete() -> bool {
-    TABLE
-        .parts
-        .values()
-        .all(|layout| TABLE.layouts.contains_key(layout))
-        && TABLE
-            .layouts
+    [&*TABLE, &*AT89_TABLE].iter().all(|table| {
+        table
+            .parts
             .values()
-            .flat_map(|words| words.values())
-            .all(|names| names.len() == 8)
+            .all(|layout| table.layouts.contains_key(layout))
+            && table
+                .layouts
+                .values()
+                .flat_map(|words| words.values())
+                .all(|names| names.len() == 8)
+    })
 }

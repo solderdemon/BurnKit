@@ -418,6 +418,50 @@ fn pic_fields_carry_the_risk_of_protection_access_and_clock() {
     assert_eq!(find("word5", "CP0").risk, Some(LockBits));
     assert_eq!(find("word6", "WRTC").mask, 0x2000);
 
+    // The catalog gives this in-circuit entry the PIC18F66J90's words, kept
+    // in flash at 0xfff8, not the K22's at 0x300000: its bits are not named.
     let other = layout(&chip("PIC18F46K22(ICSP)")).unwrap();
     assert!(other.iter().all(|field| field.bits.is_empty()));
+    assert!(layout(&chip("PIC18F46K22@DIP40")).is_none());
+}
+
+#[test]
+fn at89_fuse_bytes_name_the_datasheet_fuses() {
+    use ConfigRisk::*;
+    let fuse = |chip_name: &str| {
+        layout(&chip(chip_name))
+            .unwrap()
+            .into_iter()
+            .find(|field| field.name == "fuse")
+            .unwrap()
+    };
+    let bits = |field: &ConfigField| -> Vec<(String, u16, Option<ConfigRisk>)> {
+        field
+            .bits
+            .iter()
+            .map(|bit| (bit.name.clone(), bit.mask, bit.risk))
+            .collect()
+    };
+    let s8253 = fuse("AT89S8253@DIP40");
+    assert_eq!(
+        bits(&s8253),
+        [
+            ("CLKSEL".to_owned(), 0x08, Some(ClockSource)),
+            ("USERROWPRG".to_owned(), 0x04, None),
+            ("X2".to_owned(), 0x02, Some(ClockSource)),
+            ("SERIALPRG".to_owned(), 0x01, Some(ProgrammingAccess)),
+        ]
+    );
+    // The factory value: serial programming and the user row enabled.
+    assert_eq!(s8253.default, Some(0xfa));
+    assert_eq!(change_risk(&s8253, 0xfa, 0xfe), None);
+    assert_eq!(change_risk(&s8253, 0xfa, 0xf8), Some(ClockSource));
+    assert_eq!(change_risk(&s8253, 0xfa, 0xfb), Some(ProgrammingAccess));
+
+    assert_eq!(
+        bits(&fuse("AT89S8252@DIP40")),
+        [("SERIALPRG".to_owned(), 0x01, Some(ProgrammingAccess))]
+    );
+    // No datasheet was read for the AT89S53.
+    assert!(fuse("AT89S53@DIP40").bits.is_empty());
 }

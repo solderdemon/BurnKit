@@ -2,7 +2,7 @@
 //! by the names the catalog gives them, and the plan of a write.
 //!
 //! The catalog names whole words (`lfuse`, `hfuse`, `word1`, `lock`), not
-//! their bits. Where the AVR fuse bit table or the PIC configuration table
+//! their bits. Where the AVR or AT89 fuse bit table or the PIC configuration table
 //! names a word's bits, the risk of a change is judged by the bits it
 //! changes; elsewhere per word.
 
@@ -120,6 +120,7 @@ pub fn layout(chip: &Device) -> Option<Vec<ConfigField>> {
             let mask = field.mask & word_mask;
             let bits = match family {
                 "avr" | "at90" => bits::avr_fuse_bits(&chip.name, &field.name, mask),
+                "at89" => bits::at89_fuse_bits(&chip.name, &field.name, mask),
                 "pic" => pic_bits::pic_config_bits(&chip.name, &field.name, mask),
                 _ => None,
             }

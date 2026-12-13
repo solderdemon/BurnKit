@@ -1,0 +1,17 @@
+{
+    "description": "AT89 (8051) user fuse bit names, bit 7 first, null for an unused bit. Each layout is the fuse byte of the Atmel datasheet it is named after: AT89S8252 (doc0401, rev. 0401G-MICRO-3/06, Flash Programming Modes table: Serial Prog. Enable/Disable on P0.0) and AT89S8253 (doc3286, rev. 3286P-MICRO-3/10, Flash and EEPROM Parallel Programming Modes table and note 7, Fuse Definitions: Fuse1 to Fuse4 on D0 to D3), from https://ww1.microchip.com/downloads/en/DeviceDoc/, read 2026-12-13. A programmed fuse is 0: SERIALPRG 0 enables serial programming, X2 0 enables the x2 clock mode, USERROWPRG 0 enables writing the user row, CLKSEL 0 selects an external clock and 1 a crystal. Parts not listed (the AT89S53 and AT89LS53, without a datasheet read) keep the risk of the whole word.",
+    "layouts": {
+        "at89s8252": {
+            "fuse": [null, null, null, null, null, null, null, "SERIALPRG"]
+        },
+        "at89s8253": {
+            "fuse": [null, null, null, null, "CLKSEL", "USERROWPRG", "X2", "SERIALPRG"]
+        }
+    },
+    "parts": {
+        "AT89S8252": "at89s8252",
+        "AT89LS8252": "at89s8252",
+        "AT89S8253": "at89s8253",
+        "AT89LS8253": "at89s8253"
+    }
+}
