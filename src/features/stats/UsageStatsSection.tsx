@@ -30,16 +30,16 @@ export default function UsageStatsSection({ demo }: { demo: boolean }) {
 
     if (!stats) return null;
     const number = new Intl.NumberFormat(locale);
-    const count = ({ passed, failed }: Counts) => (
-        <>
-            {number.format(passed)}
-            {failed > 0 && (
-                <span className="stats-failed">
-                    {t("stats.failed", { count: number.format(failed) })}
-                </span>
-            )}
-        </>
-    );
+    const percent = new Intl.NumberFormat(locale, {
+        maximumFractionDigits: 1,
+    });
+    const rate = ({ passed, failed }: Counts) =>
+        // Rounding up to 100 would hide a failure.
+        failed === 0
+            ? percent.format(100)
+            : percent.format(
+                  Math.min(99.9, (passed / (passed + failed)) * 100),
+              );
 
     return (
         <section className="usage-stats" aria-labelledby="usage-stats-title">
@@ -48,27 +48,59 @@ export default function UsageStatsSection({ demo }: { demo: boolean }) {
                 <p className="stats-empty">{t("stats.empty")}</p>
             ) : (
                 <>
+                    <table aria-labelledby="usage-stats-title">
+                        <thead>
+                            <tr>
+                                <td />
+                                <th scope="col">{t("stats.passed")}</th>
+                                <th scope="col">{t("stats.failed")}</th>
+                                <th scope="col">
+                                    <abbr title={t("stats.rateTitle")}>%</abbr>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map(([key, label]) => {
+                                const counts = stats[key];
+                                const empty =
+                                    counts.passed + counts.failed === 0;
+                                return (
+                                    <tr key={key} data-empty={empty}>
+                                        <th scope="row">{t(label)}</th>
+                                        <td>{number.format(counts.passed)}</td>
+                                        <td
+                                            className={
+                                                counts.failed > 0
+                                                    ? "stats-failed"
+                                                    : undefined
+                                            }
+                                        >
+                                            {number.format(counts.failed)}
+                                        </td>
+                                        <td>{empty ? "—" : rate(counts)}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
                     <dl>
-                        {rows.map(([key, label]) => (
-                            <div key={key}>
-                                <dt>{t(label)}</dt>
-                                <dd>{count(stats[key])}</dd>
-                            </div>
-                        ))}
                         <div>
                             <dt>{t("stats.busyTime")}</dt>
                             <dd>{duration(stats.busyMillis, t)}</dd>
                         </div>
+                        <div>
+                            <dt>
+                                {t("stats.jobsSince", {
+                                    date: new Date(
+                                        stats.since,
+                                    ).toLocaleDateString(locale, {
+                                        dateStyle: "medium",
+                                    }),
+                                })}
+                            </dt>
+                            <dd>{number.format(stats.jobs)}</dd>
+                        </div>
                     </dl>
-                    <p className="stats-since">
-                        {t("stats.since", {
-                            date: new Date(stats.since).toLocaleDateString(
-                                locale,
-                                { dateStyle: "medium" },
-                            ),
-                            jobs: number.format(stats.jobs),
-                        })}
-                    </p>
                 </>
             )}
         </section>

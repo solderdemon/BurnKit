@@ -4,11 +4,13 @@
     "verified": "Verified",
     "read": "Read",
     "tested": "Tested",
-    "failed": "· {{count}} failed",
+    "passed": "Succeeded",
+    "failed": "Errors",
+    "rateTitle": "Passed, percent",
     "busyTime": "Programmer time",
     "hoursMinutes": "{{hours}} h {{minutes}} min",
     "minutes": "{{minutes}} min",
     "seconds": "{{seconds}} s",
-    "since": "Since {{date}} · {{jobs}} jobs",
+    "jobsSince": "Jobs since {{date}}",
     "empty": "No jobs yet."
 }
