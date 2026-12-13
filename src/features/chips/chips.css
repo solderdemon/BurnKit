@@ -30,7 +30,7 @@
 .inspector dl {
     margin: 12px 0 16px;
 }
-.inspector dl div {
+.inspector dl > div {
     display: flex;
     justify-content: space-between;
     gap: 10px;
@@ -105,9 +105,6 @@
 }
 .chip-search-field input::placeholder {
     color: var(--muted-text);
-}
-.chip-search-field input::-webkit-search-cancel-button {
-    display: none;
 }
 .chip-picker-close {
     flex: none;

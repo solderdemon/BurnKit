@@ -8,6 +8,7 @@ import type {
 } from "../../shared/contracts";
 import type { ChipConnection } from "./chipConnection";
 import { hex, size } from "../../shared/format";
+import Select from "../../shared/Select";
 import AdapterNotice from "./AdapterNotice";
 import IcspWiring from "./IcspWiring";
 import { packageLabel } from "./adapterGuide";
@@ -133,24 +134,22 @@ export default function ChipInspector({
                             <dt>{t("chips.connection")}</dt>
                             <dd>
                                 {choice ? (
-                                    <select
+                                    <Select<ConnectionMethod>
                                         aria-label={t("chips.connection")}
                                         value={control.connection.method}
                                         disabled={control.locked}
-                                        onChange={(event) =>
-                                            control.setMethod(
-                                                event.target
-                                                    .value as ConnectionMethod,
-                                            )
-                                        }
-                                    >
-                                        <option value="zif">
-                                            {t("chips.zifSocket")}
-                                        </option>
-                                        <option value="icsp">
-                                            {t("icsp.connectionIcsp")}
-                                        </option>
-                                    </select>
+                                        options={[
+                                            {
+                                                value: "zif",
+                                                label: t("chips.zifSocket"),
+                                            },
+                                            {
+                                                value: "icsp",
+                                                label: t("icsp.connectionIcsp"),
+                                            },
+                                        ]}
+                                        onChange={control.setMethod}
+                                    />
                                 ) : overIcsp ? (
                                     t("icsp.connectionIcsp")
                                 ) : (
