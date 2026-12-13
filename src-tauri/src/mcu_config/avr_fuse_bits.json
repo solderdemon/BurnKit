@@ -1,6 +1,15 @@
 {
-    "description": "AVR fuse bit names, bit 7 first, null for an unused bit. Each layout is the fuse section of the avr-libc device header it is named after (https://github.com/avrdudes/avr-libc, include/avr/, read 2026-12-13). A part is listed only where avr-libc has a header for that part or for the same part in another speed or voltage grade (L, V, PV, RC). Parts not listed keep the risk of the whole word.",
+    "description": "AVR fuse bit names, bit 7 first, null for an unused bit. Each layout named after an avr-libc device header is the fuse section of that header (https://github.com/avrdudes/avr-libc, include/avr/, read 2026-12-13); each layout named avrdude:<part> is the configuration table of that part in avrdude's avrintel.c, generated from the Microchip ATDF files (https://github.com/avrdudes/avrdude, src/avrintel.c, read 2026-12-13). A part is listed where avr-libc has a header for it or for the same part in another speed or voltage grade (L, V, PV, RC), or where avrdude gives it the same bit names and masks as a listed layout, or as its own avrdude layout where those masks agree with the catalog's word masks. Parts not listed keep the risk of the whole word.",
     "layouts": {
+        "avrdude:at90s1200": {
+            "fuse": [null, null, "SPIEN", null, null, null, null, "RCEN"]
+        },
+        "avrdude:at90s2313": {
+            "fuse": [null, null, "SPIEN", null, null, null, null, "FSTRT"]
+        },
+        "avrdude:attiny11": {
+            "fuse": [null, null, null, "FSTRT", "RSTDISBL", "CKSEL2", "CKSEL1", "CKSEL0"]
+        },
         "iotn12": {
             "lfuse": ["BODLEVEL", "BODEN", "SPIEN", "RSTDISBL", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"]
         },
@@ -238,6 +247,28 @@
         "ATMEGA16U4": "iom16u4",
         "ATMEGA16U4RC": "iom16u4",
         "ATMEGA32U4": "iom16u4",
-        "ATMEGA32U4RC": "iom16u4"
+        "ATMEGA32U4RC": "iom16u4",
+        "AT90S1200": "avrdude:at90s1200",
+        "AT90S2313": "avrdude:at90s2313",
+        "AT90LS2313": "avrdude:at90s2313",
+        "ATTINY11": "avrdude:attiny11",
+        "ATTINY11L": "avrdude:attiny11",
+        "ATTINY24A": "iotn24",
+        "ATTINY44A": "iotn24",
+        "ATTINY84A": "iotn24",
+        "ATMEGA48A": "iotn24",
+        "ATMEGA88A": "iom88",
+        "ATMEGA168A": "iom88",
+        "ATMEGA328": "iom328p",
+        "ATMEGA164A": "iom324pa",
+        "ATMEGA324A": "iom324pa",
+        "ATMEGA165A": "iom165pa",
+        "ATMEGA169A": "iom169pa",
+        "ATMEGA325A": "iom325pa",
+        "ATMEGA329A": "iom325pa",
+        "ATMEGA329PA": "iom325pa",
+        "ATMEGA645A": "iom325pa",
+        "ATMEGA645P": "iom325pa",
+        "ATMEGA649A": "iom325pa"
     }
 }

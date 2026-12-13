@@ -119,7 +119,7 @@ pub fn layout(chip: &Device) -> Option<Vec<ConfigField>> {
         .map(|field| {
             let mask = field.mask & word_mask;
             let bits = match family {
-                "avr" => bits::avr_fuse_bits(&chip.name, &field.name, mask),
+                "avr" | "at90" => bits::avr_fuse_bits(&chip.name, &field.name, mask),
                 "pic" => pic_bits::pic_config_bits(&chip.name, &field.name, mask),
                 _ => None,
             }

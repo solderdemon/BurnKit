@@ -19,7 +19,8 @@ pub struct ConfigBit {
 
 #[derive(Deserialize)]
 struct Table {
-    /// Per avr-libc header, per fuse word: the bit names, bit 7 first.
+    /// Per avr-libc header or avrdude part, per fuse word: the bit names,
+    /// bit 7 first.
     layouts: HashMap<String, HashMap<String, Vec<Option<String>>>>,
     /// Catalog part name to layout.
     parts: HashMap<String, String>,
@@ -85,13 +86,15 @@ fn group(names: &[Option<String>], mask: u16) -> Vec<ConfigBit> {
 }
 
 /// RSTDISBL, SPIEN, and DWEN can each end serial programming; a reserved
-/// bit is not known to be safe. The clock bits can select a source the
-/// socket does not provide. Brown-out, boot, watchdog, EEPROM, debug, and
+/// bit is not known to be safe. The clock bits, and RCEN on the AT90S1200,
+/// can select a source the socket does not provide. Brown-out, boot, watchdog, EEPROM, debug, and
 /// compatibility bits leave the chip programmable.
 fn bit_risk(name: &str) -> Option<ConfigRisk> {
     match name {
         "RSTDISBL" | "SPIEN" | "DWEN" | "RESERVED" => Some(ConfigRisk::ProgrammingAccess),
-        "CKSEL" | "SUT_CKSEL" | "CKOPT" | "PLLCK" | "INTCAP" => Some(ConfigRisk::ClockSource),
+        "CKSEL" | "SUT_CKSEL" | "CKOPT" | "PLLCK" | "INTCAP" | "RCEN" => {
+            Some(ConfigRisk::ClockSource)
+        }
         _ => None,
     }
 }

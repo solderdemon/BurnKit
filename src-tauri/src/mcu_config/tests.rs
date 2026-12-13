@@ -218,11 +218,91 @@ fn bits_are_named_from_bit_7_and_share_a_name_across_an_index() {
     assert_eq!(bits(2), [("BODLEVEL", 0x07, None)]);
     assert!(avr[3].bits.is_empty());
 
-    // A part avr-libc has no header for keeps the risk of the word.
-    let plain = layout(&chip("ATMEGA328@DIP28")).unwrap();
+    // A part whose catalog masks disagree with avrdude keeps the risk of
+    // the word.
+    let plain = layout(&chip("AT90S8515@DIP40")).unwrap();
     assert!(plain.iter().all(|field| field.bits.is_empty()));
-    assert_eq!(plain[2].risk, None);
-    assert_eq!(plain[1].risk, Some(ProgrammingAccess));
+    assert!(plain.iter().all(|field| field.risk.is_some()));
+}
+
+#[test]
+fn parts_without_an_avr_libc_header_take_their_bits_from_avrdude() {
+    use ConfigRisk::*;
+    let bits = |chip_name: &str, word: &str| -> Vec<(String, u16, Option<ConfigRisk>)> {
+        let fields = layout(&chip(chip_name)).unwrap();
+        let field = fields.iter().find(|field| field.name == word).unwrap();
+        field
+            .bits
+            .iter()
+            .map(|bit| (bit.name.clone(), bit.mask, bit.risk))
+            .collect()
+    };
+    let named =
+        |list: &[(&str, u16, Option<ConfigRisk>)]| -> Vec<(String, u16, Option<ConfigRisk>)> {
+            list.iter()
+                .map(|&(name, mask, risk)| (name.to_owned(), mask, risk))
+                .collect()
+        };
+    // The ATmega328 has the ATmega328P's fuses.
+    assert_eq!(
+        bits("ATMEGA328@DIP28", "efuse"),
+        named(&[("BODLEVEL", 0x07, None)])
+    );
+    assert_eq!(
+        bits("ATMEGA328@DIP28", "hfuse"),
+        bits("ATMEGA328P@DIP28", "hfuse")
+    );
+    // The boot section is in efuse on the ATmega88A and ATmega168A.
+    assert_eq!(
+        bits("ATMEGA168A@DIP28", "efuse"),
+        named(&[("BOOTSZ", 0x06, None), ("BOOTRST", 0x01, None)])
+    );
+    assert_eq!(
+        bits("ATTINY84A@DIP14", "efuse"),
+        named(&[("SELFPRGEN", 0x01, None)])
+    );
+    assert_eq!(
+        bits("ATMEGA324A@DIP40", "efuse"),
+        named(&[("BODLEVEL", 0x07, None)])
+    );
+    // RSTDISBL sits in efuse bit 0 on the LCD and 64-pin parts.
+    assert_eq!(
+        bits("ATMEGA169A@TQFP64", "efuse"),
+        named(&[
+            ("BODLEVEL", 0x0e, None),
+            ("RSTDISBL", 0x01, Some(ProgrammingAccess))
+        ])
+    );
+    assert_eq!(
+        bits("ATMEGA329A@TQFP64", "efuse"),
+        named(&[
+            ("BODLEVEL", 0x06, None),
+            ("RSTDISBL", 0x01, Some(ProgrammingAccess))
+        ])
+    );
+    // Single fuse bytes of the classic parts.
+    assert_eq!(
+        bits("ATTINY11@DIP8", "fuse"),
+        named(&[
+            ("FSTRT", 0x10, None),
+            ("RSTDISBL", 0x08, Some(ProgrammingAccess)),
+            ("CKSEL", 0x07, Some(ClockSource)),
+        ])
+    );
+    assert_eq!(
+        bits("AT90S1200@DIP20", "fuse"),
+        named(&[
+            ("SPIEN", 0x20, Some(ProgrammingAccess)),
+            ("RCEN", 0x01, Some(ClockSource))
+        ])
+    );
+    assert_eq!(
+        bits("AT90LS2313@DIP20", "fuse"),
+        named(&[
+            ("SPIEN", 0x20, Some(ProgrammingAccess)),
+            ("FSTRT", 0x01, None)
+        ])
+    );
 }
 
 #[test]
