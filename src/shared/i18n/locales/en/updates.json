@@ -1,0 +1,21 @@
+{
+    "consentTitle": "Check for updates?",
+    "consentDetail": "BurnKit asks GitHub for a newer release at launch. Nothing is installed without your OK.",
+    "dontCheck": "Don't check",
+    "checkAutomatically": "Check automatically",
+    "title": "Updates",
+    "installed": "Installed",
+    "new": "New",
+    "checkAtLaunch": "Check for updates at launch",
+    "checkNow": "Check now",
+    "checking": "Checking…",
+    "upToDate": "Up to date",
+    "installVersion": "Update to {{version}}",
+    "availableTitle": "BurnKit {{version}} available",
+    "releaseNotes": "Release notes",
+    "later": "Later",
+    "install": "Update and restart",
+    "starting": "Downloading…",
+    "downloaded": "{{received}} MiB downloaded",
+    "waitForJob": "Wait for the chip job to finish."
+}

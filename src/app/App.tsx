@@ -37,6 +37,13 @@ import { useSelfTest } from "../features/self-test/useSelfTest";
 import { useProjectFiles } from "../features/project/useProjectFiles";
 import { useProgrammerConnection } from "../features/programmer/useProgrammerConnection";
 import { useSramWorkflow } from "../features/diagnostics/useSramWorkflow";
+import UpdateConsentDialog from "../features/updates/UpdateConsentDialog";
+import UpdateDialog from "../features/updates/UpdateDialog";
+import {
+    closeUpdatePrompt,
+    useUpdateState,
+} from "../features/updates/updateStore";
+import { useUpdatePrompts } from "../features/updates/useUpdatePrompts";
 import FirstLaunchNotice from "../features/welcome/FirstLaunchNotice";
 import {
     firstLaunchDismissed,
@@ -67,6 +74,8 @@ function App() {
     const [welcomeOpen, setWelcomeOpen] = useState(
         () => !demo && !firstLaunchDismissed(),
     );
+    const updatePrompts = useUpdatePrompts(demo);
+    const updates = useUpdateState();
     const [chip, setChip] = useState<ChipDetail | null>(null);
     const [chosenView, setView] = useState<MemoryView>("code");
     // The EEPROM and the configuration stay selected only while the chip has them.
@@ -359,7 +368,10 @@ function App() {
                     onState={simulateDemoState}
                     onScenario={setScenario}
                     onImage={setDemoImage}
-                    onWelcome={() => setWelcomeOpen(true)}
+                    onWelcome={() => {
+                        updatePrompts.showConsent();
+                        setWelcomeOpen(true);
+                    }}
                 />
             )}
             <div className="workspace">
@@ -550,7 +562,10 @@ function App() {
                     }
                 />
             )}
-            {welcomeOpen && (
+            {updatePrompts.consentOpen && (
+                <UpdateConsentDialog onAnswer={updatePrompts.answerConsent} />
+            )}
+            {welcomeOpen && !updatePrompts.consentOpen && (
                 <FirstLaunchNotice
                     onDismiss={() => {
                         if (!demo) rememberFirstLaunchDismissed();
@@ -558,6 +573,16 @@ function App() {
                     }}
                 />
             )}
+            {updates.promptOpen &&
+                updates.update &&
+                !updatePrompts.consentOpen &&
+                !welcomeOpen && (
+                    <UpdateDialog
+                        update={updates.update}
+                        busy={busy}
+                        onClose={closeUpdatePrompt}
+                    />
+                )}
         </main>
     );
 }

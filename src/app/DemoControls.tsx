@@ -45,7 +45,7 @@ export default function DemoControls({
     onState: (state: DemoState) => void;
     onScenario: (scenario: DemoResponse) => void;
     onImage: (image: DemoImage) => void;
-    /** Shows the first-launch notice, which demo mode otherwise skips. */
+    /** Shows the first-launch prompts, which demo mode otherwise skips. */
     onWelcome: () => void;
 }) {
     const t = useTranslation();

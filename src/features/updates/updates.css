@@ -1,0 +1,71 @@
+.updates {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.updates h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+}
+
+.update-versions {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+}
+
+.update-versions > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.update-versions dt {
+    color: var(--muted-text);
+}
+
+.update-versions dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.updates-auto {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.updates-auto input {
+    margin: 0;
+}
+
+.updates-check {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+    color: var(--muted-text);
+    font-size: 12px;
+}
+
+.update-progress {
+    display: grid;
+    gap: 6px;
+    margin-top: 14px;
+    color: var(--muted-text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.update-progress progress {
+    width: 100%;
+}
+
+.update-error {
+    margin: 10px 0 0;
+    color: var(--danger-text);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}

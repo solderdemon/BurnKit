@@ -1,0 +1,21 @@
+{
+    "consentTitle": "Перевіряти оновлення?",
+    "consentDetail": "BurnKit під час запуску шукає новий реліз на GitHub. Без вашої згоди нічого не встановлюється.",
+    "dontCheck": "Не перевіряти",
+    "checkAutomatically": "Перевіряти автоматично",
+    "title": "Оновлення",
+    "installed": "Встановлено",
+    "new": "Нова",
+    "checkAtLaunch": "Перевіряти оновлення під час запуску",
+    "checkNow": "Перевірити зараз",
+    "checking": "Перевірка…",
+    "upToDate": "Остання версія",
+    "installVersion": "Оновити до {{version}}",
+    "availableTitle": "Доступний BurnKit {{version}}",
+    "releaseNotes": "Що нового",
+    "later": "Пізніше",
+    "install": "Оновити й перезапустити",
+    "starting": "Завантаження…",
+    "downloaded": "Завантажено {{received}} МіБ",
+    "waitForJob": "Дочекайтеся завершення роботи з мікросхемою."
+}

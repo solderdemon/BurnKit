@@ -29,6 +29,17 @@
             "csp": null
         }
     },
+    "plugins": {
+        "updater": {
+            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA5RjAzOTUxNUIyNzE2RTEKUldUaEZpZGJVVG53Q1JnL3VHSGpGTW1qemZkS01tU1lhdENWMmp1VXdFQ0lFTzdUOXhhaG5pZWwK",
+            "endpoints": [
+                "https://github.com/solderdemon/BurnKit/releases/latest/download/latest.json"
+            ],
+            "windows": {
+                "installMode": "passive"
+            }
+        }
+    },
     "bundle": {
         "active": true,
         "targets": "all",

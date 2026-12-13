@@ -81,6 +81,17 @@ These packages are for manual testing. Windows builds lack release signing. The 
 
 A signed build also notarizes and staples the DMG, then checks both signatures, the Gatekeeper assessment, and the stapled tickets before it uploads the DMG. The packages do not install USB drivers or Linux device permissions. On Windows, start with the existing XGPro driver. On Linux, the user needs USB access to `a466:0a53`, the ID used by the T48. Follow the [T48 integration record](docs/t48-integration.md) to check the installed application with a programmer.
 
+#### Updates
+
+BurnKit asks on first launch whether to check for updates, and checks the latest published release's `latest.json` at launch when allowed. Updates are signed with a separate key, whose public half is `plugins.updater.pubkey` in [tauri.conf.json](src-tauri/tauri.conf.json). A tagged release fails without these secrets; a manual run builds without update bundles:
+
+| Secret | Value |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | The private key from `bun run tauri signer generate` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Its password, or empty |
+
+The draft release carries the macOS app tarball, the update manifest `latest.json`, and the installers, which also serve as the Linux and Windows updates. Publishing the draft offers it to installed apps. Losing the private key means installed apps cannot be updated.
+
 ## License
 
 BurnKit is licensed under the [GNU General Public License, version 3 or later](LICENSE), as required by the vendored `minipro-core`. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the license of every bundled Rust crate and npm package; regenerate it with `bun run notices` after a dependency change. Both files ship inside the app bundle.
