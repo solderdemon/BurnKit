@@ -327,7 +327,7 @@ mod tests {
         let shown = |chip: &IndexedChip| serde_json::to_value(chip.entry.support).unwrap();
         for chip in &index {
             let record = &records[&chip.name];
-            let resolved = support::ChipSupport::resolve(record, profile).summary();
+            let resolved = support::ChipSupport::resolve_default(record, profile).summary();
             assert_eq!(
                 shown(chip),
                 serde_json::to_value(resolved).unwrap(),

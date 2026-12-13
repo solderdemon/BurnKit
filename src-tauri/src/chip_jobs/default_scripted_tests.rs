@@ -27,9 +27,9 @@ use crate::{
     trace::JobTraces,
 };
 
-const BEGIN_TRANSACTION: u8 = 0x03;
+pub(super) const BEGIN_TRANSACTION: u8 = 0x03;
 const END_TRANSACTION: u8 = 0x04;
-const READ_CHIP_ID: u8 = 0x05;
+pub(super) const READ_CHIP_ID: u8 = 0x05;
 pub(super) const ERASE: u8 = 0x0E;
 
 pub(super) fn chip(name: &str) -> Device {
@@ -55,10 +55,16 @@ pub(super) fn queue_overcurrent_status(transport: &ScriptedTransport) {
 /// detect, and the chip's own ID where it has one. Memory reads return
 /// `byte(address)`.
 pub(super) fn fake_t48(chip: &Device, byte: fn(usize) -> u8) -> ScriptedTransport {
+    fake_t48_on(chip, byte, false)
+}
+
+/// As `fake_t48`, for a chip in the socket or, with `icsp`, on its board,
+/// where no pin detect runs.
+pub(super) fn fake_t48_on(chip: &Device, byte: fn(usize) -> u8, icsp: bool) -> ScriptedTransport {
     let transport = ScriptedTransport::new();
     transport.queue(EP_CMD_IN, t48_system_info());
     queue_overcurrent_status(&transport);
-    if operations::pin_check_gate_applies(ProgrammerModel::T48, false, chip) {
+    if !icsp && operations::pin_check_gate_applies(ProgrammerModel::T48, false, chip) {
         let mut pins = vec![0u8; 16];
         pins[0] = 0x3E;
         pins[8..13].fill(0xFF);
@@ -124,6 +130,19 @@ pub(super) fn run_in(
     buffers: &BufferStore,
     program: ProgramOptions,
 ) -> (JobResult, bool) {
+    run_over(transport, chip, operation, region, buffers, program, None)
+}
+
+/// As `run_in`, over ICSP when `icsp` gives the target power setting.
+pub(super) fn run_over(
+    transport: &ScriptedTransport,
+    chip: Device,
+    operation: JobOperation,
+    region: MemoryRegion,
+    buffers: &BufferStore,
+    program: ProgramOptions,
+    icsp: Option<bool>,
+) -> (JobResult, bool) {
     let image = operation
         .uses_image()
         .then(|| Arc::from(vec![0u8; region.bytes(&chip).unwrap()]));
@@ -144,6 +163,7 @@ pub(super) fn run_in(
         config: None,
         model: ProgrammerModel::T48,
         library_write_sequence: true,
+        icsp,
     };
     let handle = MiniproHandle::open_with_transport(transport.boxed(), TL866II_PID).unwrap();
     let mut changed = false;

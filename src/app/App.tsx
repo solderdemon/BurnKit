@@ -14,6 +14,7 @@ import { useChipJobWorkflow } from "../features/chip-jobs/useChipJobWorkflow";
 import ProgramDialog from "../features/chip-jobs/ProgramDialog";
 import { noProgramCount } from "../features/chip-jobs/batch";
 import ChipInspector from "../features/chips/ChipInspector";
+import { useChipConnection } from "../features/chips/chipConnection";
 import ChipPicker from "../features/chips/ChipPicker";
 import PlacementDialog from "../features/chips/PlacementDialog";
 import { pinnedKey } from "../features/chips/useFavoriteChips";
@@ -125,6 +126,9 @@ function App() {
     const programmerModel = programmer?.model ?? null;
     const pinnedSram = sramEntries(programmerModel ?? defaultModel);
     useModelChipRefresh(demo, programmerModel, chip, setChip);
+    // Jobs see the chip over the chosen connection: the socket or ICSP.
+    const { connection, activeChip, setMethod, setIcspPower } =
+        useChipConnection(chip);
 
     function record(title: string, detail: string, state: Activity["state"]) {
         const entry: Activity = {
@@ -179,7 +183,8 @@ function App() {
         openProgram,
         startOperation,
     } = useChipJobWorkflow({
-        chip,
+        chip: activeChip,
+        connection,
         region,
         buffer,
         busy,
@@ -447,7 +452,13 @@ function App() {
                 {inspectorOpen && sram && <SramInspector sram={sram} />}
                 {inspectorOpen && !sram && (
                     <ChipInspector
-                        chip={chip}
+                        chip={activeChip}
+                        control={{
+                            connection,
+                            locked: busy,
+                            setMethod,
+                            setIcspPower,
+                        }}
                         observedId={observedId}
                         placementIssue={placementIssue}
                     >
@@ -543,6 +554,7 @@ function App() {
             {programDialog && (
                 <ProgramDialog
                     chip={programDialog.chip}
+                    overIcsp={connection.method === "icsp"}
                     image={programDialog.image}
                     running={chipJobActive}
                     log={programLog}

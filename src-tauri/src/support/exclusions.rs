@@ -4,7 +4,7 @@
 
 use minipro_core::device::{ChipType, Device, MP_ICSP_ONLY};
 
-use super::UNSUPPORTED_FAMILY;
+use super::{UNSUPPORTED_FAMILY, chip::Connection};
 
 pub const MCU: &str = "MCU family not supported.";
 pub const NAND: &str = "NAND bad-block handling is not supported.";
@@ -34,12 +34,12 @@ pub fn family_reason(chip_type: u32) -> &'static str {
 }
 
 /// A chip that the job engine cannot run whatever its tier: it has no socket
-/// connection, or its code region is too large.
-pub fn unsupported_chip(chip: &Device) -> Option<&'static str> {
+/// connection and the job is in the socket, or its code region is too large.
+pub fn unsupported_chip(chip: &Device, connection: Connection) -> Option<&'static str> {
     if crate::pld::fuse_count(chip).is_some() {
         return None;
     }
-    if chip.flags.prog_support == MP_ICSP_ONLY {
+    if chip.flags.prog_support == MP_ICSP_ONLY && connection == Connection::Socket {
         // Chip jobs connect through the ZIF socket only.
         Some(IN_SYSTEM)
     } else if chip.code_memory_bytes() > MAX_CODE_BYTES {

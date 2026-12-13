@@ -46,7 +46,8 @@ pub(super) fn transfer(
         return transfer_pld(handle, target, updates, hardware, target_may_have_changed);
     }
     let programming = *operation == JobOperation::Program;
-    if !programming || target.program.check_contacts {
+    // The ZIF pin test means nothing for a chip on its board.
+    if target.icsp.is_none() && (!programming || target.program.check_contacts) {
         if programming {
             updates.progress(JobPhase::Contacts, None);
         }

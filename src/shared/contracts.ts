@@ -33,6 +33,8 @@ export interface JobRequest {
     operation: JobOperation;
     chipName: string;
     connection: ConnectionMethod;
+    /** Over ICSP, power the target from the programmer's VCC. */
+    icspPower?: boolean;
     region: MemoryRegion;
     image: BufferReference | null;
     confirmed: boolean;
@@ -442,25 +444,30 @@ export interface ChipDetail extends ChipIdentity {
     /** Erase clears the whole MCU: code, EEPROM, and lock bits. */
     erasesWholeChip: boolean;
     placement: ZifPlacement | null;
+    /** Over ICSP, where the chip has ICSP wiring on this model. */
+    icspCapabilities: ChipCapabilities | null;
     /** The ICSP wiring on this model, where the chip can be programmed in circuit. */
     icsp: IcspGuide | null;
     support: SupportSummary;
-    capabilities: {
-        read: ActionAvailability;
-        readId: ActionAvailability;
-        blankCheck: ActionAvailability;
-        program: ActionAvailability;
-        erase: ActionAvailability;
-        verify: ActionAvailability;
-        checkContacts: ActionAvailability;
-        logicTest: ActionAvailability;
-        readConfig: ActionAvailability;
-        writeConfig: ActionAvailability;
-    };
+    /** In the socket, or over ICSP for an in-circuit-only entry. */
+    capabilities: ChipCapabilities;
     /** The test vectors and power pins of a logic IC. */
     logic: LogicDetail | null;
     /** The configuration words of an MCU that can be read. */
     configuration: ConfigField[] | null;
+}
+
+export interface ChipCapabilities {
+    read: ActionAvailability;
+    readId: ActionAvailability;
+    blankCheck: ActionAvailability;
+    program: ActionAvailability;
+    erase: ActionAvailability;
+    verify: ActionAvailability;
+    checkContacts: ActionAvailability;
+    logicTest: ActionAvailability;
+    readConfig: ActionAvailability;
+    writeConfig: ActionAvailability;
 }
 
 export interface LogicDetail {

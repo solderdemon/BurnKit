@@ -152,6 +152,7 @@ fn test_7400(faults: Vec<(usize, Fault)>) -> (JobResult, ScriptedTransport) {
         config: None,
         model: ProgrammerModel::T48,
         library_write_sequence: false,
+        icsp: None,
     };
     let jobs = Arc::new(ChipJobs::default());
     let result = execute(

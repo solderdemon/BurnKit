@@ -1,7 +1,7 @@
 //! The resolved support of one chip on one model: the rule that applies,
 //! the operations it enables, and why the others are disabled.
 
-use minipro_core::device::{ChipType, DataOrg, Device};
+use minipro_core::device::{ChipType, DataOrg, Device, MP_ICSP_ONLY};
 
 use super::{
     NO_CHIP_ID, NO_CONTACT_CHECK, SupportSummary, UNQUALIFIED_MODEL, UNSUPPORTED_FAMILY,
@@ -18,6 +18,9 @@ pub const NO_PIN_CHECK: &str = "No contact check: Erase and Program unavailable.
 
 pub const NO_CONFIGURATION: &str = "No configuration words.";
 pub const NO_PIN_CHECK_CONFIG: &str = "No contact check: Write Config unavailable.";
+/// Over ICSP no contact check runs; the chip ID check stands in for it.
+pub const NO_ID_OVER_ICSP: &str = "No chip ID: writes over ICSP unavailable.";
+pub const NO_ICSP_WIRING: &str = "No ICSP wiring for this chip on this programmer.";
 
 pub(super) const CHIP_OPERATIONS: [JobOperation; 9] = [
     JobOperation::ReadId,
@@ -50,6 +53,14 @@ impl Blocked {
     }
 }
 
+/// Where a job reaches the chip: the ZIF socket, or the ICSP header with
+/// the chip on its board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Connection {
+    Socket,
+    Icsp,
+}
+
 /// The resolved support of one chip on one model.
 pub struct ChipSupport {
     rule: Option<&'static Rule>,
@@ -59,34 +70,64 @@ pub struct ChipSupport {
     /// enabled and the model measures this chip's pins.
     contacts: bool,
     profile: ModelProfile,
+    connection: Connection,
 }
 
 impl ChipSupport {
+    /// The support of a chip where the catalog places it: over ICSP for an
+    /// in-circuit-only entry, else in the socket.
+    pub fn resolve_default(chip: &Device, profile: ModelProfile) -> Self {
+        if chip.flags.prog_support == MP_ICSP_ONLY {
+            Self::resolve_icsp(chip, profile)
+        } else {
+            Self::resolve(chip, profile)
+        }
+    }
+
+    /// The support of a chip in the ZIF socket.
     pub fn resolve(chip: &Device, profile: ModelProfile) -> Self {
+        Self::resolve_for(chip, profile, Connection::Socket)
+    }
+
+    /// The support of a chip over ICSP: the same rules, where the catalog
+    /// allows in-circuit programming and the model has wiring for the
+    /// chip's class. No contact check runs, so a write needs a chip ID.
+    pub fn resolve_icsp(chip: &Device, profile: ModelProfile) -> Self {
+        let support = Self::resolve_for(chip, profile, Connection::Icsp);
+        if support.blocked.is_none() && super::icsp::guide(chip, profile.model()).is_none() {
+            return Self::blocked(Blocked::Chip(NO_ICSP_WIRING), profile, Connection::Icsp);
+        }
+        support
+    }
+
+    fn resolve_for(chip: &Device, profile: ModelProfile, connection: Connection) -> Self {
         let mut rules = chip_job_rules(profile.model()).peekable();
         if rules.peek().is_none() {
-            return Self::blocked(Blocked::Model, profile);
+            return Self::blocked(Blocked::Model, profile, connection);
         }
         let mut package = false;
         for rule in rules {
             match rule.matcher.match_device(chip) {
                 Match::Full => {
-                    if let Some(reason) = exclusions::unsupported_chip(chip) {
-                        return Self::blocked(Blocked::Chip(reason), profile);
+                    if let Some(reason) = exclusions::unsupported_chip(chip, connection) {
+                        return Self::blocked(Blocked::Chip(reason), profile, connection);
                     }
                     let enabled: Vec<_> = CHIP_OPERATIONS
                         .into_iter()
                         .filter(|&op| {
                             Operation::for_job(op).is_some_and(|op| rule.grants(op))
-                                && chip_limit(chip, op, profile).is_none()
+                                && chip_limit(chip, op, profile, connection).is_none()
                         })
                         .collect();
                     return Self {
                         rule: Some(rule),
                         blocked: enabled.is_empty().then_some(Blocked::Package),
-                        contacts: !enabled.is_empty() && profile.pin_check_gate_applies(chip),
+                        contacts: !enabled.is_empty()
+                            && connection == Connection::Socket
+                            && profile.pin_check_gate_applies(chip),
                         enabled,
                         profile,
+                        connection,
                     };
                 }
                 Match::Package => package = true,
@@ -98,7 +139,7 @@ impl ChipSupport {
         } else {
             Blocked::Family(exclusions::family_reason(chip.chip_type))
         };
-        Self::blocked(blocked, profile)
+        Self::blocked(blocked, profile, connection)
     }
 
     /// The support of a chip that is not in the bundled catalog.
@@ -108,16 +149,17 @@ impl ChipSupport {
         } else {
             Blocked::Model
         };
-        Self::blocked(blocked, profile)
+        Self::blocked(blocked, profile, Connection::Socket)
     }
 
-    fn blocked(blocked: Blocked, profile: ModelProfile) -> Self {
+    fn blocked(blocked: Blocked, profile: ModelProfile, connection: Connection) -> Self {
         Self {
             rule: None,
             blocked: Some(blocked),
             enabled: Vec::new(),
             contacts: false,
             profile,
+            connection,
         }
     }
 
@@ -160,7 +202,8 @@ impl ChipSupport {
             Operation::for_job(operation).is_some_and(|operation| rule.grants(operation))
         });
         if granted {
-            chip_limit(chip, operation, self.profile).unwrap_or(UNSUPPORTED_OPERATION)
+            chip_limit(chip, operation, self.profile, self.connection)
+                .unwrap_or(UNSUPPORTED_OPERATION)
         } else {
             UNSUPPORTED_OPERATION
         }
@@ -169,13 +212,13 @@ impl ChipSupport {
     /// Whether a placement, direct or on an adapter, is shown: only where an
     /// operation is enabled.
     pub fn shows_placement(&self) -> bool {
-        !self.enabled.is_empty()
+        !self.enabled.is_empty() && self.connection == Connection::Socket
     }
 
     /// Direct ZIF placement, offered only where an operation is enabled and
     /// the chip sits in the socket without an adapter.
     pub fn placement(&self, chip: &Device, profile: ModelProfile) -> Option<ZifPlacement> {
-        if self.enabled.is_empty() {
+        if !self.shows_placement() {
             return None;
         }
         package::direct_placement(chip, profile)
@@ -201,7 +244,14 @@ fn chip_limit(
     chip: &Device,
     operation: JobOperation,
     profile: ModelProfile,
+    connection: Connection,
 ) -> Option<&'static str> {
+    // In the socket a write needs the contact gate; over ICSP, where none
+    // runs, the chip ID check that every write makes there.
+    let write_gate = |socket_reason| match connection {
+        Connection::Socket => (!profile.pin_check_gate_applies(chip)).then_some(socket_reason),
+        Connection::Icsp => (!chip.flags.has_chip_id).then_some(NO_ID_OVER_ICSP),
+    };
     let logic = chip.chip_type == ChipType::Logic as u32;
     if logic || operation == JobOperation::LogicTest {
         // Logic ICs have no memory; only they run test vectors.
@@ -232,10 +282,8 @@ fn chip_limit(
                 Some(WRITE_PROTECTION)
             } else if chip.blank_value != 0xff {
                 Some(UNSUPPORTED_OPERATION)
-            } else if !profile.pin_check_gate_applies(chip) {
-                Some(NO_PIN_CHECK)
             } else {
-                None
+                write_gate(NO_PIN_CHECK)
             }
         }
         JobOperation::Read | JobOperation::BlankCheck | JobOperation::Verify => None,
@@ -245,10 +293,8 @@ fn chip_limit(
             Some(NO_CONFIGURATION)
         }
         JobOperation::ReadConfig => None,
-        // A write needs the contact gate, as Program and Erase do.
-        JobOperation::WriteConfig => {
-            (!profile.pin_check_gate_applies(chip)).then_some(NO_PIN_CHECK_CONFIG)
-        }
+        // A write needs the same gate as Program and Erase.
+        JobOperation::WriteConfig => write_gate(NO_PIN_CHECK_CONFIG),
         // Offered by `ChipSupport::resolve` from the other operations.
         JobOperation::CheckContacts => Some(UNSUPPORTED_OPERATION),
         // Answered for every chip above.

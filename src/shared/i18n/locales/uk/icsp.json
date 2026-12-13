@@ -4,7 +4,6 @@
     "signal": "Сигнал",
     "chip": "Чіп",
     "connectionIcsp": "ICSP",
-    "connectionBoth": "Панель ZIF або ICSP",
     "titleI2c24": "24xx I2C EEPROM",
     "titleSpi25": "25-series SPI NOR / SPI EEPROM",
     "titleMicrowire93": "93xx Microwire EEPROM",
@@ -26,5 +25,10 @@
     "noteAvrParts": "Без підтяжки на RST і SCK, без обмежувального діода на MOSI, без конденсатора на MISO.",
     "noteExternalPower": "VCC на плату з роз'єму не подається — потрібне зовнішнє живлення.",
     "noteOrg": "T48 керує ORG з контакту 9 роз'єму — перемичка не потрібна.",
-    "noteSpiHold": "Провід VCC також підтягує /RESET, /WP і /HOLD чіпа до високого рівня."
+    "noteSpiHold": "Провід VCC також підтягує /RESET, /WP і /HOLD чіпа до високого рівня.",
+    "powerTarget": "Живити плату від програматора",
+    "noIdOverIcsp": "Немає ID чіпа: запис через ICSP недоступний.",
+    "noWiring": "Для цього чіпа на цьому програматорі немає схеми ICSP.",
+    "programCheckId": "Через ICSP запис перевіряє ID чіпа й не перевіряє контакти.",
+    "powerInSocket": "Живлення плати стосується лише ICSP."
 }

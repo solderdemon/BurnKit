@@ -120,6 +120,7 @@ fn run(transport: &ScriptedTransport, chip: Device, operation: JobOperation) -> 
         config: None,
         model: ProgrammerModel::T48,
         library_write_sequence: false,
+        icsp: None,
     };
     let handle = MiniproHandle::open_with_transport(transport.boxed(), TL866II_PID).unwrap();
     let mut changed = false;
@@ -276,6 +277,7 @@ fn check_request(chip_name: &str) -> JobRequest {
         operation: JobOperation::CheckContacts,
         chip_name: chip_name.into(),
         connection: ConnectionMethod::Zif,
+        icsp_power: false,
         region: MemoryRegion::Code,
         image: None,
         confirmed: false,

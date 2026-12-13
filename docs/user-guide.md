@@ -34,7 +34,9 @@ For the same chip, **Verify** compares the selected image or chip dump with the 
 
 ## Microcontrollers
 
-Microcontrollers in the ZIF socket can be read, erased, programmed, and verified on a T48. The in-circuit-only entries (`(ISP)`, `(ICSP)`) stay unavailable. For a chip the catalog allows to be programmed in circuit, the inspector shows **ICSP wiring**: each pin of the programmer's ICSP header, its signal, and the chip pin or signal it goes to. Pin numbers are given for 8-pin EEPROMs and flash in 8-pin packages; for MCUs, connect by signal name. BurnKit does not run jobs over ICSP yet.
+Microcontrollers in the ZIF socket can be read, erased, programmed, and verified on a T48. For a chip the catalog allows to be programmed in circuit, the inspector shows **ICSP wiring**: each pin of the programmer's ICSP header, its signal, and the chip pin or signal it goes to. Pin numbers are given for 8-pin EEPROMs and flash in 8-pin packages; for MCUs, connect by signal name.
+
+To run jobs on the chip's board, set **Connection** to **ICSP** in the inspector; the in-circuit-only entries (`(ISP)`, `(ICSP)`) always use it. The programmer leaves the target unpowered unless **Power target from programmer** is on; it turns off again when you choose another chip. Over ICSP there is no contact check, so Program, Erase, and Write Config need a chip with an ID: BurnKit reads it before writing and stops when it does not match, and Program always checks it. Chips without an ID (most I²C and Microwire EEPROMs) can only be read, verified, and blank-checked over ICSP. Jobs over ICSP have not yet been confirmed on a physical T48.
 
 For an MCU with an EEPROM, the buffer toolbar shows **Code** and **EEPROM**. The selected region applies to **Read**, **Stable Read…**, **Verify**, and **Program**, and to the next image you open: an `.eep` file is opened with **EEPROM** selected. A dump or image keeps its region, shown in the buffer header, and is only programmed or verified into that region. **Blank Check** covers the code memory only.
 

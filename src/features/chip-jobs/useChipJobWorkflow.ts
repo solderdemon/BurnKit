@@ -33,6 +33,7 @@ import { contactSummary } from "./contactCheck";
 import { phaseDetail, preflightDetail } from "./jobPhases";
 import { unstableSummary } from "./stableRead";
 import type { PlacementIssue } from "../chips/PlacementDialog";
+import type { ChipConnection } from "../chips/chipConnection";
 import { noProgramCount } from "./batch";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
@@ -60,6 +61,7 @@ const regionOperations: JobOperation[] = ["read", "verify", "program"];
 
 export function useChipJobWorkflow({
     chip,
+    connection,
     region,
     buffer,
     busy,
@@ -76,7 +78,9 @@ export function useChipJobWorkflow({
     resetConnection,
     record,
 }: {
+    /** The chip as the selected connection sees it. */
     chip: ChipDetail | null;
+    connection: ChipConnection;
     /** The selected region: the EEPROM only where the chip has one. */
     region: MemoryRegion;
     buffer: BufferMetadata | null;
@@ -164,7 +168,10 @@ export function useChipJobWorkflow({
         const request: JobRequest = {
             operation,
             chipName: chip.name,
-            connection: "zif",
+            connection: connection.method,
+            ...(connection.method === "icsp" && connection.icspPower
+                ? { icspPower: true }
+                : {}),
             region:
                 chip.fuseCount !== null
                     ? "fuses"

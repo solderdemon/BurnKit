@@ -120,6 +120,7 @@ fn run_read(transport: ScriptedTransport, passes: Option<u8>, buffers: &BufferSt
         config: None,
         model: ProgrammerModel::T48,
         library_write_sequence: false,
+        icsp: None,
     };
     let handle = MiniproHandle::open_with_transport(transport.boxed(), TL866II_PID).unwrap();
     let mut changed = false;

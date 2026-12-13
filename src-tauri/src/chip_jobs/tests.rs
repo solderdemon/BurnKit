@@ -11,6 +11,7 @@ fn jobs_are_unavailable_on_unqualified_models() {
         operation: JobOperation::Read,
         chip_name: QUALIFIED_CHIP.into(),
         connection: ConnectionMethod::Zif,
+        icsp_power: false,
         region: MemoryRegion::Code,
         image: None,
         confirmed: false,
@@ -39,6 +40,7 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
         operation: JobOperation::Read,
         chip_name: QUALIFIED_CHIP.into(),
         connection: ConnectionMethod::Zif,
+        icsp_power: false,
         region: MemoryRegion::Code,
         image: None,
         confirmed: false,
@@ -70,12 +72,59 @@ fn job_requires_images_and_destructive_confirmation_and_rejects_other_targets() 
         validate_request(&request, t48).and_then(|()| admit(&request, t48).map(|_| ())),
         Err(JobRejection::Unavailable { .. })
     ));
-    request.chip_name = QUALIFIED_CHIP.into();
+    // Over ICSP the in-circuit entry is admitted; a socket-only chip is not.
     request.connection = ConnectionMethod::Icsp;
+    assert!(validate_request(&request, t48).is_ok());
+    assert!(admit(&request, t48).is_ok());
+    request.chip_name = QUALIFIED_CHIP.into();
+    assert!(matches!(
+        admit(&request, t48),
+        Err(JobRejection::Unavailable { .. })
+    ));
+    // Target power is an ICSP setting.
+    request.connection = ConnectionMethod::Zif;
+    request.icsp_power = true;
     assert!(matches!(
         validate_request(&request, t48),
-        Err(JobRejection::InvalidRequest { .. })
+        Err(JobRejection::InvalidRequest { message }) if message == ICSP_POWER_IN_SOCKET
     ));
+}
+
+#[test]
+fn program_over_icsp_always_checks_the_id_and_never_the_contacts() {
+    let t48 = ModelProfile::new(ProgrammerModel::T48);
+    let mut request = JobRequest {
+        operation: JobOperation::Program,
+        chip_name: "PIC18F24J10(ISP)".into(),
+        connection: ConnectionMethod::Icsp,
+        icsp_power: true,
+        region: MemoryRegion::Code,
+        image: Some(crate::jobs::BufferReference {
+            id: "image".into(),
+            revision: 1,
+        }),
+        confirmed: true,
+        passes: None,
+        program: None,
+        config: None,
+        serial: None,
+    };
+    for (contacts, id, accepted) in [
+        (false, true, true),
+        (true, true, false),
+        (false, false, false),
+    ] {
+        request.program = Some(ProgramOptions {
+            check_contacts: contacts,
+            check_id: id,
+            ..ProgramOptions::default()
+        });
+        assert_eq!(
+            validate_request(&request, t48).is_ok(),
+            accepted,
+            "{contacts} {id}"
+        );
+    }
 }
 
 #[test]
@@ -134,6 +183,7 @@ fn request(chip_name: &str, operation: JobOperation, region: MemoryRegion) -> Jo
         operation,
         chip_name: chip_name.into(),
         connection: ConnectionMethod::Zif,
+        icsp_power: false,
         region,
         image: operation
             .uses_image()

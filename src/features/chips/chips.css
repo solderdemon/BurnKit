@@ -472,6 +472,15 @@
     margin: 0 0 8px;
     font-weight: 500;
 }
+.icsp-power {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 8px;
+}
+.icsp-power input {
+    margin: 0;
+}
 .icsp-wiring table {
     width: 100%;
     border-collapse: collapse;

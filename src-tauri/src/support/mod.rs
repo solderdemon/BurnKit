@@ -8,6 +8,8 @@
 
 pub mod adapter;
 mod chip;
+#[cfg(test)]
+use chip::Connection;
 mod exclusions;
 pub mod icsp;
 mod package;
@@ -24,6 +26,8 @@ use rules::{Match, Rule};
 use serde::Serialize;
 use std::{collections::HashMap, sync::LazyLock};
 
+#[cfg(test)]
+pub use chip::NO_ID_OVER_ICSP;
 pub use chip::{ChipSupport, NO_CONFIGURATION, clears_write_protection};
 pub use package::{ZifPlacement, adapter_package, dip_placement, socket_position};
 pub use rules::SupportTier;
@@ -103,7 +107,9 @@ pub fn model_is_qualified(model: ProgrammerModel) -> bool {
 /// the bundled catalog has none).
 pub fn named_support(profile: ModelProfile, name: &str, record: Option<&Device>) -> ChipSupport {
     match record {
-        Some(chip) if may_support(profile.model(), name) => ChipSupport::resolve(chip, profile),
+        Some(chip) if may_support(profile.model(), name) => {
+            ChipSupport::resolve_default(chip, profile)
+        }
         _ => ChipSupport::unmatched(profile),
     }
 }

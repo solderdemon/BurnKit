@@ -52,6 +52,9 @@ pub struct JobRequest {
     pub operation: JobOperation,
     pub chip_name: String,
     pub connection: ConnectionMethod,
+    /// Over ICSP, power the target from the programmer's VCC.
+    #[serde(default)]
+    pub icsp_power: bool,
     pub region: MemoryRegion,
     pub image: Option<BufferReference>,
     #[serde(default)]
@@ -278,6 +281,7 @@ mod tests {
             operation: JobOperation::Program,
             chip_name: "example (DIP8)".into(),
             connection: ConnectionMethod::Zif,
+            icsp_power: false,
             region: MemoryRegion::Code,
             image: Some(BufferReference {
                 id: "image-1".into(),

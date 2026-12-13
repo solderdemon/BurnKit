@@ -6,6 +6,8 @@ mod config_scripted_tests;
 pub mod contacts;
 #[cfg(test)]
 mod default_scripted_tests;
+#[cfg(test)]
+mod icsp_scripted_tests;
 pub mod logic;
 #[cfg(test)]
 mod mcu_scripted_tests;
@@ -76,8 +78,18 @@ fn validate_request(request: &JobRequest, profile: ModelProfile) -> Result<(), J
             message: UNQUALIFIED_MODEL.into(),
         });
     }
-    if request.connection != ConnectionMethod::Zif {
-        return Err(invalid_request("Chip jobs use the ZIF socket."));
+    if request.connection == ConnectionMethod::Zif && request.icsp_power {
+        return Err(invalid_request(ICSP_POWER_IN_SOCKET));
+    }
+    if request.connection == ConnectionMethod::Icsp {
+        // No contact check runs over ICSP, and every write there checks
+        // the chip ID first.
+        if request
+            .program
+            .is_some_and(|options| options.check_contacts || !options.check_id)
+        {
+            return Err(invalid_request(ICSP_PROGRAM_CHECKS));
+        }
     }
     if request.region == MemoryRegion::Data
         && !matches!(
@@ -175,7 +187,10 @@ fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRej
             message: error.to_string(),
         }
     })?;
-    let support = ChipSupport::resolve(&chip, profile);
+    let support = match request.connection {
+        ConnectionMethod::Zif => ChipSupport::resolve(&chip, profile),
+        ConnectionMethod::Icsp => ChipSupport::resolve_icsp(&chip, profile),
+    };
     if !support.allows(request.operation) {
         return Err(JobRejection::Unavailable {
             message: "The bundled chip profile does not support this operation.".into(),
@@ -205,6 +220,11 @@ fn admit(request: &JobRequest, profile: ModelProfile) -> Result<Admitted, JobRej
         chip,
     })
 }
+
+pub const ICSP_POWER_IN_SOCKET: &str = "Target power applies to ICSP only.";
+
+pub const ICSP_PROGRAM_CHECKS: &str =
+    "Over ICSP, Program checks the chip ID and has no contact check.";
 
 pub const EEPROM_WITHOUT_ERASE: &str =
     "The EEPROM is written without erasing the chip or checking it blank.";
@@ -266,6 +286,7 @@ pub async fn start_job(
         config: request.config.clone(),
         model: profile.model(),
         library_write_sequence,
+        icsp: (request.connection == ConnectionMethod::Icsp).then_some(request.icsp_power),
     };
     launch(
         &jobs,
@@ -407,6 +428,9 @@ struct ChipTarget {
     /// of a write, as the library's batch write does. The SST39SF040 was
     /// validated without these restarts, so explicit rules keep that path.
     library_write_sequence: bool,
+    /// Over ICSP, whether the programmer powers the target; `None` in the
+    /// ZIF socket.
+    icsp: Option<bool>,
 }
 
 fn run(
@@ -458,6 +482,9 @@ fn execute(
         );
     }
 
+    if let Some(power) = target.icsp {
+        handle.set_icsp(power);
+    }
     let outcome = transaction::run(
         &mut handle,
         |handle| {

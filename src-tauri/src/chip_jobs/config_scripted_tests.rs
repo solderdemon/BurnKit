@@ -88,6 +88,7 @@ fn run(
         config,
         model: ProgrammerModel::T48,
         library_write_sequence: true,
+        icsp: None,
     };
     let handle = MiniproHandle::open_with_transport(transport.boxed(), TL866II_PID).unwrap();
     let mut changed = false;

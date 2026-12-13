@@ -160,6 +160,7 @@ mod tests {
             operation,
             chip_name: "SST39SF040".into(),
             connection: crate::jobs::ConnectionMethod::Zif,
+            icsp_power: false,
             region,
             image: None,
             confirmed: true,

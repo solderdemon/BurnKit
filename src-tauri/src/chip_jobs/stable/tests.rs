@@ -115,6 +115,7 @@ fn request(chip: &str, operation: JobOperation, passes: Option<u8>) -> JobReques
         operation,
         chip_name: chip.into(),
         connection: ConnectionMethod::Zif,
+        icsp_power: false,
         region: if chip.starts_with("ATF") {
             MemoryRegion::Fuses
         } else {

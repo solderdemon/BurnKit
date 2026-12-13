@@ -9,6 +9,7 @@ import { useTranslation } from "../../shared/i18n";
 import { useSpaceButton } from "../../shared/useSpaceButton";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
 import AdapterNotice from "../chips/AdapterNotice";
+import IcspWiring from "../chips/IcspWiring";
 import { chipNameParts } from "../chips/chipNames";
 import SocketDiagram from "../chips/SocketDiagram";
 import {
@@ -27,6 +28,7 @@ import "./ProgramDialog.css";
 
 export default function ProgramDialog({
     chip,
+    overIcsp,
     image,
     running,
     log,
@@ -40,6 +42,8 @@ export default function ProgramDialog({
     nextBlocked,
 }: {
     chip: ChipDetail;
+    /** The chip is programmed on its board over ICSP. */
+    overIcsp: boolean;
     image: BufferMetadata;
     running: boolean;
     log: string[];
@@ -57,6 +61,7 @@ export default function ProgramDialog({
     const { options, shown, isFixed, setOption } = useProgramOptions(
         chip,
         image.region,
+        overIcsp,
     );
     // The options may change after a run; its status may not.
     const [verified, setVerified] = useState(true);
@@ -203,7 +208,9 @@ export default function ProgramDialog({
                     onSaving={setSaving}
                 />
                 <aside className="program-side">
-                    {chip.placement ? (
+                    {overIcsp && chip.icsp ? (
+                        <IcspWiring guide={chip.icsp} />
+                    ) : chip.placement ? (
                         <SocketDiagram
                             placement={chip.placement}
                             label={chipNameParts(chip.name).partNumber}

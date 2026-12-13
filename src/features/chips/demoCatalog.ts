@@ -3,6 +3,7 @@ import type {
     AdapterGuide,
     ActionAvailability,
     CatalogEntry,
+    ChipCapabilities,
     ChipDetail,
     ConfigField,
     IcspGuide,
@@ -265,6 +266,28 @@ function demoAdapter(
     };
 }
 
+/**
+ * Over ICSP no contact check runs, and a write needs the chip ID check, as
+ * the backend's rules have it.
+ */
+function icspCapabilities(
+    socket: ChipCapabilities,
+    hasId: boolean,
+): ChipCapabilities {
+    const noId = {
+        available: false,
+        reason: "No chip ID: writes over ICSP unavailable.",
+    };
+    return {
+        ...socket,
+        checkContacts: {
+            available: false,
+            reason: "No contact check for this chip.",
+        },
+        ...(hasId ? {} : { program: noId, erase: noId, writeConfig: noId }),
+    };
+}
+
 export function demoChip({
     name,
     manufacturer,
@@ -294,6 +317,25 @@ export function demoChip({
     const noConfiguration = supported
         ? "No configuration words."
         : (support.reason ?? unavailable.reason);
+    const capabilities: ChipCapabilities = {
+        read,
+        readId:
+            supported && !logic && part?.expectedId === undefined
+                ? blocked(reasons.noChipId)
+                : read,
+        blankCheck: read,
+        program: write,
+        erase:
+            part?.noErase && write.available ? blocked(reasons.noErase) : write,
+        verify: read,
+        checkContacts: read,
+        logicTest:
+            logic && supported
+                ? enabled
+                : blocked(support.reason ?? reasons.unsupported),
+        readConfig: configuration ? enabled : blocked(noConfiguration),
+        writeConfig: configuration ? enabled : blocked(noConfiguration),
+    };
     return {
         name,
         manufacturer,
@@ -317,27 +359,10 @@ export function demoChip({
         erasesWholeChip: supported && part?.eepromBytes !== undefined,
         placement: supported && !adapterPackage ? directPlacement(pins) : null,
         icsp: part?.icsp ?? null,
-        capabilities: {
-            read,
-            readId:
-                supported && !logic && part?.expectedId === undefined
-                    ? blocked(reasons.noChipId)
-                    : read,
-            blankCheck: read,
-            program: write,
-            erase:
-                part?.noErase && write.available
-                    ? blocked(reasons.noErase)
-                    : write,
-            verify: read,
-            checkContacts: read,
-            logicTest:
-                logic && supported
-                    ? enabled
-                    : blocked(support.reason ?? reasons.unsupported),
-            readConfig: configuration ? enabled : blocked(noConfiguration),
-            writeConfig: configuration ? enabled : blocked(noConfiguration),
-        },
+        capabilities,
+        icspCapabilities: part?.icsp
+            ? icspCapabilities(capabilities, part.expectedId !== undefined)
+            : null,
         configuration,
         logic: logic
             ? {

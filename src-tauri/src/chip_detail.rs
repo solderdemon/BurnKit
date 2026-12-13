@@ -50,7 +50,10 @@ pub struct ChipDetail {
     /// programming and the library has a table for the chip's class.
     icsp: Option<IcspGuide>,
     support: SupportSummary,
+    /// In the socket, or over ICSP for an in-circuit-only entry.
     capabilities: ChipCapabilities,
+    /// Over ICSP, where the chip has ICSP wiring on this model.
+    icsp_capabilities: Option<ChipCapabilities>,
     /// The test vectors and power pins of a logic IC.
     logic: Option<LogicDetail>,
     /// The configuration words of an MCU that Read Config can read.
@@ -130,7 +133,7 @@ pub(crate) fn resolve_chip(
     if support::may_support(model, name) {
         match support::find(name, model) {
             Ok(chip) => {
-                let support = ChipSupport::resolve(&chip, profile);
+                let support = ChipSupport::resolve_default(&chip, profile);
                 return Ok((chip, support));
             }
             Err(MiniproError::DeviceNotFound(_)) => {}
@@ -142,15 +145,15 @@ pub(crate) fn resolve_chip(
     Ok((chip, ChipSupport::unmatched(profile)))
 }
 
-fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDetail {
+fn capabilities(chip: &Device, support: &ChipSupport) -> ChipCapabilities {
     let action = |operation| {
-        let reason = support.reason(&chip, operation);
+        let reason = support.reason(chip, operation);
         ActionAvailability {
             available: reason.is_empty(),
             reason,
         }
     };
-    let capabilities = ChipCapabilities {
+    ChipCapabilities {
         read: action(JobOperation::Read),
         read_id: action(JobOperation::ReadId),
         blank_check: action(JobOperation::BlankCheck),
@@ -161,7 +164,14 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
         logic_test: action(JobOperation::LogicTest),
         read_config: action(JobOperation::ReadConfig),
         write_config: action(JobOperation::WriteConfig),
-    };
+    }
+}
+
+fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDetail {
+    let icsp = icsp::guide(&chip, profile.model());
+    let icsp_capabilities = icsp
+        .as_ref()
+        .map(|_| capabilities(&chip, &ChipSupport::resolve_icsp(&chip, profile)));
     ChipDetail {
         programmer_model: profile.model().to_string(),
         code_memory_bytes: chip.code_memory_bytes(),
@@ -189,9 +199,10 @@ fn detail(chip: Device, support: &ChipSupport, profile: ModelProfile) -> ChipDet
             && chip.flags.can_erase
             && (support.allows(JobOperation::Erase) || support.allows(JobOperation::Program)),
         placement: support.placement(&chip, profile),
-        icsp: icsp::guide(&chip, profile.model()),
+        icsp,
         support: support.summary(),
-        capabilities,
+        capabilities: capabilities(&chip, support),
+        icsp_capabilities,
         logic: logic::detail(&chip),
         configuration: mcu_config::layout(&chip)
             .filter(|_| support.allows(JobOperation::ReadConfig)),
@@ -233,7 +244,7 @@ pub async fn chip_detail(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::{SupportTier, UNQUALIFIED_MODEL, UNSUPPORTED_FAMILY, bundled_database};
+    use crate::support::{SupportTier, UNQUALIFIED_MODEL, bundled_database};
     use minipro_core::device::ProgrammerModel;
 
     #[test]
@@ -296,14 +307,35 @@ mod tests {
         assert_eq!(mcu.support.tier(), SupportTier::Experimental);
         assert_eq!(flash_data_memory(), None);
 
+        // An in-circuit-only entry runs over ICSP, behind the ID check and
+        // without a contact check or a placement.
         let (chip, support) = resolve_chip("PIC18F24J10(ISP)", t48).unwrap();
         let in_circuit = detail(chip, &support, t48);
-        assert!(!in_circuit.capabilities.read.available);
-        assert_ne!(in_circuit.capabilities.read.reason, UNSUPPORTED_FAMILY);
-        assert_eq!(
-            in_circuit.capabilities.check_contacts.reason,
-            in_circuit.capabilities.read.reason
-        );
+        assert_eq!(in_circuit.support.tier(), SupportTier::Experimental);
+        assert!(in_circuit.capabilities.read.available);
+        assert!(in_circuit.capabilities.program.available);
+        assert!(!in_circuit.capabilities.check_contacts.available);
+        assert!(in_circuit.placement.is_none());
+        assert!(in_circuit.icsp.as_ref().unwrap().in_circuit_only);
+        let icsp = in_circuit.icsp_capabilities.unwrap();
+        assert!(icsp.program.available && icsp.write_config.available);
+
+        // A socket MCU has both: the socket's contact check, and ICSP.
+        let (chip, support) = resolve_chip("ATMEGA328P@DIP28", t48).unwrap();
+        let both = detail(chip, &support, t48);
+        assert!(both.capabilities.check_contacts.available);
+        let icsp = both.icsp_capabilities.unwrap();
+        assert!(icsp.program.available);
+        assert!(!icsp.check_contacts.available);
+
+        // Over ICSP a chip without an ID is read-only.
+        let (chip, support) = resolve_chip("AT24C256", t48).unwrap();
+        let eeprom = detail(chip, &support, t48);
+        assert!(eeprom.capabilities.program.available);
+        let icsp = eeprom.icsp_capabilities.unwrap();
+        assert!(icsp.read.available);
+        assert_eq!(icsp.program.reason, crate::support::NO_ID_OVER_ICSP);
+        assert!(!icsp.erase.available);
     }
 
     fn flash_data_memory() -> Option<usize> {

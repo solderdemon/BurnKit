@@ -3,8 +3,10 @@ import { useTranslation } from "../../shared/i18n";
 import type {
     AdditionalRegion,
     ChipDetail,
+    ConnectionMethod,
     JobResult,
 } from "../../shared/contracts";
+import type { ChipConnection } from "./chipConnection";
 import { hex, size } from "../../shared/format";
 import AdapterNotice from "./AdapterNotice";
 import IcspWiring from "./IcspWiring";
@@ -30,21 +32,25 @@ function unavailableNote(chip: ChipDetail) {
     return chip.logic || write.available ? null : write.reason;
 }
 
-// Where the chip is programmed: the socket, in circuit, or either.
-function connectionLabel(chip: ChipDetail, t: (text: string) => string) {
-    if (!chip.icsp) return t("chips.zifSocket");
-    return chip.icsp.inCircuitOnly
-        ? t("icsp.connectionIcsp")
-        : t("icsp.connectionBoth");
+/** The connection of the selected chip, and how to change it. */
+export interface ConnectionControl {
+    connection: ChipConnection;
+    /** No change while a job runs. */
+    locked: boolean;
+    setMethod: (method: ConnectionMethod) => void;
+    setIcspPower: (on: boolean) => void;
 }
 
 export default function ChipInspector({
     chip,
+    control,
     observedId,
     placementIssue,
     children,
 }: {
+    /** The chip as the selected connection sees it. */
     chip: ChipDetail | null;
+    control: ConnectionControl;
     observedId: Extract<JobResult, { kind: "chipId" }> | null;
     /** Pins that the last job found at fault, to mark on the socket. */
     placementIssue?: PlacementIssue;
@@ -53,6 +59,9 @@ export default function ChipInspector({
 }) {
     const t = useTranslation();
     const note = chip && unavailableNote(chip);
+    const overIcsp = control.connection.method === "icsp";
+    // A chip in the socket that can also be programmed on its board.
+    const choice = chip?.icsp && !chip.icsp.inCircuitOnly;
     return (
         <aside className="inspector" aria-labelledby="inspector-title">
             <h2 id="inspector-title">{t("app.chipInspector")}</h2>
@@ -122,7 +131,32 @@ export default function ChipInspector({
                         </div>
                         <div>
                             <dt>{t("chips.connection")}</dt>
-                            <dd>{connectionLabel(chip, t)}</dd>
+                            <dd>
+                                {choice ? (
+                                    <select
+                                        aria-label={t("chips.connection")}
+                                        value={control.connection.method}
+                                        disabled={control.locked}
+                                        onChange={(event) =>
+                                            control.setMethod(
+                                                event.target
+                                                    .value as ConnectionMethod,
+                                            )
+                                        }
+                                    >
+                                        <option value="zif">
+                                            {t("chips.zifSocket")}
+                                        </option>
+                                        <option value="icsp">
+                                            {t("icsp.connectionIcsp")}
+                                        </option>
+                                    </select>
+                                ) : overIcsp ? (
+                                    t("icsp.connectionIcsp")
+                                ) : (
+                                    t("chips.zifSocket")
+                                )}
+                            </dd>
                         </div>
                         {!chip.logic && (
                             <div>
@@ -163,7 +197,7 @@ export default function ChipInspector({
                             </dd>
                         </div>
                     </dl>
-                    {chip.placement ? (
+                    {overIcsp ? null : chip.placement ? (
                         <>
                             <h2>{t("chips.socketPlacement")}</h2>
                             <SocketDiagram
@@ -180,13 +214,24 @@ export default function ChipInspector({
                             <AdapterNotice adapter={chip.adapter} compact />
                         </>
                     ) : (
-                        !chip.icsp?.inCircuitOnly && (
-                            <p className="notice">
-                                {t("Placement unverified for this package.")}
-                            </p>
-                        )
+                        <p className="notice">
+                            {t("Placement unverified for this package.")}
+                        </p>
                     )}
-                    {chip.icsp && <IcspWiring guide={chip.icsp} />}
+                    {chip.icsp && (
+                        <IcspWiring
+                            guide={chip.icsp}
+                            power={
+                                overIcsp
+                                    ? {
+                                          on: control.connection.icspPower,
+                                          disabled: control.locked,
+                                          onChange: control.setIcspPower,
+                                      }
+                                    : undefined
+                            }
+                        />
+                    )}
                 </>
             ) : (
                 <p className="inspector-empty">{t("No chip selected")}</p>

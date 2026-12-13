@@ -50,6 +50,7 @@ function support(
     option: ProgramOption,
     chip: ChipDetail,
     region: MemoryRegion,
+    overIcsp: boolean,
 ): Support {
     if (
         region === "data" &&
@@ -77,7 +78,9 @@ function support(
             capabilities.erase.available || capabilities.blankCheck.available,
         verify: capabilities.verify.available,
     }[option];
-    return available ? "choice" : "absent";
+    if (!available) return "absent";
+    // Over ICSP the ID check stands in for the contact check.
+    return overIcsp && option === "checkId" ? "always" : "choice";
 }
 
 /** The value the step is fixed to on this chip, or null for a choice. */
@@ -85,9 +88,10 @@ function fixedValue(
     option: ProgramOption,
     chip: ChipDetail,
     region: MemoryRegion,
+    overIcsp: boolean,
     chosen: ProgramOptions,
 ): boolean | null {
-    switch (support(option, chip, region)) {
+    switch (support(option, chip, region, overIcsp)) {
         case "absent":
             return false;
         case "always":
@@ -95,9 +99,10 @@ function fixedValue(
     }
     if (option === "skipBlank") {
         const erases =
-            fixedValue("erase", chip, region, chosen) ?? chosen.erase;
+            fixedValue("erase", chip, region, overIcsp, chosen) ?? chosen.erase;
         const checks =
-            fixedValue("blankCheck", chip, region, chosen) ?? chosen.blankCheck;
+            fixedValue("blankCheck", chip, region, overIcsp, chosen) ??
+            chosen.blankCheck;
         return erases || checks ? null : false;
     }
     return null;
@@ -116,7 +121,11 @@ export function rememberOptions(options: ProgramOptions) {
  * The remembered choice of steps, and what it comes to on this chip and
  * region.
  */
-export function useProgramOptions(chip: ChipDetail, region: MemoryRegion) {
+export function useProgramOptions(
+    chip: ChipDetail,
+    region: MemoryRegion,
+    overIcsp: boolean,
+) {
     const [chosen, setChosen] = useState(savedOptions);
     useEffect(() => {
         try {
@@ -128,15 +137,16 @@ export function useProgramOptions(chip: ChipDetail, region: MemoryRegion) {
 
     const options = { ...chosen };
     for (const { name } of programOptions)
-        options[name] = fixedValue(name, chip, region, chosen) ?? chosen[name];
+        options[name] =
+            fixedValue(name, chip, region, overIcsp, chosen) ?? chosen[name];
     return {
         options,
         /** The steps the chip has, in the order they run. */
         shown: programOptions.filter(
-            ({ name }) => support(name, chip, region) !== "absent",
+            ({ name }) => support(name, chip, region, overIcsp) !== "absent",
         ),
         isFixed: (name: ProgramOption) =>
-            fixedValue(name, chip, region, chosen) !== null,
+            fixedValue(name, chip, region, overIcsp, chosen) !== null,
         setOption: (name: ProgramOption, value: boolean) =>
             setChosen((current) => ({ ...current, [name]: value })),
     };

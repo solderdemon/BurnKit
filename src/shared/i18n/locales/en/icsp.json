@@ -4,7 +4,6 @@
     "signal": "Signal",
     "chip": "Chip",
     "connectionIcsp": "ICSP",
-    "connectionBoth": "ZIF socket or ICSP",
     "titleI2c24": "24xx I2C EEPROM",
     "titleSpi25": "25-series SPI NOR / SPI EEPROM",
     "titleMicrowire93": "93xx Microwire EEPROM",
@@ -26,5 +25,10 @@
     "noteAvrParts": "No pull resistor on RST or SCK, no clamping diode on MOSI, no decoupling capacitor on MISO.",
     "noteExternalPower": "Target VCC is not supplied from the header — use external power.",
     "noteOrg": "The T48 drives ORG from header pin 9 — no manual strap needed.",
-    "noteSpiHold": "The VCC lead also ties the target's /RESET, /WP and /HOLD pins high."
+    "noteSpiHold": "The VCC lead also ties the target's /RESET, /WP and /HOLD pins high.",
+    "powerTarget": "Power target from programmer",
+    "noIdOverIcsp": "No chip ID: writes over ICSP unavailable.",
+    "noWiring": "No ICSP wiring for this chip on this programmer.",
+    "programCheckId": "Over ICSP, Program checks the chip ID and has no contact check.",
+    "powerInSocket": "Target power applies to ICSP only."
 }

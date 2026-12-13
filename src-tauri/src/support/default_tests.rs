@@ -206,6 +206,7 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
     let protocols = default_protocols();
     let mut tiers = [0usize; 3];
     let mut excluded = 0;
+    let mut in_circuit = 0;
     for (entry, record) in T48_CATALOG.iter() {
         let record = record.as_ref().unwrap();
         let summary = listed_support(entry, Some(record));
@@ -222,10 +223,22 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
             ChipType::Logic => true,
             _ => false,
         };
+        // An in-circuit-only entry resolves over ICSP, where it needs
+        // wiring for its class.
+        let icsp_only = record.flags.prog_support == minipro_core::device::MP_ICSP_ONLY;
         let expected = if !covered {
             Some(exclusions::family_reason(entry.chip_type))
+        } else if icsp_only {
+            let reason = exclusions::unsupported_chip(record, super::Connection::Icsp).or(
+                super::icsp::guide(record, ProgrammerModel::T48)
+                    .is_none()
+                    .then_some(super::chip::NO_ICSP_WIRING),
+            );
+            excluded += usize::from(reason.is_some());
+            in_circuit += usize::from(reason.is_none());
+            reason
         } else {
-            let reason = exclusions::unsupported_chip(record);
+            let reason = exclusions::unsupported_chip(record, super::Connection::Socket);
             excluded += usize::from(reason.is_some());
             reason
         };
@@ -233,14 +246,16 @@ fn the_t48_catalog_splits_into_default_entries_and_reasoned_exclusions() {
     }
     let [verified, experimental, unavailable] = tiers;
     eprintln!(
-        "T48 catalog: {} entries, {verified} Verified, {experimental} Experimental, {unavailable} Unavailable, {excluded} in a default family but excluded",
+        "T48 catalog: {} entries, {verified} Verified, {experimental} Experimental, {unavailable} Unavailable, {excluded} in a default family but excluded, {in_circuit} in circuit only",
         T48_CATALOG.len()
     );
     // The SST39SF040 and the 20 DIP ATF16V8 and ATF22V10 names.
     assert_eq!(verified, 21);
     assert_eq!(verified + experimental + unavailable, T48_CATALOG.len());
-    // Memories over 128 MiB and in-circuit-only microcontrollers.
-    assert_eq!(excluded, 142);
+    // Memories over 128 MiB; the in-circuit-only microcontrollers run
+    // over ICSP.
+    assert_eq!(excluded, 22);
+    assert_eq!(in_circuit, 120);
 }
 
 #[test]
