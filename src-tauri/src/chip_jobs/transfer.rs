@@ -5,7 +5,12 @@
 
 use std::sync::{Arc, atomic::Ordering};
 
-use minipro_core::{MiniproHandle, device::Device, error::MiniproError, operations};
+use minipro_core::{
+    MiniproHandle,
+    device::{Device, ProgrammerModel},
+    error::MiniproError,
+    operations,
+};
 
 use super::{ChipOutcome, ChipTarget, config, contacts, logic, stable, updates::JobUpdates};
 use crate::{
@@ -93,7 +98,7 @@ pub(super) fn transfer(
         JobOperation::Erase => {
             updates.progress(JobPhase::Erase, None);
             *target_may_have_changed = true;
-            clear_write_protection(handle, chip)?;
+            clear_write_protection(handle, chip, hardware)?;
             operations::erase_chip(handle)?;
             restart(handle)?;
             updates.progress(JobPhase::Verification, None);
@@ -109,7 +114,7 @@ pub(super) fn transfer(
                 if options.erase {
                     updates.progress(JobPhase::Erase, None);
                     *target_may_have_changed = true;
-                    clear_write_protection(handle, chip)?;
+                    clear_write_protection(handle, chip, hardware)?;
                     operations::erase_chip(handle)?;
                     restart(handle)?;
                 }
@@ -119,7 +124,7 @@ pub(super) fn transfer(
                 }
                 *target_may_have_changed = true;
                 if !options.erase && *region == MemoryRegion::Code {
-                    clear_write_protection(handle, chip)?;
+                    clear_write_protection(handle, chip, hardware)?;
                 }
                 let mut progress = updates.byte_progress(JobPhase::Transfer, image.len());
                 operations::write_chip_bytes(
@@ -144,15 +149,21 @@ pub(super) fn transfer(
     }
 }
 
-/// Clears the software data protection of a chip that has it. The
-/// programmer sends no reply, so a protection that stays on shows up only
-/// in the blank check or the verification.
+/// Clears the write protection of a chip that has it: the software data
+/// protection of a parallel EEPROM or the block protection of SPI flash.
+/// The programmer sends no reply, so a protection that stays on shows up
+/// only in the blank check or the verification. The T76 needs a new
+/// transaction after it, as in the library's own write flow.
 fn clear_write_protection(
     handle: &mut MiniproHandle,
-    chip: &Device,
+    chip: &Arc<Device>,
+    hardware: &HardwareLock,
 ) -> minipro_core::error::Result<()> {
     if support::clears_write_protection(chip) {
         handle.protocol.protect_off(&handle.usb)?;
+        if handle.info.model == ProgrammerModel::T76 {
+            restart_transaction(handle, chip, hardware)?;
+        }
     }
     Ok(())
 }

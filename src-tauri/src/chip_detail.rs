@@ -314,7 +314,8 @@ mod tests {
         let spi = detail(chip, &support, t48);
         assert_eq!(spi.support.tier(), SupportTier::Experimental);
         assert!(spi.capabilities.read.available);
-        assert!(!spi.capabilities.erase.available);
+        assert!(spi.capabilities.erase.available);
+        assert!(spi.clears_write_protection);
         assert!(spi.placement.is_none());
         assert_eq!(spi.adapter_package.as_deref(), Some("SOIC8"));
         let guide = spi.adapter.unwrap();

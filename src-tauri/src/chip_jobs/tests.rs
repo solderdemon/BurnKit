@@ -207,7 +207,7 @@ fn explicit_rules_keep_their_own_write_sequence() {
 
 #[test]
 fn confirmed_writes_are_still_refused_where_the_chip_cannot_be_written() {
-    for name in ["W25Q64FV", "AT24C256"] {
+    for name in ["AM29F002B@DIP32", "AT24C256"] {
         let erase = request(name, JobOperation::Erase, MemoryRegion::Code);
         assert!(
             matches!(admitted(&erase), Err(JobRejection::Unavailable { .. })),

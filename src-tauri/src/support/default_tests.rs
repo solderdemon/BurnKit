@@ -40,15 +40,25 @@ fn the_family_default_opens_read_only_operations_and_gates_writes() {
     assert!(support.summary().reason().is_none());
     assert!(support.allows(CheckContacts));
 
-    // SPI flash with write protection: read-only.
-    let spi = chip("W25Q64FV");
-    let support = ChipSupport::resolve(&spi, t48());
+    // SPI NOR flash: its block protection is cleared before a write; one
+    // without an electrical erase is programmed without it.
     assert_eq!(
         enabled("W25Q64FV", t48()),
-        [ReadId, Read, BlankCheck, Verify]
+        [ReadId, Read, BlankCheck, Verify, Program, Erase]
     );
-    assert_eq!(support.reason(&spi, Program), WRITE_PROTECTION);
-    assert_eq!(support.reason(&spi, Erase), WRITE_PROTECTION);
+    assert!(clears_write_protection(&chip("W25Q64FV")));
+    let support = ChipSupport::resolve(&chip("AF25BC08"), t48());
+    assert!(support.allows(Program) && !support.allows(Erase));
+
+    // Other protected families stay read-only: parallel NOR flash and SPI
+    // EEPROMs with block protection.
+    for name in ["AM29F002B@DIP32", "AT25F512"] {
+        let part = chip(name);
+        let support = ChipSupport::resolve(&part, t48());
+        assert!(support.allows(Read), "{name}");
+        assert_eq!(support.reason(&part, Program), WRITE_PROTECTION, "{name}");
+        assert_eq!(support.reason(&part, Erase), WRITE_PROTECTION, "{name}");
+    }
 
     // Software data protection is cleared before a write on parallel
     // EEPROMs; a 28C without an electrical erase is programmed without it.

@@ -374,8 +374,8 @@ const PROTECT_OFF: u8 = 0x18;
 const WRITE_CODE: u8 = 0x0C;
 
 #[test]
-fn a_protected_eeprom_is_unprotected_before_the_erase() {
-    for name in ["AT28C256", "SST39SF010A"] {
+fn a_protected_chip_is_unprotected_before_the_erase() {
+    for name in ["AT28C256", "W25X20CL", "SST39SF010A"] {
         let part = chip(name);
         let transport = fake_t48(&part, |_| 0xFF);
         transport.queue(EP_CMD_IN, vec![0u8; 64]);
@@ -393,8 +393,8 @@ fn a_protected_eeprom_is_unprotected_before_the_erase() {
         let off: Vec<_> = (0..commands.len())
             .filter(|&i| commands[i] == PROTECT_OFF)
             .collect();
-        if name == "AT28C256" {
-            assert_eq!(off, [erase - 1]);
+        if name != "SST39SF010A" {
+            assert_eq!(off, [erase - 1], "{name}");
         } else {
             assert!(off.is_empty());
         }
@@ -404,11 +404,18 @@ fn a_protected_eeprom_is_unprotected_before_the_erase() {
 }
 
 /// With every block's status and the restarts scripted, Program clears the
-/// protection exactly once, before the first write, with and without erase.
+/// protection exactly once, before the first write, with and without erase:
+/// the software data protection of a 28C EEPROM and the block protection of
+/// SPI flash.
 #[test]
-fn a_protected_eeprom_is_unprotected_once_before_programming() {
-    for erase in [true, false] {
-        let part = chip("AT28C256");
+fn a_protected_chip_is_unprotected_once_before_programming() {
+    for (name, erase) in [
+        ("AT28C256", true),
+        ("AT28C256", false),
+        ("W25X20CL", true),
+        ("W25X20CL", false),
+    ] {
+        let part = chip(name);
         let blocks = part.code_memory_bytes() / usize::from(part.write_buffer_size);
         let transport = fake_t48(&part, |_| 0x00);
         if erase {
@@ -435,10 +442,10 @@ fn a_protected_eeprom_is_unprotected_once_before_programming() {
         let off: Vec<_> = (0..commands.len())
             .filter(|&i| commands[i] == PROTECT_OFF)
             .collect();
-        assert_eq!(off.len(), 1);
+        assert_eq!(off.len(), 1, "{name}");
         let write = commands.iter().position(|&op| op == WRITE_CODE).unwrap();
-        assert!(off[0] < write);
-        assert_eq!(commands.contains(&ERASE), erase);
+        assert!(off[0] < write, "{name}");
+        assert_eq!(commands.contains(&ERASE), erase, "{name}");
         assert!(transport.failures().is_empty());
         assert_eq!(transport.pending(), 0);
     }
@@ -447,20 +454,22 @@ fn a_protected_eeprom_is_unprotected_once_before_programming() {
 /// A chip that turns out not blank is left protected.
 #[test]
 fn a_failed_blank_check_leaves_the_protection_on() {
-    let part = chip("AT28C256");
-    let transport = fake_t48(&part, |_| 0x00);
-    let (_, changed) = run_program(
-        &transport,
-        part,
-        JobOperation::Program,
-        &BufferStore::default(),
-        ProgramOptions {
-            erase: false,
-            ..Default::default()
-        },
-    );
-    assert!(!changed);
-    assert!(!commands(&transport).contains(&PROTECT_OFF));
+    for name in ["AT28C256", "W25X20CL"] {
+        let part = chip(name);
+        let transport = fake_t48(&part, |_| 0x00);
+        let (_, changed) = run_program(
+            &transport,
+            part,
+            JobOperation::Program,
+            &BufferStore::default(),
+            ProgramOptions {
+                erase: false,
+                ..Default::default()
+            },
+        );
+        assert!(!changed);
+        assert!(!commands(&transport).contains(&PROTECT_OFF), "{name}");
+    }
 }
 
 /// Without an electrical erase, Program writes the chip directly and sends

@@ -182,12 +182,14 @@ impl ChipSupport {
     }
 }
 
-/// Whether Program and Erase clear this chip's write protection first. Only
-/// the software data protection of byte-wide parallel EEPROMs (the 28C
-/// family) is cleared; SPI and NOR flash protect blocks in other ways.
+/// Whether Program and Erase clear this chip's write protection first: the
+/// software data protection of byte-wide parallel EEPROMs (the 28C family)
+/// and the block protection bits in the status register of SPI NOR flash
+/// (protocol `0x03`). Other families, such as parallel NOR flash, protect
+/// blocks in ways the programmer's unprotect command is not known to clear.
 pub fn clears_write_protection(chip: &Device) -> bool {
     chip.chip_type == ChipType::Memory as u32
-        && matches!(chip.protocol_id, 0x07 | 0x0a | 0x0d)
+        && matches!(chip.protocol_id, 0x03 | 0x07 | 0x0a | 0x0d)
         && !chip.flags.custom_protocol
         && chip.flags.data_org == DataOrg::Bytes
         && chip.flags.off_protect_before

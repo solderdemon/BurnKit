@@ -15,8 +15,6 @@ import {
 // Backend reasons, in the backend's wording, so they translate the same way.
 const reasons = {
     noChipId: "This chip has no electronic ID.",
-    writeProtection:
-        "Write protection not supported yet: Erase and Program unavailable.",
     noErase: "No electrical erase.",
     pld: "PLD: only 16V8, 20V8, and 22V10 are supported.",
     nand: "NAND bad-block handling is not supported.",
@@ -111,7 +109,7 @@ const parts: DemoPart[] = [
         adapterPackage: "SOIC8",
         dipEquivalent: "W25Q64FV",
         expectedId: 0xef4017,
-        noWrite: reasons.writeProtection,
+        clearsWriteProtection: true,
     },
     {
         name: "AT28C256@DIP28",
