@@ -2,11 +2,13 @@
 //! by the names the catalog gives them, and the plan of a write.
 //!
 //! The catalog names whole words (`lfuse`, `hfuse`, `word1`, `lock`), not
-//! their bits. Where the AVR fuse bit table names a word's bits, the risk
-//! of a change is judged by the bits it changes; elsewhere per word.
+//! their bits. Where the AVR fuse bit table or the PIC configuration table
+//! names a word's bits, the risk of a change is judged by the bits it
+//! changes; elsewhere per word.
 
 mod bits;
 mod io;
+mod pic_bits;
 #[cfg(test)]
 mod tests;
 
@@ -116,10 +118,12 @@ pub fn layout(chip: &Device) -> Option<Vec<ConfigField>> {
         .iter()
         .map(|field| {
             let mask = field.mask & word_mask;
-            let bits = (family == "avr")
-                .then(|| bits::avr_fuse_bits(&chip.name, &field.name, mask))
-                .flatten()
-                .unwrap_or_default();
+            let bits = match family {
+                "avr" => bits::avr_fuse_bits(&chip.name, &field.name, mask),
+                "pic" => pic_bits::pic_config_bits(&chip.name, &field.name, mask),
+                _ => None,
+            }
+            .unwrap_or_default();
             let risk = if bits.is_empty() {
                 fuse_risk(family, &field.name, has_hfuse)
             } else {

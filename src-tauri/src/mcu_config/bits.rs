@@ -1,5 +1,5 @@
-//! The named bits of AVR fuse words, from `avr_fuse_bits.json`, and the
-//! risk of changing each of them.
+//! The named bits of AVR fuse words, from `avr_fuse_bits.json`, the risk
+//! of changing each of them, and the risk of a change to named bits.
 
 use std::{collections::HashMap, sync::LazyLock};
 
@@ -32,13 +32,18 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
 /// The named bits of an AVR fuse word, within the bits the catalog says the
 /// word uses. `None` where the part or the word is not in the table.
 pub fn avr_fuse_bits(chip_name: &str, word: &str, mask: u16) -> Option<Vec<ConfigBit>> {
-    let part = chip_name
+    let layout = TABLE.layouts.get(TABLE.parts.get(&part_name(chip_name))?)?;
+    Some(group(layout.get(word)?, mask))
+}
+
+/// The part a catalog name stands for, without its package or mode
+/// (`ATMEGA328P@DIP28` and `PIC18F46K22(ICSP)` as `ATMEGA328P`, `PIC18F46K22`).
+pub(super) fn part_name(chip_name: &str) -> String {
+    chip_name
         .split(['@', '('])
         .next()
         .unwrap_or_default()
-        .to_ascii_uppercase();
-    let layout = TABLE.layouts.get(TABLE.parts.get(&part)?)?;
-    Some(group(layout.get(word)?, mask))
+        .to_ascii_uppercase()
 }
 
 /// Joins the bits that differ only in a trailing index (`SUT1`, `SUT0`),

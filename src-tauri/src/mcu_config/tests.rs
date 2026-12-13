@@ -59,7 +59,8 @@ fn layouts_name_the_catalog_words_and_their_risks() {
 
     let pic = layout(&chip("PIC16F628A@DIP18")).unwrap();
     assert_eq!(pic[0].name, "word1");
-    assert_eq!(pic[0].risk, Some(ProgrammingAccess));
+    // The worst of its named fields: code protection.
+    assert_eq!(pic[0].risk, Some(LockBits));
     assert_eq!(pic[0].digits, 4);
     let ids: Vec<_> = pic.iter().filter(|field| field.section == UserId).collect();
     assert_eq!(ids.len(), 4);
@@ -261,4 +262,82 @@ fn only_changed_bits_that_can_block_programming_need_confirmation() {
         Some(ConfigRisk::ProgrammingAccess)
     );
     assert_eq!(efuse.risk, Some(ConfigRisk::ProgrammingAccess));
+}
+
+#[test]
+fn the_pic_table_names_catalog_parts_within_their_words() {
+    assert_eq!(pic_bits::unreviewed_fields(), Vec::<String>::new());
+    let records = crate::support::bundled_records(ProgrammerModel::T48).unwrap();
+    let mut named = std::collections::BTreeSet::new();
+    for device in records.values() {
+        let Some(fields) = layout(device) else {
+            continue;
+        };
+        for field in fields.iter().filter(|field| !field.bits.is_empty()) {
+            if field.name.starts_with("word") {
+                named.insert(bits::part_name(&device.name));
+            }
+            let mut seen = 0;
+            for bit in &field.bits {
+                assert_eq!(bit.mask & !field.mask, 0, "{} {}", device.name, bit.name);
+                assert_eq!(bit.mask & seen, 0, "{} {}", device.name, bit.name);
+                seen |= bit.mask;
+            }
+        }
+    }
+    let table = pic_bits::table_parts();
+    assert!(table.len() > 300);
+    assert!(named.iter().all(|part| table.contains(part)));
+    // The catalog numbers this part's words otherwise than gputils.
+    assert!(!table.contains(&"PIC18F46K22".to_owned()));
+}
+
+#[test]
+fn pic_fields_carry_the_risk_of_protection_access_and_clock() {
+    use ConfigRisk::*;
+    let pic = layout(&chip("PIC16F628A@DIP18")).unwrap();
+    let fields: Vec<_> = pic[0]
+        .bits
+        .iter()
+        .map(|bit| (bit.name.as_str(), bit.mask, bit.risk))
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            ("CP", 0x2000, Some(LockBits)),
+            ("CPD", 0x0100, Some(LockBits)),
+            ("LVP", 0x0080, Some(ProgrammingAccess)),
+            ("BOREN", 0x0040, None),
+            ("MCLRE", 0x0020, Some(ProgrammingAccess)),
+            ("FOSC", 0x0013, Some(ClockSource)),
+            ("PWRTE", 0x0008, None),
+            ("WDTE", 0x0004, None),
+        ]
+    );
+    assert_eq!(pic[0].risk, Some(LockBits));
+    let word = &pic[0];
+    assert_eq!(change_risk(word, 0x3fff, 0x3ffb), None);
+    assert_eq!(change_risk(word, 0x3fff, 0x3ff7), None);
+    assert_eq!(change_risk(word, 0x3fff, 0x3fdf), Some(ProgrammingAccess));
+    assert_eq!(change_risk(word, 0x3fff, 0x1fff), Some(LockBits));
+
+    // PIC18 words pair CONFIGxL with CONFIGxH in bits 8–15.
+    let pic18 = layout(&chip("PIC18F4550@DIP40")).unwrap();
+    let find = |word: &str, name: &str| {
+        let field = pic18.iter().find(|field| field.name == word).unwrap();
+        field
+            .bits
+            .iter()
+            .find(|bit| bit.name == name)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(find("word1", "FOSC").mask, 0x0f00);
+    assert_eq!(find("word1", "PLLDIV").risk, None);
+    assert_eq!(find("word3", "MCLRE").mask, 0x8000);
+    assert_eq!(find("word5", "CP0").risk, Some(LockBits));
+    assert_eq!(find("word6", "WRTC").mask, 0x2000);
+
+    let other = layout(&chip("PIC18F46K22(ICSP)")).unwrap();
+    assert!(other.iter().all(|field| field.bits.is_empty()));
 }

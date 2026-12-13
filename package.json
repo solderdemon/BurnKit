@@ -16,6 +16,7 @@
         "check": "bun run format:check && bun run lint && bun run logic-profiles --check && bun run notices --check && bun run build",
         "logic-profiles": "bun tools/logic-profiles/generate.ts",
         "notices": "bun tools/notices/generate.ts",
+        "pic-config-bits": "bun tools/pic-config-bits/generate.ts",
         "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --workspace --locked"
     },
     "dependencies": {

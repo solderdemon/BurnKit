@@ -16,7 +16,7 @@ BurnKit is in active development, and only the T48 programmer is supported today
 
 **Enabled from the catalog but not yet confirmed:** 8-bit and 16-bit parallel flash, SPI flash, EPROM, and EEPROM, the ATF20V8, the GAL 16V8, 20V8, and 22V10 profiles, PLDs on adapters, the other SRAM tests, and the other logic IC tests. Erase and Program clear the write protection of SPI NOR flash and 28-series EEPROMs first and leave it off. Chips without an electrical erase (most serial EEPROMs, UV EPROMs) are programmed without the erase step and cannot be erased. Microcontrollers in the socket can be read, erased, programmed, and verified, code memory and EEPROM separately, and their fuse words, user IDs, and lock bits read and written by the catalog's word names. Battery-backed or ferroelectric RAM can be read and verified, but not written. For such a chip, start with **Read** and **Read ID**, read twice, and compare the dumps. Keep a backup, and try Erase or Program only on a chip you can afford to lose.
 
-**Not implemented yet:** names for the bits of PIC and 8051 configuration words, in-circuit programming, NAND flash, eMMC, bipolar PROMs, memories over 128 MiB, PLDs other than the 16V8, 20V8, and 22V10, writing other chips with write protection (parallel NOR flash, SPI EEPROMs), and programmers other than the T48. The picker and inspector show the reason for these.
+**Not implemented yet:** names for the bits of 8051 fuse bytes, in-circuit programming, NAND flash, eMMC, bipolar PROMs, memories over 128 MiB, PLDs other than the 16V8, 20V8, and 22V10, writing other chips with write protection (parallel NOR flash, SPI EEPROMs), and programmers other than the T48. The picker and inspector show the reason for these.
 
 ### Reporting a problem
 
