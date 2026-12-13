@@ -152,3 +152,113 @@ fn user_ids_are_written_only_when_one_changes() {
     );
     assert_eq!(find(&with_ids, "user_id2"), Some(0));
 }
+
+#[test]
+fn the_avr_bit_table_names_catalog_parts_within_their_words() {
+    assert!(bits::table_layouts_are_complete());
+    let records = crate::support::bundled_records(ProgrammerModel::T48).unwrap();
+    let mut named = std::collections::BTreeSet::new();
+    for device in records.values() {
+        let Some(fields) = layout(device) else {
+            continue;
+        };
+        for field in fields.iter().filter(|field| !field.bits.is_empty()) {
+            named.insert(device.name.split('@').next().unwrap().to_ascii_uppercase());
+            let mut seen = 0;
+            for bit in &field.bits {
+                assert_eq!(bit.mask & !field.mask, 0, "{} {}", device.name, bit.name);
+                assert_eq!(bit.mask & seen, 0, "{} {}", device.name, bit.name);
+                seen |= bit.mask;
+            }
+        }
+    }
+    // Every listed part on the T48 has its bits named; the USB AVRs are in
+    // the T56 and T76 catalogs only.
+    for part in bits::table_parts() {
+        assert!(
+            named.contains(&part) || part.contains("U2") || part.contains("U4"),
+            "{part}"
+        );
+    }
+}
+
+#[test]
+fn bits_are_named_from_bit_7_and_share_a_name_across_an_index() {
+    let avr = layout(&chip("ATMEGA328P@DIP28")).unwrap();
+    let bits = |index: usize| -> Vec<(&str, u16, Option<ConfigRisk>)> {
+        avr[index]
+            .bits
+            .iter()
+            .map(|bit| (bit.name.as_str(), bit.mask, bit.risk))
+            .collect()
+    };
+    use ConfigRisk::*;
+    assert_eq!(
+        bits(0),
+        [
+            ("CKDIV8", 0x80, None),
+            ("CKOUT", 0x40, None),
+            ("SUT", 0x30, None),
+            ("CKSEL", 0x0f, Some(ClockSource)),
+        ]
+    );
+    assert_eq!(
+        bits(1),
+        [
+            ("RSTDISBL", 0x80, Some(ProgrammingAccess)),
+            ("DWEN", 0x40, Some(ProgrammingAccess)),
+            ("SPIEN", 0x20, Some(ProgrammingAccess)),
+            ("WDTON", 0x10, None),
+            ("EESAVE", 0x08, None),
+            ("BOOTSZ", 0x06, None),
+            ("BOOTRST", 0x01, None),
+        ]
+    );
+    assert_eq!(bits(2), [("BODLEVEL", 0x07, None)]);
+    assert!(avr[3].bits.is_empty());
+
+    // A part avr-libc has no header for keeps the risk of the word.
+    let plain = layout(&chip("ATMEGA328@DIP28")).unwrap();
+    assert!(plain.iter().all(|field| field.bits.is_empty()));
+    assert_eq!(plain[2].risk, None);
+    assert_eq!(plain[1].risk, Some(ProgrammingAccess));
+}
+
+#[test]
+fn only_changed_bits_that_can_block_programming_need_confirmation() {
+    let fields = layout(&chip("ATMEGA328P@DIP28")).unwrap();
+    // CKDIV8 off, EESAVE on, a boot section, a brown-out level.
+    for word in [
+        ("lfuse", 0xe2),
+        ("hfuse", 0xd1),
+        ("hfuse", 0xdf),
+        ("efuse", 0xfd),
+    ] {
+        let changes = plan(&fields, &write(&[word], false)).unwrap();
+        assert_eq!(changes[0].risk, None, "{word:?}");
+    }
+    // The clock source, and SPIEN with a safe bit.
+    for (word, risk) in [
+        (("lfuse", 0x6f), ConfigRisk::ClockSource),
+        (("hfuse", 0xf1), ConfigRisk::ProgrammingAccess),
+    ] {
+        assert_eq!(
+            plan(&fields, &write(&[word], false)),
+            Err(ACCESS_RISK_UNCONFIRMED),
+            "{word:?}"
+        );
+        let changes = plan(&fields, &write(&[word], true)).unwrap();
+        assert_eq!(changes[0].risk, Some(risk), "{word:?}");
+    }
+
+    // A bit the catalog uses but the table does not name counts as risky:
+    // the ATmega165P's efuse bit 0.
+    let fields = layout(&chip("ATMEGA165P@TQFP64")).unwrap();
+    let efuse = fields.iter().find(|field| field.name == "efuse").unwrap();
+    assert_eq!(change_risk(efuse, 0xff, 0xfd), None);
+    assert_eq!(
+        change_risk(efuse, 0xff, 0xfe),
+        Some(ConfigRisk::ProgrammingAccess)
+    );
+    assert_eq!(efuse.risk, Some(ConfigRisk::ProgrammingAccess));
+}

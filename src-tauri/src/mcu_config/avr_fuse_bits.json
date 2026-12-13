@@ -1,0 +1,243 @@
+{
+    "description": "AVR fuse bit names, bit 7 first, null for an unused bit. Each layout is the fuse section of the avr-libc device header it is named after (https://github.com/avrdudes/avr-libc, include/avr/, read 2026-12-13). A part is listed only where avr-libc has a header for that part or for the same part in another speed or voltage grade (L, V, PV, RC). Parts not listed keep the risk of the whole word.",
+    "layouts": {
+        "iotn12": {
+            "lfuse": ["BODLEVEL", "BODEN", "SPIEN", "RSTDISBL", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"]
+        },
+        "iotn15": {
+            "lfuse": ["BODLEVEL", "BODEN", "SPIEN", "RSTDISBL", null, null, "CKSEL1", "CKSEL0"]
+        },
+        "iotn28": {
+            "lfuse": [null, null, null, "INTCAP", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"]
+        },
+        "iotn24": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["RSTDISBL", "DWEN", "SPIEN", "WDTON", "EESAVE", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"],
+            "efuse": [null, null, null, null, null, null, null, "SELFPRGEN"]
+        },
+        "iotn13": {
+            "lfuse": ["SPIEN", "EESAVE", "WDTON", "CKDIV8", "SUT1", "SUT0", "CKSEL1", "CKSEL0"],
+            "hfuse": [null, null, null, "SPMEN", "DWEN", "BODLEVEL1", "BODLEVEL0", "RSTDISBL"]
+        },
+        "iotn13a": {
+            "lfuse": ["SPIEN", "EESAVE", "WDTON", "CKDIV8", "SUT1", "SUT0", "CKSEL1", "CKSEL0"],
+            "hfuse": [null, null, null, "SELFPRGEN", "DWEN", "BODLEVEL1", "BODLEVEL0", "RSTDISBL"]
+        },
+        "iotn2313": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["DWEN", "EESAVE", "SPIEN", "WDTON", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0", "RSTDISBL"],
+            "efuse": [null, null, null, null, null, null, null, "SELFPRGEN"]
+        },
+        "iotn26": {
+            "lfuse": ["PLLCK", "CKOPT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": [null, null, null, "RSTDISBL", "SPIEN", "EESAVE", "BODLEVEL", "BODEN"]
+        },
+        "iom48pa": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["RSTDISBL", "DWEN", "SPIEN", "WDTON", "EESAVE", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"],
+            "efuse": [null, null, null, null, null, null, null, "SELFPRGEN"]
+        },
+        "iom88": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["RSTDISBL", "DWEN", "SPIEN", "WDTON", "EESAVE", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"],
+            "efuse": [null, null, null, null, null, "BOOTSZ1", "BOOTSZ0", "BOOTRST"]
+        },
+        "iom88pb": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["RSTDISBL", "DWEN", "SPIEN", "WDTON", "EESAVE", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"],
+            "efuse": [null, null, null, null, null, "BOOTSZ1", "BOOTSZ0", "BOOTRST"]
+        },
+        "iom328p": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["RSTDISBL", "DWEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, null, "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"]
+        },
+        "iom328pb": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["RSTDISBL", "DWEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, "CFD", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"]
+        },
+        "iom8": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["RSTDISBL", "WDTON", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"]
+        },
+        "iom8a": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["RSTDISBL", "WDTON", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"]
+        },
+        "iom8535": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["S8535C", "WDTON", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"]
+        },
+        "iom8515": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["S8515C", "WDTON", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"]
+        },
+        "iom16": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"]
+        },
+        "iom32a": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"]
+        },
+        "iom162": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, "M161C", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0", null]
+        },
+        "iom164pa": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, null, "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"]
+        },
+        "iom324pa": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, null, "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"]
+        },
+        "iom128": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, null, null, "M103C", "WDTON"]
+        },
+        "iom128a": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, null, null, "M103C", "WDTON"]
+        },
+        "iom64a": {
+            "lfuse": ["BODLEVEL", "BODEN", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "CKOPT", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, null, null, "CompMode", "WDTON"]
+        },
+        "iom649p": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, null, "BODLEVEL1", "BODLEVEL0", "RESERVED"]
+        },
+        "iom169p": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, "BODLEVEL2", "BODLEVEL1", "BODLEVEL0", null]
+        },
+        "iom169pa": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, "BODLEVEL2", "BODLEVEL1", "BODLEVEL0", "RSTDISBL"]
+        },
+        "iom165pa": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, "BODLEVEL2", "BODLEVEL1", "BODLEVEL0", "RSTDISBL"]
+        },
+        "iom325pa": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT_CKSEL5", "SUT_CKSEL4", "SUT_CKSEL3", "SUT_CKSEL2", "SUT_CKSEL1", "SUT_CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, null, "BODLEVEL1", "BODLEVEL0", "RSTDISBL"]
+        },
+        "iom8u2": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["DWEN", "RSTDISBL", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, "HWBE", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"]
+        },
+        "iom16u4": {
+            "lfuse": ["CKDIV8", "CKOUT", "SUT1", "SUT0", "CKSEL3", "CKSEL2", "CKSEL1", "CKSEL0"],
+            "hfuse": ["OCDEN", "JTAGEN", "SPIEN", "WDTON", "EESAVE", "BOOTSZ1", "BOOTSZ0", "BOOTRST"],
+            "efuse": [null, null, null, null, "HWBE", "BODLEVEL2", "BODLEVEL1", "BODLEVEL0"]
+        }
+    },
+    "parts": {
+        "ATTINY12": "iotn12",
+        "ATTINY12L": "iotn12",
+        "ATTINY12V": "iotn12",
+        "ATTINY15": "iotn15",
+        "ATTINY15L": "iotn15",
+        "ATTINY28L": "iotn28",
+        "ATTINY28V": "iotn28",
+        "ATTINY24": "iotn24",
+        "ATTINY24V": "iotn24",
+        "ATTINY44": "iotn24",
+        "ATTINY44V": "iotn24",
+        "ATTINY84": "iotn24",
+        "ATTINY84V": "iotn24",
+        "ATTINY25": "iotn24",
+        "ATTINY25V": "iotn24",
+        "ATTINY45": "iotn24",
+        "ATTINY45V": "iotn24",
+        "ATTINY85": "iotn24",
+        "ATTINY85V": "iotn24",
+        "ATTINY13": "iotn13",
+        "ATTINY13V": "iotn13",
+        "ATTINY13A": "iotn13a",
+        "ATTINY2313": "iotn2313",
+        "ATTINY2313V": "iotn2313",
+        "ATTINY2313A": "iotn2313",
+        "ATTINY4313": "iotn2313",
+        "ATTINY26": "iotn26",
+        "ATTINY26L": "iotn26",
+        "ATMEGA48": "iotn24",
+        "ATMEGA48V": "iotn24",
+        "ATMEGA48P": "iotn24",
+        "ATMEGA48PV": "iotn24",
+        "ATMEGA48PA": "iom48pa",
+        "ATMEGA48PB": "iom48pa",
+        "ATMEGA88": "iom88",
+        "ATMEGA88V": "iom88",
+        "ATMEGA88P": "iom88",
+        "ATMEGA88PV": "iom88",
+        "ATMEGA88PA": "iom88",
+        "ATMEGA88PB": "iom88pb",
+        "ATMEGA168": "iom88",
+        "ATMEGA168V": "iom88",
+        "ATMEGA168P": "iom88",
+        "ATMEGA168PV": "iom88",
+        "ATMEGA168PA": "iom88pb",
+        "ATMEGA168PB": "iom88pb",
+        "ATMEGA328P": "iom328p",
+        "ATMEGA328PB": "iom328pb",
+        "ATMEGA8": "iom8",
+        "ATMEGA8L": "iom8",
+        "ATMEGA8A": "iom8a",
+        "ATMEGA8535": "iom8535",
+        "ATMEGA8535L": "iom8535",
+        "ATMEGA8515": "iom8515",
+        "ATMEGA8515L": "iom8515",
+        "ATMEGA16": "iom16",
+        "ATMEGA16L": "iom16",
+        "ATMEGA16A": "iom16",
+        "ATMEGA32": "iom16",
+        "ATMEGA32L": "iom16",
+        "ATMEGA32A": "iom32a",
+        "ATMEGA162": "iom162",
+        "ATMEGA162V": "iom162",
+        "ATMEGA164PA": "iom164pa",
+        "ATMEGA644A": "iom164pa",
+        "ATMEGA1284": "iom164pa",
+        "ATMEGA324PA": "iom324pa",
+        "ATMEGA644PA": "iom324pa",
+        "ATMEGA1284P": "iom324pa",
+        "ATMEGA64": "iom128",
+        "ATMEGA64L": "iom128",
+        "ATMEGA128": "iom128",
+        "ATMEGA128L": "iom128",
+        "ATMEGA128A": "iom128a",
+        "ATMEGA64A": "iom64a",
+        "ATMEGA649P": "iom649p",
+        "ATMEGA165P": "iom169p",
+        "ATMEGA165PV": "iom169p",
+        "ATMEGA169P": "iom169p",
+        "ATMEGA169PV": "iom169p",
+        "ATMEGA169PA": "iom169pa",
+        "ATMEGA165PA": "iom165pa",
+        "ATMEGA325PA": "iom325pa",
+        "ATMEGA8U2": "iom8u2",
+        "ATMEGA8U2-AU": "iom8u2",
+        "ATMEGA16U2": "iom8u2",
+        "ATMEGA32U2": "iom8u2",
+        "ATMEGA16U4": "iom16u4",
+        "ATMEGA16U4RC": "iom16u4",
+        "ATMEGA32U4": "iom16u4",
+        "ATMEGA32U4RC": "iom16u4"
+    }
+}

@@ -3,7 +3,12 @@ import { X } from "@phosphor-icons/react";
 import { useTranslation } from "../../shared/i18n";
 import type { ChipDetail } from "../../shared/contracts";
 import WorkspaceDialog from "../../shared/WorkspaceDialog";
-import { formatWord, riskLabels, type WordChange } from "./mcuConfig";
+import {
+    changedBits,
+    formatWord,
+    riskLabels,
+    type WordChange,
+} from "./mcuConfig";
 
 /**
  * The words a write changes, observed beside proposed. Changes that can
@@ -23,7 +28,7 @@ export default function ConfigWriteDialog({
     const t = useTranslation();
     const [confirmed, setConfirmed] = useState(false);
     const [riskConfirmed, setRiskConfirmed] = useState(false);
-    const risky = changes.some(({ field }) => field.risk !== null);
+    const risky = changes.some(({ risk }) => risk !== null);
     return (
         <WorkspaceDialog titleId="config-write-title" onClose={onClose}>
             <div className="dialog-heading">
@@ -49,20 +54,25 @@ export default function ConfigWriteDialog({
                     </tr>
                 </thead>
                 <tbody>
-                    {changes.map(({ field, from, to }) => (
+                    {changes.map(({ field, from, to, risk }) => (
                         <tr key={field.name}>
                             <th scope="row">{field.name}</th>
                             <td className="config-muted">
                                 0x{formatWord(from, field.digits)}
                             </td>
-                            <td>0x{formatWord(to, field.digits)}</td>
                             <td>
-                                {field.risk && (
+                                0x{formatWord(to, field.digits)}
+                                <span className="config-section">
+                                    {changedBits(field, from, to).join(" ")}
+                                </span>
+                            </td>
+                            <td>
+                                {risk && (
                                     <span
                                         className="config-badge"
-                                        data-risk={field.risk}
+                                        data-risk={risk}
                                     >
-                                        {t(riskLabels[field.risk])}
+                                        {t(riskLabels[risk])}
                                     </span>
                                 )}
                             </td>

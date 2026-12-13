@@ -148,3 +148,50 @@
 .config-table tr[data-unset="true"] .config-name {
     color: var(--danger-text);
 }
+.config-table tr[data-bits="true"] th,
+.config-table tr[data-bits="true"] td {
+    border-bottom: 0;
+}
+.config-table .config-bits-row td {
+    height: auto;
+    padding-bottom: 10px;
+}
+.config-bits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.config-bit {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 7px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted-text);
+    font: 11px var(--mono);
+}
+button.config-bit:not(:disabled):hover {
+    border-color: var(--line-strong);
+    color: var(--text);
+}
+.config-bit-value {
+    color: var(--text);
+    font-weight: 600;
+}
+.config-bits li[data-risk="programmingAccess"] .config-bit {
+    border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.config-bits li[data-risk="clockSource"] .config-bit {
+    border-color: color-mix(in srgb, var(--warning-text) 35%, transparent);
+}
+.config-bits li[data-changed="true"] .config-bit {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    color: var(--accent-text);
+}

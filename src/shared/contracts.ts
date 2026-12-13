@@ -73,6 +73,16 @@ export interface ConfigField {
     default: number | null;
     /** Hex digits: 2 for a byte, 4 for a PIC word. */
     digits: number;
+    /** The worst risk of the word; for named bits, that of its bits. */
+    risk: ConfigRisk | null;
+    /** The named bits of the word, bit 7 first; empty where unknown. */
+    bits: ConfigBit[];
+}
+
+/** A named field of a configuration word: one bit or several (CKSEL). */
+export interface ConfigBit {
+    name: string;
+    mask: number;
     risk: ConfigRisk | null;
 }
 

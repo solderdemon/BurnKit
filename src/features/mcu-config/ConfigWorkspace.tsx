@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "../../shared/i18n";
 import type {
     ChipDetail,
@@ -8,6 +8,7 @@ import type {
     ConfigWrite,
 } from "../../shared/contracts";
 import RegionSwitch, { type MemoryView } from "../buffers/RegionSwitch";
+import ConfigBits from "./ConfigBits";
 import ConfigWriteDialog from "./ConfigWriteDialog";
 import {
     changedWords,
@@ -186,9 +187,17 @@ export default function ConfigWorkspace({
                         {fields.map((field) => {
                             const current =
                                 observed && wordValue(observed, field.name);
-                            const changed = changes.some(
+                            const change = changes.find(
                                 (change) => change.field.name === field.name,
                             );
+                            const changed = change !== undefined;
+                            // Named bits carry their own risk; the word shows
+                            // that of its pending change.
+                            const risk =
+                                field.bits.length > 0
+                                    ? (change?.risk ?? null)
+                                    : field.risk;
+                            const value = proposed[field.name];
                             const unset = report?.unset.some(
                                 ({ name }) => name === field.name,
                             );
@@ -197,74 +206,115 @@ export default function ConfigWorkspace({
                                     ? "—"
                                     : `0x${formatWord(value, field.digits)}`;
                             return (
-                                <tr
-                                    key={field.name}
-                                    data-changed={changed}
-                                    data-unset={unset}
-                                >
-                                    <th scope="row">
-                                        <span className="config-name">
-                                            {field.name}
-                                        </span>
-                                        <span className="config-section">
-                                            {t(sectionLabels[field.section])}
-                                        </span>
-                                    </th>
-                                    <td className="config-muted">
-                                        {word(field.mask)}
-                                    </td>
-                                    <td className="config-muted">
-                                        {word(field.default)}
-                                    </td>
-                                    <td>{word(current)}</td>
-                                    <td>
-                                        <span className="config-field">
-                                            <span aria-hidden="true">0x</span>
-                                            <input
-                                                aria-label={t(
-                                                    "config.proposedFor",
-                                                    { word: field.name },
-                                                )}
-                                                value={typed(field)}
-                                                disabled={!observed || running}
-                                                spellCheck={false}
-                                                autoComplete="off"
-                                                maxLength={field.digits + 2}
-                                                style={{
-                                                    width: `${field.digits + 1}ch`,
-                                                }}
-                                                aria-invalid={
-                                                    observed !== null &&
-                                                    proposed[field.name] ===
-                                                        null
-                                                }
-                                                onChange={(event) =>
-                                                    setText({
-                                                        ...text,
-                                                        [field.name]:
-                                                            event.target.value,
-                                                    })
-                                                }
-                                            />
-                                        </span>
-                                    </td>
-                                    <td>
-                                        {unset ? (
-                                            <span className="config-badge">
-                                                {t("config.notSet")}
+                                <Fragment key={field.name}>
+                                    <tr
+                                        data-changed={changed}
+                                        data-unset={unset}
+                                        data-bits={field.bits.length > 0}
+                                    >
+                                        <th scope="row">
+                                            <span className="config-name">
+                                                {field.name}
                                             </span>
-                                        ) : (
-                                            field.risk && (
-                                                <span
-                                                    className="config-badge"
-                                                    data-risk={field.risk}
-                                                >
-                                                    {t(riskLabels[field.risk])}
+                                            <span className="config-section">
+                                                {t(
+                                                    sectionLabels[
+                                                        field.section
+                                                    ],
+                                                )}
+                                            </span>
+                                        </th>
+                                        <td className="config-muted">
+                                            {word(field.mask)}
+                                        </td>
+                                        <td className="config-muted">
+                                            {word(field.default)}
+                                        </td>
+                                        <td>{word(current)}</td>
+                                        <td>
+                                            <span className="config-field">
+                                                <span aria-hidden="true">
+                                                    0x
                                                 </span>
-                                            )
-                                        )}
-                                    </td>
-                                </tr>
+                                                <input
+                                                    aria-label={t(
+                                                        "config.proposedFor",
+                                                        { word: field.name },
+                                                    )}
+                                                    value={typed(field)}
+                                                    disabled={
+                                                        !observed || running
+                                                    }
+                                                    spellCheck={false}
+                                                    autoComplete="off"
+                                                    maxLength={field.digits + 2}
+                                                    style={{
+                                                        width: `${field.digits + 1}ch`,
+                                                    }}
+                                                    aria-invalid={
+                                                        observed !== null &&
+                                                        proposed[field.name] ===
+                                                            null
+                                                    }
+                                                    onChange={(event) =>
+                                                        setText({
+                                                            ...text,
+                                                            [field.name]:
+                                                                event.target
+                                                                    .value,
+                                                        })
+                                                    }
+                                                />
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {unset ? (
+                                                <span className="config-badge">
+                                                    {t("config.notSet")}
+                                                </span>
+                                            ) : (
+                                                risk && (
+                                                    <span
+                                                        className="config-badge"
+                                                        data-risk={risk}
+                                                    >
+                                                        {t(riskLabels[risk])}
+                                                    </span>
+                                                )
+                                            )}
+                                        </td>
+                                    </tr>
+                                    {field.bits.length > 0 && (
+                                        <tr className="config-bits-row">
+                                            <td colSpan={6}>
+                                                <ConfigBits
+                                                    field={field}
+                                                    observed={current ?? null}
+                                                    proposed={
+                                                        observed
+                                                            ? (value ?? null)
+                                                            : null
+                                                    }
+                                                    disabled={
+                                                        !observed || running
+                                                    }
+                                                    onToggle={(mask) =>
+                                                        value != null &&
+                                                        setText({
+                                                            ...text,
+                                                            [field.name]:
+                                                                formatWord(
+                                                                    value ^
+                                                                        mask,
+                                                                    field.digits,
+                                                                ),
+                                                        })
+                                                    }
+                                                />
+                                            </td>
+                                        </tr>
+                                    )}
+                                </Fragment>
                             );
                         })}
                     </tbody>

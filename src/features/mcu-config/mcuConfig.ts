@@ -45,10 +45,59 @@ export function sameWord(field: ConfigField, a: number, b: number) {
     return ((a ^ b) & field.mask) === 0;
 }
 
+const riskRank: Record<ConfigRisk, number> = {
+    clockSource: 1,
+    programmingAccess: 2,
+    lockBits: 3,
+};
+
+function worseRisk(a: ConfigRisk | null, b: ConfigRisk | null) {
+    return b !== null && (a === null || riskRank[b] > riskRank[a]) ? b : a;
+}
+
+/**
+ * The risk of changing a word, as the backend judges it: that of the bits
+ * that change where the word's bits are named, programming access for a
+ * bit they do not name, and else the risk of the whole word.
+ */
+export function changeRisk(field: ConfigField, from: number, to: number) {
+    if (field.bits.length === 0) return field.risk;
+    const changed = (from ^ to) & field.mask;
+    const named = field.bits.reduce((mask, bit) => mask | bit.mask, 0);
+    let risk: ConfigRisk | null =
+        (changed & ~named) !== 0 ? "programmingAccess" : null;
+    for (const bit of field.bits) {
+        if ((bit.mask & changed) !== 0) risk = worseRisk(risk, bit.risk);
+    }
+    return risk;
+}
+
+/** The named bits that differ between two values; an unnamed one by index. */
+export function changedBits(field: ConfigField, from: number, to: number) {
+    if (field.bits.length === 0) return [];
+    const changed = (from ^ to) & field.mask;
+    const named = field.bits.filter((bit) => (bit.mask & changed) !== 0);
+    const covered = field.bits.reduce((mask, bit) => mask | bit.mask, 0);
+    const unnamed = [...Array(field.digits * 4).keys()]
+        .filter((index) => (changed & ~covered & (1 << index)) !== 0)
+        .map((index) => `bit ${index}`);
+    return [...named.map((bit) => bit.name), ...unnamed];
+}
+
+/** The bits of `value` under `mask`, highest first, as binary digits. */
+export function bitDigits(value: number, mask: number) {
+    let digits = "";
+    for (let index = 15; index >= 0; index--) {
+        if ((mask >> index) & 1) digits += (value >> index) & 1;
+    }
+    return digits;
+}
+
 export interface WordChange {
     field: ConfigField;
     from: number;
     to: number;
+    risk: ConfigRisk | null;
 }
 
 /** The words whose proposed value differs from the chip in used bits. */
@@ -65,7 +114,7 @@ export function changedWords(
             to === undefined ||
             sameWord(field, from, to)
             ? []
-            : [{ field, from, to }];
+            : [{ field, from, to, risk: changeRisk(field, from, to) }];
     });
 }
 

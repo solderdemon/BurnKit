@@ -2,8 +2,10 @@
 //! by the names the catalog gives them, and the plan of a write.
 //!
 //! The catalog names whole words (`lfuse`, `hfuse`, `word1`, `lock`), not
-//! their bits, so the risk of a change is judged per word.
+//! their bits. Where the AVR fuse bit table names a word's bits, the risk
+//! of a change is judged by the bits it changes; elsewhere per word.
 
+mod bits;
 mod io;
 #[cfg(test)]
 mod tests;
@@ -14,6 +16,7 @@ use minipro_core::{
 };
 use serde::{Deserialize, Serialize};
 
+pub use bits::ConfigBit;
 pub use io::{read, write};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -50,7 +53,10 @@ pub struct ConfigField {
     pub default: Option<u16>,
     /// Hex digits of the word: 2 for a byte, 4 for a PIC word.
     pub digits: u8,
+    /// The risk of the word: the worst of its bits where they are named.
     pub risk: Option<ConfigRisk>,
+    /// The named bits of the word, bit 7 first; empty where unknown.
+    pub bits: Vec<ConfigBit>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,13 +114,26 @@ pub fn layout(chip: &Device) -> Option<Vec<ConfigField>> {
     let mut fields: Vec<ConfigField> = config
         .fuses
         .iter()
-        .map(|field| ConfigField {
-            name: field.name.clone(),
-            section: ConfigSection::Fuse,
-            mask: field.mask & word_mask,
-            default: Some(field.default & word_mask),
-            digits,
-            risk: fuse_risk(family, &field.name, has_hfuse),
+        .map(|field| {
+            let mask = field.mask & word_mask;
+            let bits = (family == "avr")
+                .then(|| bits::avr_fuse_bits(&chip.name, &field.name, mask))
+                .flatten()
+                .unwrap_or_default();
+            let risk = if bits.is_empty() {
+                fuse_risk(family, &field.name, has_hfuse)
+            } else {
+                bits::change_risk(&bits, mask)
+            };
+            ConfigField {
+                name: field.name.clone(),
+                section: ConfigSection::Fuse,
+                mask,
+                default: Some(field.default & word_mask),
+                digits,
+                risk,
+                bits,
+            }
         })
         .collect();
     let uid_element = uid_element_size(chip);
@@ -126,6 +145,7 @@ pub fn layout(chip: &Device) -> Option<Vec<ConfigField>> {
         default: None,
         digits: (uid_element * 2) as u8,
         risk: None,
+        bits: Vec::new(),
     }));
     fields.extend(config.locks.iter().map(|field| ConfigField {
         name: field.name.clone(),
@@ -134,6 +154,7 @@ pub fn layout(chip: &Device) -> Option<Vec<ConfigField>> {
         default: Some(field.default & word_mask),
         digits,
         risk: Some(ConfigRisk::LockBits),
+        bits: Vec::new(),
     }));
     (!fields.is_empty()).then_some(fields)
 }
@@ -149,6 +170,15 @@ fn fuse_risk(family: &str, name: &str, has_hfuse: bool) -> Option<ConfigRisk> {
         ("avr", "lfuse") if has_hfuse => Some(ConfigRisk::ClockSource),
         _ => Some(ConfigRisk::ProgrammingAccess),
     }
+}
+
+/// The risk of changing a word from one value to another: that of the bits
+/// that change where the word's bits are named, else the word's own.
+pub fn change_risk(field: &ConfigField, from: u16, to: u16) -> Option<ConfigRisk> {
+    if field.bits.is_empty() {
+        return field.risk;
+    }
+    bits::change_risk(&field.bits, (from ^ to) & field.mask)
 }
 
 /// Whether two values of a word agree in the bits the chip uses.
@@ -182,7 +212,7 @@ pub fn plan(fields: &[ConfigField], write: &ConfigWrite) -> Result<Vec<Change>, 
                 mask: field.mask,
                 from,
                 to,
-                risk: field.risk,
+                risk: change_risk(field, from, to),
             });
         }
     }

@@ -45,7 +45,10 @@ interface DemoPart extends Omit<CatalogEntry, "support"> {
     configuration?: ConfigField[];
 }
 
-/** The ATmega328P words as the catalog's avr_11 configuration gives them. */
+/**
+ * The ATmega328P words as the catalog's avr_11 configuration gives them,
+ * with the bits the backend names from avr-libc.
+ */
 const atmegaConfiguration: ConfigField[] = [
     {
         name: "lfuse",
@@ -54,6 +57,12 @@ const atmegaConfiguration: ConfigField[] = [
         default: 0x62,
         digits: 2,
         risk: "clockSource",
+        bits: [
+            { name: "CKDIV8", mask: 0x80, risk: null },
+            { name: "CKOUT", mask: 0x40, risk: null },
+            { name: "SUT", mask: 0x30, risk: null },
+            { name: "CKSEL", mask: 0x0f, risk: "clockSource" },
+        ],
     },
     {
         name: "hfuse",
@@ -62,6 +71,15 @@ const atmegaConfiguration: ConfigField[] = [
         default: 0xd9,
         digits: 2,
         risk: "programmingAccess",
+        bits: [
+            { name: "RSTDISBL", mask: 0x80, risk: "programmingAccess" },
+            { name: "DWEN", mask: 0x40, risk: "programmingAccess" },
+            { name: "SPIEN", mask: 0x20, risk: "programmingAccess" },
+            { name: "WDTON", mask: 0x10, risk: null },
+            { name: "EESAVE", mask: 0x08, risk: null },
+            { name: "BOOTSZ", mask: 0x06, risk: null },
+            { name: "BOOTRST", mask: 0x01, risk: null },
+        ],
     },
     {
         name: "efuse",
@@ -70,6 +88,7 @@ const atmegaConfiguration: ConfigField[] = [
         default: 0xf8,
         digits: 2,
         risk: null,
+        bits: [{ name: "BODLEVEL", mask: 0x07, risk: null }],
     },
     {
         name: "lock",
@@ -78,6 +97,7 @@ const atmegaConfiguration: ConfigField[] = [
         default: 0xff,
         digits: 2,
         risk: "lockBits",
+        bits: [],
     },
 ];
 
