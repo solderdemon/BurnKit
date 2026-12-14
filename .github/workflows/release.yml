@@ -22,7 +22,7 @@ jobs:
                       runner: macos-15
                       target: universal-apple-darwin
                       rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-                      bundles: dmg
+                      bundles: app,dmg
                     - name: Linux x64
                       runner: ubuntu-22.04
                       target: x86_64-unknown-linux-gnu
